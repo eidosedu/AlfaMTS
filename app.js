@@ -434,7 +434,7 @@ function hasValidVisualRepresentation(wordKey) {
 }
 
 /* ============================================================================
-   5. ESTADO GLOBAL, 4 GEARS DO SILABÁRIO (DISJUNÇÃO EXCLUSIVA) E MULTI-TENANT
+   5. ESTADO GLOBAL, 4 GEARS DO SILABÁRIO, AVATAR E MULTI-TENANT
    ============================================================================ */
 let activeRole = 'ANALYST';
 
@@ -709,6 +709,31 @@ function getEffectivePalavrarioDrawers() {
     return DEFAULT_PALAVRARIO_DRAWERS;
 }
 
+function getDefaultAvatarClone() {
+    if (window.AlfaAvatarParts && window.AlfaAvatarParts.DEFAULT_AVATAR) {
+        return { ...window.AlfaAvatarParts.DEFAULT_AVATAR };
+    }
+    return {
+        skin: '#eab890',
+        hairColor: '#533629',
+        hatColor: '#4a6fa5',
+        shirtColor: '#228be6',
+        jacketColor: '#3b5b8c',
+        pantsColor: '#2f4160',
+        shoesColor: '#343a40',
+        bg: '#b6e3f4',
+        eyes: 'open',
+        eyebrows: 'flat',
+        mouth: 'smile',
+        cheeks: 'blush',
+        nose: 'small',
+        glasses: 'none',
+        outfit: 'hoodie',
+        hair: 'short',
+        headgear: 'none'
+    };
+}
+
 function getDefaultTokensClone() {
     if (typeof DEFAULT_TOKEN_STATE !== 'undefined') {
         return JSON.parse(JSON.stringify(DEFAULT_TOKEN_STATE));
@@ -747,6 +772,7 @@ function createFreshStudentState(firstName = 'ALUNO') {
     return {
         setupDone: true,
         student: cleanFirst,
+        avatar: getDefaultAvatarClone(),
         manualProgressionOverride: false,
         activeSyllabaryGear: 'GEAR_1',
         gearSnapshots: {},
@@ -830,6 +856,11 @@ function initTenantsAndActiveStudent() {
 }
 
 function normalizeStudentState(st) {
+    if (!st.avatar || typeof st.avatar !== 'object') {
+        st.avatar = getDefaultAvatarClone();
+    } else {
+        st.avatar = { ...getDefaultAvatarClone(), ...st.avatar };
+    }
     if (!st.activeSyllabaryGear || !getEffectiveSyllabaryGears()[st.activeSyllabaryGear]) {
         st.activeSyllabaryGear = 'GEAR_1';
     }
@@ -1580,6 +1611,7 @@ let session = {
     activeVar: 1,
     activeGear: null,
     isProbeMode: false,
+    oneShotProbe: false,
     isFastTrackEntryProbe: false,
     isPreTestChain: false,
     preTestErrorsCount: 0,
@@ -1614,7 +1646,7 @@ let session = {
 };
 
 /* ============================================================================
-   6. ÁUDIO SINTÉTICO, TTS COM ONDA SONORA, MOEDA 3D E HOLD-TO-SELECT
+   6. ÁUDIO SINTÉTICO, TTS COM ONDA SONORA, AVATARES, MOEDA 3D E HOLD-TO-SELECT
    ============================================================================ */
 let audioCtx = null;
 
@@ -1674,14 +1706,24 @@ function getActiveFirstName() {
     return String(raw).trim().split(/\s+/)[0].toUpperCase() || 'ALUNO';
 }
 
-function updateTokenBalanceUI() {
-    const bal = (state && state.tokens && typeof state.tokens.balance === 'number') ? state.tokens.balance : 0;
+function updateTokenBalanceUI(overrideBalance = null) {
+    const bal = (overrideBalance !== null && overrideBalance !== undefined)
+        ? overrideBalance
+        : ((state && state.tokens && typeof state.tokens.balance === 'number') ? state.tokens.balance : 0);
     const tot = (state && state.tokens && typeof state.tokens.totalEarned === 'number') ? state.tokens.totalEarned : 0;
     document.querySelectorAll('.token-balance-count').forEach(el => {
         el.innerText = bal;
     });
     const totLbl = document.getElementById('token-total-earned-label');
     if (totLbl) totLbl.innerText = tot;
+}
+
+function renderActiveStudentAvatars() {
+    if (!window.AlfaAvatar || typeof window.AlfaAvatar.renderBadge !== 'function') return;
+    document.querySelectorAll('[data-alfa-avatar-active="true"]').forEach(el => {
+        const mode = el.getAttribute('data-alfa-avatar-mode') || 'badge';
+        window.AlfaAvatar.renderBadge(el, state.avatar, mode);
+    });
 }
 
 function applyDynamicThemeColor(hexColor) {
@@ -1707,6 +1749,7 @@ function applyTheme() {
         el.innerText = first;
     });
     updateTokenBalanceUI();
+    renderActiveStudentAvatars();
 }
 
 function awardTokensToActiveStudent(amount, reason = '') {
@@ -1714,7 +1757,10 @@ function awardTokensToActiveStudent(amount, reason = '') {
     const val = parseInt(amount, 10) || 0;
     if (val === 0) return;
 
-    state.tokens.balance = Math.max(0, (state.tokens.balance || 0) + val);
+    const prevBal = state.tokens.balance || 0;
+    const newBal = Math.max(0, prevBal + val);
+    state.tokens.balance = newBal;
+
     if (val > 0) {
         state.tokens.totalEarned = (state.tokens.totalEarned || 0) + val;
     }
@@ -1726,11 +1772,19 @@ function awardTokensToActiveStudent(amount, reason = '') {
     if (state.tokens.ledger.length > 40) state.tokens.ledger.pop();
     saveState();
 
-    // Se for ganho de fichas, congela o contador visual até a moeda 3D pousar no saldo
+    // Mantém o saldo visual no valor anterior até a moeda 3D pousar no contador do canto e contar progressivamente
     if (val > 0 && window.AlfaAnimations && typeof window.AlfaAnimations.playCoinReward === 'function') {
-        window.AlfaAnimations.playCoinReward(val, () => {
-            updateTokenBalanceUI();
-        });
+        updateTokenBalanceUI(prevBal);
+        setTimeout(() => {
+            window.AlfaAnimations.playCoinReward(
+                val,
+                () => {
+                    const totLbl = document.getElementById('token-total-earned-label');
+                    if (totLbl) totLbl.innerText = state.tokens.totalEarned || 0;
+                },
+                { fromBalance: prevBal, toBalance: newBal }
+            );
+        }, 60);
     } else {
         updateTokenBalanceUI();
     }
@@ -1810,7 +1864,6 @@ let currentComplementsView = 'HUB';
 let activeSliderKeyHandler = null;
 let arcadeCatalogList = (typeof DEFAULT_ARCADE_MANIFEST !== 'undefined') ? [...DEFAULT_ARCADE_MANIFEST] : [];
 
-/* MOTOR DE MANUAIS EM MARKDOWN (assets/manuais/index.json + *.md) */
 let manualsCatalogList = [];
 let isManualReaderOpen = false;
 
@@ -1859,6 +1912,8 @@ document.addEventListener('DOMContentLoaded', () => {
 setTimeout(dismissSplashScreen, 3000);
 
 document.addEventListener('keydown', (e) => {
+    if (document.getElementById('alfa-avatar-studio-overlay')) return;
+
     let modalOpen = false;
     document.querySelectorAll('.modal-overlay').forEach(m => { if (m.style.display === 'flex') modalOpen = true; });
     if (modalOpen) return;
@@ -1931,6 +1986,11 @@ function setupBackdropClosing() {
             backdropMouseDownTarget = null;
         });
     });
+
+    const taskSheet = document.getElementById('modal-task-actions');
+    if (taskSheet && window.AlfaAnimations && typeof window.AlfaAnimations.bindDraggableSheet === 'function') {
+        window.AlfaAnimations.bindDraggableSheet(taskSheet, closeTaskActionSheet);
+    }
 }
 
 function hideAllScreens() {
@@ -1985,6 +2045,7 @@ function selectRoleProfile(role) {
         const proceedApplicator = () => {
             activeRole = 'APPLICATOR';
             isConfigMode = false;
+            isReviewMode = false;
             syncRoleUIElements();
             openGrid();
         };
@@ -1998,16 +2059,15 @@ function selectRoleProfile(role) {
 
 function syncRoleUIElements() {
     const isAnalyst = (activeRole === 'ANALYST');
-    const cfgBtn = document.getElementById('btn-config-mode');
     const mgrBtn = document.getElementById('btn-modules-mgr');
     const homeSwitcher = document.getElementById('analyst-home-switcher');
     const gridSwitcher = document.getElementById('applicator-grid-switcher');
 
-    if (cfgBtn) cfgBtn.style.display = isAnalyst ? 'inline-flex' : 'none';
     if (mgrBtn) mgrBtn.style.display = isAnalyst ? 'inline-flex' : 'none';
     if (homeSwitcher) homeSwitcher.style.display = isAnalyst ? 'inline-flex' : 'none';
     if (gridSwitcher) gridSwitcher.style.display = isAnalyst ? 'none' : 'inline-flex';
     updateTokenBalanceUI();
+    renderActiveStudentAvatars();
 }
 
 function handleGridBackNavigation() {
@@ -2123,7 +2183,6 @@ function switchComplementsSection(sec) {
     }
 }
 
-/* PARSER LEVE DE MARKDOWN (.MD) E LEITOR OFFLINE DE MANUAIS */
 function escapeHTMLSafe(str) {
     return String(str || '')
         .replace(/&/g, '&amp;')
@@ -3047,6 +3106,19 @@ function renderStudentSwitcherModalList() {
 
     tenantsIndex.students.forEach(stu => {
         const isCurrent = (stu.id === tenantsIndex.activeStudentId);
+        let stuAvatar = null;
+        if (isCurrent) {
+            stuAvatar = state.avatar;
+        } else {
+            try {
+                const raw = localStorage.getItem('alfamts_student_' + stu.id);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    stuAvatar = parsed && parsed.avatar ? parsed.avatar : null;
+                }
+            } catch (e) {}
+        }
+
         const row = document.createElement('div');
         row.className = `tenant-list-item ${isCurrent ? 'active' : ''}`;
         row.onclick = () => {
@@ -3059,15 +3131,25 @@ function renderStudentSwitcherModalList() {
         left.style.display = 'flex';
         left.style.alignItems = 'center';
         left.style.gap = '10px';
-        left.innerHTML = `
-            <div style="width:32px; height:32px; border-radius:50%; background:#FFFFFF; border:1.5px solid var(--border); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:0.85rem; color:var(--text);">
-                ${stu.firstName.charAt(0)}
-            </div>
-            <div style="text-align:left;">
-                <strong style="display:block; font-size:0.98rem; color:var(--text);">${stu.firstName}</strong>
-                <span style="font-size:0.74rem; color:var(--text-light); font-weight:600;">Perfil do Aluno</span>
-            </div>
+
+        const avBox = document.createElement('div');
+        avBox.className = 'tenant-avatar-mini';
+        if (window.AlfaAvatar && typeof window.AlfaAvatar.renderBadge === 'function') {
+            window.AlfaAvatar.renderBadge(avBox, stuAvatar || getDefaultAvatarClone(), 'badge');
+        } else {
+            avBox.style.cssText = 'width:34px; height:34px; border-radius:50%; background:#FFFFFF; border:1.5px solid var(--border); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:0.85rem; color:var(--text);';
+            avBox.innerText = stu.firstName.charAt(0);
+        }
+
+        const labelWrap = document.createElement('div');
+        labelWrap.style.textAlign = 'left';
+        labelWrap.innerHTML = `
+            <strong style="display:block; font-size:0.98rem; color:var(--text);">${stu.firstName}</strong>
+            <span style="font-size:0.74rem; color:var(--text-light); font-weight:600;">Perfil do Aluno</span>
         `;
+
+        left.appendChild(avBox);
+        left.appendChild(labelWrap);
 
         const right = document.createElement('div');
         right.style.display = 'flex';
@@ -3190,7 +3272,7 @@ function handleImportStudentProfileFile(fileList) {
 }
 
 /* ============================================================================
-   8. CARROSSEL DE 10 GUIAS, GATILHO DE GEARS NO SILABÁRIO E PUSH-TO-VIEW
+   8. CARROSSEL DE 10 GUIAS, GEARS NO SILABÁRIO E BOTTOM SHEET CONTEXTUAL (300ms)
    ============================================================================ */
 const CAROUSEL_LEVELS = [
     { key: 'N1', title: 'Nível 1' },
@@ -3207,7 +3289,6 @@ const CAROUSEL_LEVELS = [
 
 let lastCarouselPageIdx = -1;
 let pushHoldTimer = null;
-let isPushModalOpen = false;
 let pointerDownCoords = { x: 0, y: 0 };
 
 function selectLevelTab(lvl) {
@@ -3224,35 +3305,9 @@ function stepCarouselLevel(delta) {
     scrollToLevelIndex(nextIdx);
 }
 
-function toggleReviewMode() {
-    playSound('click');
-    isReviewMode = !isReviewMode;
-    if (isReviewMode && isConfigMode) {
-        isConfigMode = false;
-        const cfgBtn = document.getElementById('btn-config-mode');
-        if (cfgBtn) cfgBtn.classList.remove('review-active');
-    }
-    const btn = document.getElementById('btn-review-mode');
-    if (btn) btn.classList.toggle('review-active', isReviewMode);
-}
-
-function toggleConfigMode() {
-    if (activeRole !== 'ANALYST') return;
-    playSound('click');
-    isConfigMode = !isConfigMode;
-    if (isConfigMode && isReviewMode) {
-        isReviewMode = false;
-        const revBtn = document.getElementById('btn-review-mode');
-        if (revBtn) revBtn.classList.remove('review-active');
-    }
-    const btn = document.getElementById('btn-config-mode');
-    if (btn) btn.classList.toggle('review-active', isConfigMode);
-}
-
-function ensureHeaderConfigModeBtn() {
-    const rightActions = document.querySelector('.header-right-actions');
-    if (!rightActions || document.getElementById('btn-config-mode')) return;
-}
+function toggleReviewMode() { isReviewMode = false; }
+function toggleConfigMode() { isConfigMode = false; }
+function ensureHeaderConfigModeBtn() {}
 
 function renderDotsHTML(modId, hasVariations = false) {
     if (String(modId).startsWith('R_')) return '';
@@ -3342,48 +3397,197 @@ function onCarouselScroll() {
     if (rightArrow) rightArrow.style.opacity = pageIdx >= CAROUSEL_LEVELS.length - 1 ? '0.25' : '1';
 }
 
-function attachPushToViewEvents(cardEl, metaInfo) {
-    const clearHold = () => {
-        if (pushHoldTimer) { clearTimeout(pushHoldTimer); pushHoldTimer = null; }
-        if (isPushModalOpen) {
-            isPushModalOpen = false;
-            const modal = document.getElementById('modal-push-details');
-            if (modal) modal.style.display = 'none';
+/* SONDAGEM AVULSA (SEM PRENDER A TAREFA EM MODO SONDA NOS PRÓXIMOS DIAS) */
+function runOneShotProbe(modId, isEidos) {
+    closeTaskActionSheet();
+    const tCfg = getTaskConfig(modId);
+    const prevForce = tCfg.forceProbeMode;
+    tCfg.forceProbeMode = 'PROBE';
+
+    if (String(modId).startsWith('FA_')) {
+        startPhonologicalModelingModule(modId, true);
+    } else if (String(modId).startsWith('CUST_')) {
+        startCustomStudioModule(modId);
+    } else if (String(modId).startsWith('PAL_')) {
+        startPalavrarioDrawer(modId, true);
+    } else if (isEidos || getEffectiveEidosModules().some(m => m.id === modId)) {
+        startEidosModule(modId, true);
+    } else {
+        startStructuredSyllabary(modId, true);
+    }
+
+    session.oneShotProbe = true;
+    tCfg.forceProbeMode = prevForce;
+}
+
+/* BOTTOM SHEET CONTEXTUAL DA TAREFA (GATILHO PRESS 300ms NO CARD) */
+function openTaskActionSheet(itemData) {
+    const modal = document.getElementById('modal-task-actions');
+    if (!modal || !itemData) return;
+
+    playSound('click');
+    const codeEl = document.getElementById('task-sheet-code');
+    const titleEl = document.getElementById('task-sheet-title');
+    const infoBox = document.getElementById('task-sheet-info-box');
+    const infoDesc = document.getElementById('task-sheet-info-desc');
+    const infoMethod = document.getElementById('task-sheet-info-method');
+    const listEl = document.getElementById('task-sheet-actions-list');
+
+    if (codeEl) codeEl.innerText = itemData.codeBadge || '';
+    if (titleEl) titleEl.innerText = itemData.title || 'Atividade';
+    if (infoBox) infoBox.style.display = 'none';
+    if (infoDesc) infoDesc.innerText = itemData.desc || '';
+    if (infoMethod) infoMethod.innerText = itemData.methodText || '';
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+
+    const cap = getTaskCapabilities(itemData.id);
+    const isPortal = (itemData.engine === 'REWARD_PORTAL');
+    const isCheckpoint = (itemData.engine === 'PHON_CHECKPOINT');
+    const isAnalyst = (activeRole === 'ANALYST');
+    const availVars = itemData.hasVar ? getAvailableVariationKeys(itemData.id) : [];
+
+    const addBtn = (label, iconSvg, extraClass, onClickFn, rightBadge = '') => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `task-sheet-action-btn ${extraClass || ''}`;
+        btn.innerHTML = `
+            <span class="tsa-left">${iconSvg}<span>${label}</span></span>
+            ${rightBadge ? `<span class="meta-chip">${rightBadge}</span>` : ''}
+        `;
+        btn.onclick = () => onClickFn(btn);
+        listEl.appendChild(btn);
+        return btn;
+    };
+
+    const svgPlay = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+    const svgInfo = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+    const svgSwap = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
+    const svgEdit = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+    const svgSliders = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`;
+
+    if (itemData.isUnlocked) {
+        if (isPortal) {
+            addBtn('Abrir Portal', svgPlay, 'primary-action', () => {
+                closeTaskActionSheet();
+                executeRewardPortalAction(itemData.id);
+            });
+        } else {
+            addBtn('Iniciar Atividade', svgPlay, 'primary-action', () => {
+                closeTaskActionSheet();
+                triggerCardPlay(itemData.id, itemData.isEidos, true);
+            });
+
+            if (cap.canUseProbeMode && !isCheckpoint) {
+                addBtn('Executar Sondagem', UI_SVGS.zap, 'probe-action', () => {
+                    runOneShotProbe(itemData.id, itemData.isEidos);
+                }, 'Avulsa');
+            }
+
+            if (availVars.length > 1) {
+                const curV = getActiveVariationForModule(itemData.id);
+                const nextV = availVars[(availVars.indexOf(curV) + 1) % availVars.length];
+                addBtn(`Alternar Variação`, svgSwap, '', (btn) => {
+                    playSound('click');
+                    const prog = getModuleProgress(itemData.id);
+                    const c = getActiveVariationForModule(itemData.id);
+                    const n = availVars[(availVars.indexOf(c) + 1) % availVars.length];
+                    prog.activeVar = n;
+                    prog.pendingVar = null;
+                    saveState();
+                    renderGrid();
+                    const chip = btn.querySelector('.meta-chip');
+                    if (chip) chip.innerText = `Var ${n}`;
+                }, `Var ${curV} → ${nextV}`);
+            }
+
+            if (!isCheckpoint) {
+                addBtn('Revisar Estímulos', UI_SVGS.eye, '', () => {
+                    closeTaskActionSheet();
+                    openReview(itemData.id);
+                });
+            }
+        }
+    }
+
+    addBtn('Informações', svgInfo, '', (btn) => {
+        playSound('click');
+        if (!infoBox) return;
+        const willOpen = (infoBox.style.display === 'none');
+        infoBox.style.display = willOpen ? 'block' : 'none';
+        btn.classList.toggle('active-info', willOpen);
+    });
+
+    if (isAnalyst && itemData.isUnlocked && !isPortal && itemData.canConfigure) {
+        if (cap.canEditStimuli) {
+            addBtn('Estímulos e Figuras', svgEdit, '', () => {
+                closeTaskActionSheet();
+                requireAuth(() => {
+                    openStimuliEditor(itemData.id);
+                    switchTaskEditorTab('STIM');
+                });
+            });
+        }
+        addBtn('Configurar Tarefa', svgSliders, '', () => {
+            closeTaskActionSheet();
+            requireAuth(() => {
+                openStimuliEditor(itemData.id);
+                const hasPres = (cap.canChangeFont || cap.canColorCV || cap.canSylBox);
+                switchTaskEditorTab(hasPres ? 'TOPO' : 'ABA');
+            });
+        });
+    }
+
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.bindDraggableSheet === 'function') {
+        window.AlfaAnimations.bindDraggableSheet(modal, closeTaskActionSheet);
+    }
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.openBottomSheet === 'function') {
+        window.AlfaAnimations.openBottomSheet(modal);
+    } else {
+        modal.style.display = 'flex';
+    }
+}
+
+function closeTaskActionSheet() {
+    const modal = document.getElementById('modal-task-actions');
+    if (!modal) return;
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.closeBottomSheet === 'function') {
+        window.AlfaAnimations.closeBottomSheet(modal);
+    } else {
+        modal.style.display = 'none';
+    }
+}
+
+function attachCardBottomSheetPressEvents(cardEl, itemData) {
+    const cancelPress = () => {
+        if (pushHoldTimer) {
+            clearTimeout(pushHoldTimer);
+            pushHoldTimer = null;
         }
     };
 
     cardEl.addEventListener('pointerdown', (e) => {
-        if (isConfigMode || isReviewMode) return;
         if (e.target.closest('button')) return;
         pointerDownCoords = { x: e.clientX, y: e.clientY };
+        cancelPress();
         pushHoldTimer = setTimeout(() => {
-            isPushModalOpen = true;
-            playSound('click');
-            document.getElementById('push-det-code').innerText = metaInfo.codeBadge;
-            document.getElementById('push-det-title').innerText = metaInfo.title;
-            document.getElementById('push-det-desc').innerText = metaInfo.desc;
-            document.getElementById('push-det-method').innerText = metaInfo.methodText;
-            document.getElementById('modal-push-details').style.display = 'flex';
-        }, 320);
+            pushHoldTimer = null;
+            openTaskActionSheet(itemData);
+        }, 300);
     });
 
     cardEl.addEventListener('pointermove', (e) => {
         if (!pushHoldTimer) return;
         const dist = Math.hypot(e.clientX - pointerDownCoords.x, e.clientY - pointerDownCoords.y);
-        if (dist > 6) {
-            clearTimeout(pushHoldTimer);
-            pushHoldTimer = null;
-        }
+        if (dist > 6) cancelPress();
     });
 
-    cardEl.addEventListener('touchmove', () => {
-        if (pushHoldTimer) { clearTimeout(pushHoldTimer); pushHoldTimer = null; }
-    }, { passive: true });
-
-    cardEl.addEventListener('wheel', clearHold, { passive: true });
-    cardEl.addEventListener('pointerup', clearHold);
-    cardEl.addEventListener('pointercancel', clearHold);
-    cardEl.addEventListener('pointerleave', clearHold);
+    cardEl.addEventListener('touchmove', cancelPress, { passive: true });
+    cardEl.addEventListener('wheel', cancelPress, { passive: true });
+    cardEl.addEventListener('pointerup', cancelPress);
+    cardEl.addEventListener('pointercancel', cancelPress);
+    cardEl.addEventListener('pointerleave', cancelPress);
 }
 
 function getMethodExplanation(engine) {
@@ -3459,15 +3663,7 @@ function buildCleanCardElement(itemData) {
                 ${portalBtn}
             </div>
         `;
-        if (itemData.isUnlocked) {
-            card.onclick = () => executeRewardPortalAction(itemData.id);
-        }
-        attachPushToViewEvents(card, {
-            codeBadge: itemData.codeBadge,
-            title: itemData.title,
-            desc: itemData.desc,
-            methodText: itemData.methodText
-        });
+        attachCardBottomSheetPressEvents(card, itemData);
         return card;
     }
 
@@ -3490,35 +3686,12 @@ function buildCleanCardElement(itemData) {
         ${renderDotsHTML(itemData.id, itemData.hasVar)}
     `;
 
-    if (itemData.isUnlocked) {
-        card.onclick = (e) => {
-            if (e.target.closest('.card-play-btn')) return;
-            if (isConfigMode || isReviewMode) {
-                triggerCardPlay(itemData.id, itemData.isEidos, false);
-            }
-        };
-    }
-
-    attachPushToViewEvents(card, {
-        codeBadge: itemData.codeBadge,
-        title: itemData.title,
-        desc: itemData.desc,
-        methodText: itemData.methodText
-    });
-
+    attachCardBottomSheetPressEvents(card, itemData);
     return card;
 }
 
 function triggerCardPlay(id, isEidos, forceDirectPlay = false) {
     playSound('click');
-    if (!forceDirectPlay && isConfigMode && activeRole === 'ANALYST') {
-        requireAuth(() => openStimuliEditor(id));
-        return;
-    }
-    if (!forceDirectPlay && isReviewMode) {
-        openReview(id);
-        return;
-    }
     if (String(id).startsWith('FA_')) {
         startPhonologicalModelingModule(id);
     } else if (String(id).startsWith('CUST_')) {
@@ -8614,7 +8787,7 @@ function processSpeech(transcript) {
 window.receberTextoDoKodular = function(transcript) { processSpeech(transcript); };
 
 /* ============================================================================
-   16. FECHAMENTO DE CICLO, ENCADEAMENTO VAR 1 -> VAR N E MAESTRIA ESTRITA
+   16. FECHAMENTO DE CICLO, MAESTRIA E MODAL DE CONCLUSÃO LÚDICO (v2.2.0)
    ============================================================================ */
 function finishCycle() {
     if (session.isPhonemeCheckpoint && session.phonData && !session.phonData.isRetrainingErrors) {
@@ -8699,10 +8872,19 @@ function checkBlockMastery() {
     const usedVar = session.activeVar || 1;
     const hasExplicitVariations = getModuleVariationsMap(session.phase) !== null;
     const availVars = getAvailableVariationKeys(session.phase);
-    const isProbeSession = !!(session.isProbeMode || session.isPreTestChain || session.isFastTrackEntryProbe || session.isPhonemeCheckpoint || session.phonemePreTestMastered);
+    const isOneShotProbe = !!session.oneShotProbe;
+    const isProbeSession = !!(session.isProbeMode || isOneShotProbe || session.isPreTestChain || session.isFastTrackEntryProbe || session.isPhonemeCheckpoint || session.phonemePreTestMastered);
 
     if (!session.isRepeating) {
-        if (session.isPreTestChain || session.isFastTrackEntryProbe) {
+        if (isOneShotProbe) {
+            // Sondagem avulsa disparada pela Bottom Sheet: registra na Telemetria sem travar o modo do módulo
+            if (accuracy > prog.bestAcc) prog.bestAcc = accuracy;
+            if (avgLatency > 0) prog.avgLatency = avgLatency;
+            prog.lastEarnedTokens = 0;
+            prog.revertedToTrain = false;
+            prog.promotedToProbe = false;
+            saveState();
+        } else if (session.isPreTestChain || session.isFastTrackEntryProbe) {
             if (accuracy === 100 && !session.probeGateFailed) {
                 if (!prog.preTestCompletedVars.includes(usedVar)) {
                     prog.preTestCompletedVars.push(usedVar);
@@ -8759,9 +8941,10 @@ function checkBlockMastery() {
         const gearUsed = session.activeGear || (ALL_SYLLABARY_KEYS.includes(session.phase) ? getActiveSyllabaryGearId() : null);
         const gearLabelTag = gearUsed ? ` (${getEffectiveSyllabaryGears()[gearUsed]?.shortLabel || gearUsed})` : '';
         const modTitle = session.eidosMod ? `${session.eidosMod.code} ${session.eidosMod.title}` : `${session.phase}${gearLabelTag}`;
-        const modeTag = (session.isPreTestChain || session.isFastTrackEntryProbe || session.phonemePreTestMastered)
+        const modeTag = (session.isPreTestChain || session.isFastTrackEntryProbe || session.phonemePreTestMastered) && !isOneShotProbe
             ? ' [PRÉ-TESTE]'
-            : (session.isProbeMode ? ' [SONDA]' : ' [TREINO]');
+            : (isProbeSession ? ' [SONDA]' : ' [TREINO]');
+
         const dataObj = {
             n: state.student || "ALUNO",
             d: new Date().toLocaleDateString('pt-BR'),
@@ -8799,71 +8982,67 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
         return;
     }
 
-    const iconBox = document.getElementById('result-icon-box');
+    const modal = document.getElementById('modal-result');
+    const avatarStage = document.getElementById('result-avatar-stage');
     const title = document.getElementById('result-title');
     const desc = document.getElementById('result-desc');
     const banner = document.getElementById('result-streak-banner');
     const actions = document.getElementById('result-actions');
     const targetDays = state.settings.consecDays || 2;
+    const firstName = getActiveFirstName();
 
-    if (session.isPhonemeCheckpoint && session.probeGateFailed) {
-        const failedNames = (session.phonData && session.phonData.failedPhonemes)
-            ? session.phonData.failedPhonemes.map(f => f.letter).join(', ')
-            : '';
-        iconBox.innerHTML = `<div style="background:var(--warning-light); padding:18px; border-radius:50%; display:inline-flex;">${UI_SVGS.target}</div>`;
-        title.innerText = "Fonemas Marcados para Reforço";
-        desc.innerText = `Sons que precisam de consolidação antes de avançar: ${failedNames}`;
-    } else if (prog.revertedToTrain) {
-        iconBox.innerHTML = `<div style="background:var(--warning-light); padding:18px; border-radius:50%; display:inline-flex;">${UI_SVGS.target}</div>`;
-        title.innerText = "Retorno ao Modo Treino";
-        desc.innerText = session.probeGateFailed
-            ? `A relação de entrada (B → C) exigia 100% na sonda. Sondagem interrompida para reensino.`
-            : `Desempenho na sondagem (${accuracy}%) abaixo da meta (${state.settings.crit}%).`;
-    } else if (isSuccess) {
-        iconBox.innerHTML = `<div style="background:var(--success-light); padding:18px; border-radius:50%; display:inline-flex;">${UI_SVGS.trophy}</div>`;
-        title.innerText = (session.isPreTestChain || session.isFastTrackEntryProbe || session.phonemePreTestMastered)
-            ? "Consolidado por Pré-Teste!"
-            : (prog.promotedToProbe ? "Sondagem Liberada!" : (prog.status === 'mastered' ? "Habilidade Consolidada!" : "Meta do Dia Atingida!"));
-        desc.innerText = `Precisão Independente: ${accuracy}% | Latência Média: ${avgLatency}s`;
-    } else {
-        iconBox.innerHTML = `<div style="background:var(--warning-light); padding:18px; border-radius:50%; display:inline-flex;">${UI_SVGS.target}</div>`;
-        title.innerText = "Continue Praticando";
-        desc.innerText = `Precisão Independente: ${accuracy}% (Meta: ${state.settings.crit}%)`;
+    if (avatarStage) {
+        avatarStage.classList.remove('is-success', 'is-retry');
+        avatarStage.classList.add(isSuccess ? 'is-success' : 'is-retry');
+        if (window.AlfaAvatar && typeof window.AlfaAvatar.renderBadge === 'function') {
+            window.AlfaAvatar.renderBadge(avatarStage, state.avatar, 'full');
+        }
     }
 
-    const earnedNow = (isSuccess && prog.lastEarnedTokens > 0)
-        ? `<div style="margin-top:8px; color:#92400E; background:#FEF3C7; padding:6px 14px; border-radius:999px; display:inline-flex; align-items:center; gap:6px; font-weight:900;">${UI_SVGS.coin} +${prog.lastEarnedTokens} Ficha(s) Ganha(s)!</div>`
+    if (isSuccess) {
+        title.innerText = prog.status === 'mastered'
+            ? `Incrível, ${firstName}!`
+            : `Muito bem, ${firstName}!`;
+        desc.innerText = prog.status === 'mastered'
+            ? 'Você concluiu este desafio!'
+            : 'Você mandou muito bem na atividade!';
+    } else {
+        title.innerText = `Quase lá, ${firstName}!`;
+        desc.innerText = 'Vamos treinar mais um pouquinho juntos!';
+    }
+
+    const starSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+    let starsHTML = '';
+    const filledCount = prog.status === 'mastered' ? targetDays : Math.min(prog.streak || 0, targetDays);
+    for (let i = 0; i < targetDays; i++) {
+        starsHTML += `<span class="result-star-dot ${i < filledCount ? 'filled' : ''}">${starSvg}</span>`;
+    }
+
+    const earnedBadge = (isSuccess && prog.lastEarnedTokens > 0)
+        ? `<span class="token-balance-pill" style="height:34px; padding:4px 12px; font-size:0.88rem; cursor:default; box-shadow:none;">${UI_SVGS.coin} +${prog.lastEarnedTokens}</span>`
         : '';
 
-    const probeStatusInfo = prog.revertedToTrain
-        ? `<div style="margin-top:6px; color:var(--danger); font-size:0.88rem;">O módulo retornou automaticamente para o Modo Treino para consolidação.</div>`
-        : (prog.promotedToProbe ? `<div style="margin-top:6px; color:#6D28D9; font-size:0.88rem;">Próxima sessão neste módulo executará a Sondagem sem dicas.</div>` : '');
-
-    const nextVarInfo = (!state.settings.strictDay && isSuccess)
-        ? ` | Próxima repetição: Variação ${prog.activeVar}`
-        : (state.settings.strictDay && prog.pendingVar ? ` | Revisão agendada para amanhã (Var ${prog.pendingVar})` : '');
-
-    banner.innerHTML = (prog.status === 'mastered'
-        ? `<div>Critério de ${targetDays}/${targetDays} concluído!${nextVarInfo}</div>`
-        : `<div>Retenção Multi-Dias: <strong>${prog.streak} de ${targetDays}</strong>${nextVarInfo}</div>`) + probeStatusInfo + earnedNow;
+    banner.innerHTML = `${starsHTML}${earnedBadge}`;
 
     const immEnabled = isSuccess && state.tokens && state.tokens.rules && state.tokens.rules.enableImmediateMiniReward;
     const immSec = (state.tokens && state.tokens.rules && state.tokens.rules.immediateMiniRewardDurationSec) || 20;
 
     actions.innerHTML = `
-        <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeResult(); openGrid()">
-            ${UI_SVGS.grid} Atividades
+        <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeResult(); repeatLesson()">
+            ${UI_SVGS.replay} Repetir
         </button>
-        <button type="button" class="btn-action" style="flex:1; background:var(--primary-dark);" onclick="closeResult(); repeatLesson()">
-            ${UI_SVGS.replay} Jogar Novamente
-        </button>
-        ${immEnabled ? `<button type="button" class="btn-action" style="width:100%; background:var(--success);" onclick="closeResult(); openGrid(); redeemArcadeGame('baloes', true, ${immSec})">Abrir Jogo de Reforço (${immSec}s)</button>` : ''}
+        ${immEnabled
+            ? `<button type="button" class="btn-action" style="flex:1.4; background:var(--success);" onclick="closeResult(); openGrid(); redeemArcadeGame('baloes', true, ${immSec})">Jogar Agora</button>`
+            : `<button type="button" class="btn-action" style="flex:1.4;" onclick="closeResult(); openGrid()">Continuar</button>`
+        }
     `;
-    document.getElementById('modal-result').style.display = 'flex';
+
+    if (modal) modal.style.display = 'flex';
 }
 
 function closeResult() {
-    document.getElementById('modal-result').style.display = 'none';
+    const modal = document.getElementById('modal-result');
+    if (modal) modal.style.display = 'none';
 }
 
 function repeatLesson() {
@@ -8879,7 +9058,6 @@ function repeatLesson() {
         startStructuredSyllabary(session.phase);
     }
 }
-
 
 /* ============================================================================
    17. TELEMETRIA (3 ABAS), REPERTÓRIO LEXICAL (JANELA RECENTE) E PDF FILTRADO
