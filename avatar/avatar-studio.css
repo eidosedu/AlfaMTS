@@ -1,0 +1,485 @@
+/* ============================================================================
+   ALFAMTS - ESTÚDIO DE AVATAR VOXEL ART (avatar/avatar-studio.css)
+   TELA CHEIA ISOLADA • PALCO CLARO SUPERIOR + PAINEL ESCURO INFERIOR
+   ============================================================================ */
+
+/* ================= 1. MINIATURAS / BADGES NO APP ================= */
+.alfa-avatar-badge {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: inherit;
+    line-height: 0;
+}
+
+.alfa-avatar-badge svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+}
+
+.alfa-avatar-ellipse-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid var(--border, #E2E8F0);
+    background: #FFFFFF;
+    overflow: hidden;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.alfa-avatar-ellipse-btn:hover {
+    border-color: var(--primary, #3B82F6);
+    box-shadow: 0 4px 14px rgba(59, 130, 246, 0.22);
+}
+
+.alfa-avatar-ellipse-btn:active {
+    transform: scale(0.92);
+}
+
+/* Micro-animações nativas do Voxel (apenas quando .av-animated está ativo) */
+@keyframes avVoxBlink {
+    0%, 92%, 100% { opacity: 1; }
+    94%, 98% { opacity: 0; }
+}
+
+@keyframes avVoxStretch {
+    0%, 85.9%, 96%, 100% { transform: translateY(0); }
+    86%, 95.9% { transform: translateY(-2.2px); }
+}
+
+.av-animated .av-vox-eyes {
+    animation: avVoxBlink 4.5s infinite;
+}
+
+.av-animated .av-vox-upper {
+    animation: avVoxStretch 7s infinite;
+}
+
+/* ================= 2. OVERLAY FULLSCREEN DO ESTÚDIO ================= */
+.av-studio-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9400;
+    background: #F1F5F9;
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.av-studio-overlay.av-open {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* ================= 3. CABEÇALHO SUPERIOR ================= */
+.av-studio-header {
+    height: 58px;
+    padding: 0 20px;
+    background: #FFFFFF;
+    border-bottom: 1.5px solid #E2E8F0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 5;
+}
+
+.av-studio-close-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1.5px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #0F172A;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.av-studio-close-btn:hover {
+    background: #F1F5F9;
+}
+
+.av-studio-close-btn:active {
+    transform: scale(0.92);
+}
+
+.av-studio-title {
+    font-size: 1.15rem;
+    font-weight: 900;
+    color: #0F172A;
+    letter-spacing: -0.3px;
+    margin: 0;
+}
+
+.av-studio-done-btn {
+    background: var(--primary, #3B82F6);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 20px;
+    font-size: 0.9rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+    transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.av-studio-done-btn:hover {
+    filter: brightness(1.05);
+}
+
+.av-studio-done-btn:active {
+    transform: scale(0.95);
+}
+
+/* ================= 4. METADE SUPERIOR: PALCO DE PRÉ-VISUALIZAÇÃO ================= */
+.av-studio-stage {
+    flex: 0 0 42%;
+    min-height: 190px;
+    max-height: 360px;
+    background: linear-gradient(180deg, #F8FAFC 0%, #E2E8F0 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 20px;
+    position: relative;
+    overflow: hidden;
+}
+
+.av-stage-frame {
+    height: 100%;
+    max-height: 260px;
+    aspect-ratio: 1 / 1;
+    border-radius: 30px;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 4px solid #FFFFFF;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.av-stage-frame.av-pop {
+    transform: scale(1.035);
+}
+
+.av-stage-frame svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* ================= 5. METADE INFERIOR: PAINEL ESCURO ESTILO ESTÚDIO ================= */
+.av-studio-panel {
+    flex: 1;
+    min-height: 0;
+    background: #0F172A;
+    color: #F8FAFC;
+    border-radius: 26px 26px 0 0;
+    margin-top: -14px;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.22);
+}
+
+/* Abas principais: FANTASIAS e AVATAR */
+.av-main-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding: 12px 20px 0 20px;
+    border-bottom: 1.5px solid #1E293B;
+    flex-shrink: 0;
+}
+
+.av-main-tab {
+    background: transparent;
+    border: none;
+    color: #94A3B8;
+    font-size: 0.88rem;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    padding: 8px 18px 12px 18px;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.16s ease;
+}
+
+.av-main-tab:hover {
+    color: #E2E8F0;
+}
+
+.av-main-tab.active {
+    color: #38BDF8;
+}
+
+.av-main-tab.active::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1.5px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: #38BDF8;
+}
+
+/* Barra horizontal de categorias (ícones SVG + rótulo) */
+.av-cat-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid #1E293B;
+    flex-shrink: 0;
+}
+
+.av-cat-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.av-cat-btn {
+    background: #1E293B;
+    border: 1.5px solid transparent;
+    color: #94A3B8;
+    border-radius: 14px;
+    padding: 7px 12px;
+    min-width: 68px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.14s ease;
+}
+
+.av-cat-btn span {
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.av-cat-btn:hover {
+    color: #F8FAFC;
+    background: #273549;
+}
+
+.av-cat-btn:active {
+    transform: scale(0.94);
+}
+
+.av-cat-btn.active {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: #38BDF8;
+    color: #38BDF8;
+}
+
+/* ================= 6. ÁREA ROLÁVEL DE OPÇÕES (SWATCHES E CARTÕES SVG) ================= */
+.av-options-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 20px 28px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+}
+
+.av-section-label {
+    width: 100%;
+    max-width: 780px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #94A3B8;
+    text-align: left;
+    margin-top: 4px;
+}
+
+.av-swatch-grid {
+    width: 100%;
+    max-width: 780px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 10px;
+}
+
+.av-swatch-grid.compact {
+    grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+    gap: 8px;
+}
+
+.av-swatch-btn {
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    border: 3px solid #1E293B;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16);
+}
+
+.av-swatch-btn:hover {
+    transform: scale(1.05);
+}
+
+.av-swatch-btn:active {
+    transform: scale(0.93);
+}
+
+.av-swatch-btn.active {
+    border-color: #38BDF8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.16);
+}
+
+.av-parts-grid {
+    width: 100%;
+    max-width: 780px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 12px;
+}
+
+.av-part-card {
+    background: #1E293B;
+    border: 2.5px solid #334155;
+    border-radius: 18px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.av-part-card:hover {
+    border-color: #64748B;
+    background: #273549;
+}
+
+.av-part-card:active {
+    transform: scale(0.95);
+}
+
+.av-part-card.active {
+    border-color: #38BDF8;
+    background: rgba(56, 189, 248, 0.14);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+}
+
+.av-part-thumb {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    background: #F1F5F9;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748B;
+}
+
+.av-part-thumb svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.av-part-thumb.is-none {
+    background: #0F172A;
+    color: #94A3B8;
+}
+
+.av-part-thumb.is-none svg {
+    width: 34px;
+    height: 34px;
+}
+
+.av-part-name {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #E2E8F0;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+}
+
+/* ================= 7. RESPONSIVIDADE (TABLET LANDSCAPE / MOBILE) ================= */
+@media (max-height: 620px) {
+    .av-studio-stage {
+        flex: 0 0 38%;
+        min-height: 155px;
+        padding: 10px 16px;
+    }
+    .av-stage-frame {
+        max-height: 180px;
+        border-radius: 24px;
+    }
+    .av-parts-grid {
+        grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    }
+}
+
+@media (max-width: 720px) {
+    .av-cat-bar {
+        justify-content: flex-start;
+    }
+    .av-studio-header {
+        padding: 0 14px;
+    }
+    .av-options-scroll {
+        padding: 14px 14px 24px 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .av-studio-overlay,
+    .av-stage-frame,
+    .av-part-card,
+    .av-swatch-btn {
+        transition-duration: 0.01ms !important;
+    }
+    .av-animated .av-vox-eyes,
+    .av-animated .av-vox-upper {
+        animation: none !important;
+    }
+}
