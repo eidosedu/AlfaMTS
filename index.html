@@ -52,8 +52,11 @@
 
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="animations.css">
+    <link rel="stylesheet" href="avatar/avatar-studio.css">
     <script src="database.js" defer></script>
     <script src="animations.js" defer></script>
+    <script src="avatar/avatar-parts.js" defer></script>
+    <script src="avatar/avatar-studio.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body>
@@ -115,7 +118,7 @@
     </div>
 </div>
 
-<!-- ================= TELA HOME DO ANALISTA (GRID 2x2 • ÍCONES À DIREITA) ================= -->
+<!-- ================= TELA HOME DO ANALISTA (GRID 2x2 • NOME E AVATAR SEPARADOS) ================= -->
 <div id="screen-splash" class="screen">
     <div class="analyst-top-bar">
         <button type="button" class="icon-circle-btn" onclick="openGatekeeper()" title="Trocar Perfil">
@@ -123,12 +126,11 @@
         </button>
 
         <div style="display:flex; align-items:center; gap:10px;">
-            <button type="button" class="student-switcher-pill icon-right-pill" id="analyst-home-switcher" onclick="openStudentSwitcherModal()">
+            <button type="button" class="student-switcher-pill" id="analyst-home-switcher" onclick="openStudentSwitcherModal()" title="Trocar Aluno">
                 <span class="student-first-name-label">ALUNO</span>
-                <span class="avatar-mini">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                </span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
+            <button type="button" class="alfa-avatar-ellipse-btn" id="analyst-avatar-btn" data-alfa-avatar-active="true" data-alfa-avatar-mode="badge" onclick="if(window.AlfaAvatar) AlfaAvatar.openEditor()" title="Personalizar Avatar"></button>
         </div>
     </div>
 
@@ -172,7 +174,7 @@
     </div>
 </div>
 
-<!-- ================= TELA DE JOGOS E ATIVIDADES ================= -->
+<!-- ================= TELA DE JOGOS E ATIVIDADES (HEADER LIMPO) ================= -->
 <div id="screen-home" class="screen">
     <div class="home-header-slim">
         <button type="button" class="icon-circle-btn" onclick="handleGridBackNavigation()" title="Voltar">
@@ -187,17 +189,13 @@
                 <span class="token-balance-count">0</span>
             </button>
 
-            <button type="button" class="student-switcher-pill icon-right-pill" id="applicator-grid-switcher" onclick="openStudentSwitcherModal()" style="display:none;">
+            <button type="button" class="student-switcher-pill" id="applicator-grid-switcher" onclick="openStudentSwitcherModal()" style="display:none;" title="Trocar Aluno">
                 <span class="student-first-name-label">ALUNO</span>
-                <span class="avatar-mini"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
 
-            <button type="button" class="icon-circle-btn" id="btn-review-mode" onclick="toggleReviewMode()" title="Modo Revisão">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-            <button type="button" class="icon-circle-btn" id="btn-config-mode" onclick="toggleConfigMode()" title="Configurar Tarefa">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            </button>
+            <button type="button" class="alfa-avatar-ellipse-btn" id="grid-avatar-btn" data-alfa-avatar-active="true" data-alfa-avatar-mode="badge" onclick="if(window.AlfaAvatar) AlfaAvatar.openEditor()" title="Personalizar Avatar"></button>
+
             <button type="button" class="icon-circle-btn" onclick="requireAuth(openModulesManager)" id="btn-modules-mgr" title="Gerenciar Módulos">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
             </button>
@@ -912,6 +910,31 @@
 
 <!-- ================= MODAIS DO SISTEMA ================= -->
 
+<!-- BOTTOM SHEET CONTEXTUAL DA TAREFA (PRESS 300ms NO CARD) -->
+<div id="modal-task-actions" class="modal-overlay bottom-sheet-overlay" data-backdrop-close="true" style="z-index: 360;">
+    <div class="bottom-sheet-content">
+        <div class="bottom-sheet-drag-zone">
+            <div class="bottom-sheet-handle"></div>
+            <div class="modal-clean-header" style="margin-bottom:10px;">
+                <div style="text-align:left; min-width:0;">
+                    <span id="task-sheet-code" class="code-tag" style="margin:0 0 4px 0;">1.1</span>
+                    <h2 class="modal-title" id="task-sheet-title" style="margin:0; font-size:1.25rem; line-height:1.25;">Atividade</h2>
+                </div>
+                <button type="button" class="icon-circle-btn" onclick="closeTaskActionSheet()" title="Fechar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <div id="task-sheet-info-box" class="task-sheet-info-box" style="display:none;">
+            <p id="task-sheet-info-desc" style="font-size:0.9rem; font-weight:700; color:var(--text); margin:0 0 6px 0; line-height:1.4;"></p>
+            <p id="task-sheet-info-method" style="font-size:0.82rem; font-weight:600; color:var(--text-light); margin:0; line-height:1.4;"></p>
+        </div>
+
+        <div id="task-sheet-actions-list" class="task-sheet-actions-list"></div>
+    </div>
+</div>
+
 <!-- MODAL DE DETALHES DA PALAVRA (REPERTÓRIO LEXICAL) -->
 <div id="modal-word-telemetry" class="modal-overlay" data-backdrop-close="true" style="z-index: 390;">
     <div class="modal-content" style="max-width: 560px; text-align: left; padding: 24px;">
@@ -1188,7 +1211,7 @@
     <iframe id="arcade-game-frame" sandbox="allow-scripts allow-same-origin" src="about:blank"></iframe>
 </div>
 
-<!-- MODAL SELETOR DE MÍDIA POR ESTÍMULO (BUSCA INSTANTÂNEA + REPOSITÓRIO + ENVIADAS) -->
+<!-- MODAL SELETOR DE MÍDIA POR ESTÍMULO -->
 <div id="modal-media-picker" class="modal-overlay" data-backdrop-close="true" style="z-index: 340;">
     <div class="modal-content" style="max-width: 560px; text-align: left; padding: 24px;">
         <div class="modal-clean-header">
@@ -1271,7 +1294,7 @@
     </div>
 </div>
 
-<!-- MODAL FLUTUANTE "PUSH TO VIEW" -->
+<!-- MODAL FLUTUANTE "PUSH TO VIEW" (MANTIDO COMO FALLBACK) -->
 <div id="modal-push-details" class="modal-overlay" style="z-index: 450; pointer-events: none;">
     <div class="modal-content" style="max-width: 480px; text-align: left; padding: 26px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -1407,13 +1430,19 @@
     </div>
 </div>
 
-<!-- MODAL RESULTADO FINAL DO BLOCO -->
+<!-- MODAL RESULTADO FINAL LÚDICO + CONTADOR PERSISTENTE NO CANTO SUPERIOR DIREITO -->
 <div id="modal-result" class="modal-overlay" style="z-index: 300;">
-    <div class="modal-content" style="max-width: 560px;">
-        <div id="result-icon-box" style="margin-bottom:14px;"></div>
-        <h2 class="modal-title" id="result-title" style="font-size:2.1rem;"></h2>
-        <p class="modal-desc" id="result-desc" style="font-size:1.15rem; color:var(--text);"></p>
-        <div id="result-streak-banner" style="background:#F8FAFC; border:2px solid var(--border); border-radius:18px; padding:14px; margin-bottom:24px; font-weight:800;"></div>
+    <div id="result-corner-token-pill" class="token-balance-pill result-corner-token-pill" title="Saldo de Fichas">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/></svg>
+        <span class="token-balance-count">0</span>
+    </div>
+
+    <div class="modal-content result-ludic-card" style="max-width: 500px;">
+        <div id="result-avatar-stage" class="result-avatar-stage" data-alfa-avatar-active="true" data-alfa-avatar-mode="full"></div>
+        <div id="result-icon-box" style="display:none;"></div>
+        <h2 class="modal-title" id="result-title" style="font-size:2rem; margin-bottom:6px;"></h2>
+        <p class="modal-desc" id="result-desc" style="font-size:1.05rem; color:var(--text-light); margin-bottom:16px;"></p>
+        <div id="result-streak-banner" class="result-progress-strip"></div>
         <div id="result-actions" style="display:flex; gap:12px; flex-wrap: wrap; justify-content:center;"></div>
     </div>
 </div>
