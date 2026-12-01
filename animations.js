@@ -1,5 +1,5 @@
 /* ============================================================================
-   ALFAMTS - MOTOR ISOLADO DE ANIMAÇÕES E FÍSICA (animations.js)
+   ALFAMTS - MOTOR ISOLADO DE ANIMAÇÕES E FÍSICA (animations.js — v3.0.0)
    API: window.AlfaAnimations
    ============================================================================ */
 (function () {
@@ -24,6 +24,24 @@
     }
 
     function findVisibleTokenTarget() {
+        const resultModal = document.getElementById('modal-result');
+        if (resultModal && resultModal.style.display === 'flex') {
+            const cornerPill = document.getElementById('result-corner-token-pill');
+            if (cornerPill) {
+                const r = cornerPill.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0) return cornerPill;
+            }
+        }
+
+        const gameScreen = document.getElementById('screen-game');
+        if (gameScreen && gameScreen.classList.contains('active')) {
+            const gamePill = document.getElementById('game-token-pill');
+            if (gamePill) {
+                const r = gamePill.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0) return gamePill;
+            }
+        }
+
         const candidates = Array.from(document.querySelectorAll('.token-balance-pill'));
         for (const el of candidates) {
             const rect = el.getBoundingClientRect();
@@ -31,29 +49,60 @@
                 return el;
             }
         }
-        const resultModal = document.getElementById('modal-result');
-        if (resultModal && resultModal.style.display === 'flex') {
-            const banner = document.getElementById('result-streak-banner');
-            if (banner) {
-                const r = banner.getBoundingClientRect();
-                if (r.width > 0 && r.height > 0) return banner;
-            }
-        }
         return null;
     }
 
-    /* 1. MOEDA 3D + TRAJETÓRIA EM CURVA ATÉ O CONTADOR DE FICHAS */
-    function playCoinReward(amount, onArrive = null) {
+    /* 1. CONTAGEM DINÂMICA PROGRESSIVA DAS MOEDAS */
+    function animateTokenCountUp(fromVal, toVal, durationMs = 440) {
+        const startVal = parseInt(fromVal, 10) || 0;
+        const endVal = parseInt(toVal, 10) || 0;
+        const nodes = document.querySelectorAll('.token-balance-count');
+        if (nodes.length === 0) return;
+
+        if (prefersReducedMotion() || startVal === endVal) {
+            nodes.forEach(el => { el.innerText = String(endVal); });
+            return;
+        }
+
+        const startTime = performance.now();
+        const step = (now) => {
+            const t = Math.min(1, (now - startTime) / durationMs);
+            const eased = 1 - Math.pow(1 - t, 3);
+            const current = Math.round(startVal + (endVal - startVal) * eased);
+            nodes.forEach(el => { el.innerText = String(current); });
+
+            if (t < 1) {
+                requestAnimationFrame(step);
+            } else {
+                nodes.forEach(el => { el.innerText = String(endVal); });
+            }
+        };
+        requestAnimationFrame(step);
+    }
+
+    /* 2. MOEDA 3D + TRAJETÓRIA EM CURVA ATÉ O CANTO SUPERIOR DIREITO + SUBIDA DINÂMICA */
+    function playCoinReward(amount, onArrive = null, options = null) {
         const val = parseInt(amount, 10) || 0;
+        const hasRange = options && typeof options.fromBalance === 'number' && typeof options.toBalance === 'number';
+
         if (val <= 0) {
             if (typeof onArrive === 'function') onArrive();
             return;
         }
 
-        if (prefersReducedMotion()) {
+        const finishImpact = () => {
             if (typeof onArrive === 'function') onArrive();
-            const target = findVisibleTokenTarget();
-            if (target) pulseTarget(target, 'token-impact-pulse');
+            if (hasRange) {
+                animateTokenCountUp(options.fromBalance, options.toBalance, 440);
+            }
+            const arriveTarget = findVisibleTokenTarget();
+            if (arriveTarget) {
+                pulseTarget(arriveTarget, 'token-impact-pulse');
+            }
+        };
+
+        if (prefersReducedMotion()) {
+            finishImpact();
             return;
         }
 
@@ -77,16 +126,18 @@
             const startX = window.innerWidth / 2;
             const startY = window.innerHeight / 2;
 
-            let endX = startX;
-            let endY = 38;
+            let endX = window.innerWidth - 64;
+            let endY = 40;
             if (targetEl) {
                 const rect = targetEl.getBoundingClientRect();
-                endX = rect.left + rect.width / 2;
-                endY = rect.top + rect.height / 2;
+                if (rect.width > 0 && rect.height > 0) {
+                    endX = rect.left + rect.width / 2;
+                    endY = rect.top + rect.height / 2;
+                }
             }
 
-            const ctrlX = (startX + endX) / 2 + (endX >= startX ? -40 : 40);
-            const ctrlY = Math.min(startY, endY) - 90;
+            const ctrlX = (startX + endX) / 2 + (endX >= startX ? -35 : 35);
+            const ctrlY = Math.min(startY, endY) - 85;
             const duration = 560;
             const startTime = performance.now();
 
@@ -109,19 +160,123 @@
                     requestAnimationFrame(step);
                 } else {
                     flyer.remove();
-                    if (typeof onArrive === 'function') onArrive();
-                    const arriveTarget = findVisibleTokenTarget();
-                    if (arriveTarget) {
-                        pulseTarget(arriveTarget, 'token-impact-pulse');
-                    }
+                    finishImpact();
                 }
             }
 
             requestAnimationFrame(step);
-        }, 760);
+        }, 720);
     }
 
-    /* 2. FÍSICA REAL NA BOTTOM SHEET (ENTRADA, SAÍDA E ARRASTE COM DEDO/MOUSE) */
+    /* 3. BARRA DE PROGRESSO ANIMADA + ESTRELA PULSANTE NA ARENA */
+    function updateProgressBar(percent, pulseStar = false) {
+        const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+        const fillEl = document.getElementById('game-progress-fill');
+        const starEl = document.getElementById('game-progress-star');
+
+        if (fillEl) {
+            fillEl.style.width = `${clamped}%`;
+            if (!prefersReducedMotion() && clamped > 0) {
+                fillEl.classList.remove('bar-shimmer');
+                void fillEl.offsetWidth;
+                fillEl.classList.add('bar-shimmer');
+            }
+        }
+
+        if (starEl && pulseStar && !prefersReducedMotion()) {
+            starEl.classList.remove('star-pop');
+            void starEl.offsetWidth;
+            starEl.classList.add('star-pop');
+            setTimeout(() => {
+                if (starEl) starEl.classList.remove('star-pop');
+            }, 480);
+        }
+    }
+
+    /* 4. COREOGRAFIA DE AVANÇO NA TRILHA (BOLINHA -> MAESTRIA -> DESBLOQUEIO) */
+    function playTrailProgression(delta, onFinish = null) {
+        if (!delta || !delta.modId) {
+            if (typeof onFinish === 'function') onFinish();
+            return;
+        }
+
+        const safeModId = String(delta.modId).replace(/"/g, '\\"');
+        const targetCard = document.querySelector(`.phase-card[data-mod-id="${safeModId}"]`);
+
+        if (prefersReducedMotion()) {
+            if (typeof onFinish === 'function') onFinish();
+            return;
+        }
+
+        if (targetCard && typeof targetCard.scrollIntoView === 'function') {
+            try {
+                targetCard.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+            } catch (e) {}
+        }
+
+        // Passo 1 (~280ms): Acende nova bolinha de sessão e aplica pulso de maestria se consolidou
+        setTimeout(() => {
+            if (targetCard) {
+                const dots = targetCard.querySelectorAll('.day-dot');
+                const newIdx = Math.max(0, (delta.newStreak || 1) - 1);
+                if (dots[newIdx]) {
+                    dots[newIdx].classList.add('filled', 'trail-dot-pop');
+                }
+                const labelEl = targetCard.querySelector('.day-label-count');
+                if (labelEl && delta.targetDays) {
+                    labelEl.innerText = `${Math.min(delta.newStreak || 0, delta.targetDays)}/${delta.targetDays}`;
+                }
+
+                if (delta.becameMastered) {
+                    targetCard.classList.remove('is-current-card');
+                    targetCard.classList.add('mastered', 'trail-mastered-burst');
+                    dots.forEach(d => d.classList.add('filled'));
+                    if (typeof window.playSound === 'function') window.playSound('win');
+                } else {
+                    pulseTarget(targetCard, 'alfa-pulse-generic');
+                    if (typeof window.playSound === 'function') window.playSound('click');
+                }
+            }
+
+            // Passo 2 (~680ms): Destrava visualmente os cards recém-liberados
+            const unlockedList = Array.isArray(delta.newlyUnlockedIds) ? delta.newlyUnlockedIds : [];
+            if (unlockedList.length > 0) {
+                setTimeout(() => {
+                    unlockedList.forEach((uid, idx) => {
+                        const safeUid = String(uid).replace(/"/g, '\\"');
+                        const nextCard = document.querySelector(`.phase-card[data-mod-id="${safeUid}"]`);
+                        if (!nextCard) return;
+
+                        nextCard.classList.add('trail-unlock-shake');
+                        setTimeout(() => {
+                            nextCard.classList.remove('trail-unlock-shake', 'locked');
+                            nextCard.classList.add('trail-unlock-reveal');
+                            if (idx === 0) {
+                                nextCard.classList.add('is-current-card');
+                            }
+                            const lockIcon = nextCard.querySelector('.card-lock-badge');
+                            if (lockIcon) lockIcon.style.display = 'none';
+                            const playBtn = nextCard.querySelector('.card-play-btn');
+                            if (playBtn) playBtn.style.display = 'flex';
+                        }, 360);
+                    });
+
+                    if (typeof window.playSound === 'function') {
+                        setTimeout(() => window.playSound('win'), 360);
+                    }
+                    setTimeout(() => {
+                        if (typeof onFinish === 'function') onFinish();
+                    }, 1050);
+                }, 460);
+            } else {
+                setTimeout(() => {
+                    if (typeof onFinish === 'function') onFinish();
+                }, 620);
+            }
+        }, 280);
+    }
+
+    /* 5. FÍSICA REAL NA BOTTOM SHEET (ENTRADA, SAÍDA E ARRASTE COM DEDO/MOUSE) */
     function openBottomSheet(modalEl) {
         if (!modalEl) return;
         const sheet = modalEl.querySelector('.bottom-sheet-content');
@@ -212,7 +367,9 @@
 
             const dy = e.clientY - startY;
             if (dy >= 0) {
-                sheet.style.transform = `translateY(${dy}px)`; } else { sheet.style.transform = `translateY(${dy * 0.16}px)`;
+                sheet.style.transform = `translateY(${dy}px)`;
+            } else {
+                sheet.style.transform = `translateY(${dy * 0.16}px)`;
             }
         });
 
@@ -220,7 +377,7 @@
         dragZone.addEventListener('pointercancel', finishDrag);
     }
 
-    /* 3. SLIDE CONTÍNUO POR TECLADO (SEGURAR SETA = DESLIZE SUAVE ~1000ms) */
+    /* 6. SLIDE CONTÍNUO POR TECLADO (SEGURAR SETA = DESLIZE SUAVE ~900ms) */
     function startHoldSlide(dir, getMetricsFn, onUpdateFn, onCompleteFn) {
         const direction = dir >= 0 ? 1 : -1;
 
@@ -251,7 +408,7 @@
                 : { currentX: 0, maxSlide: 200, durationMs: 900, threshold: 0.95 };
 
             const maxSlide = Math.max(1, metrics.maxSlide || 200);
-            const durationMs = Math.max(150, metrics.durationMs || 1000);
+            const durationMs = Math.max(150, metrics.durationMs || 900);
             const threshold = typeof metrics.threshold === 'number' ? metrics.threshold : 0.95;
 
             const speedPxPerMs = maxSlide / durationMs;
@@ -288,7 +445,7 @@
         if (document.hidden) stopHoldSlide();
     });
 
-    /* 4. MICRO-INTERAÇÕES DA ARENA */
+    /* 7. MICRO-INTERAÇÕES DA ARENA */
     function animateTrialEnter(modelAreaEl, compAreaEl) {
         if (prefersReducedMotion()) return;
         [modelAreaEl, compAreaEl].forEach(el => {
@@ -347,6 +504,9 @@
 
     window.AlfaAnimations = {
         playCoinReward,
+        animateTokenCountUp,
+        updateProgressBar,
+        playTrailProgression,
         openBottomSheet,
         closeBottomSheet,
         bindDraggableSheet,
