@@ -1,6 +1,6 @@
 /* ============================================================================
-   ALFAMTS - MOTOR PRINCIPAL (SEÇÕES 5.0, 5, 6, 7 E 8 — v2.1.0)
-   CAMADA DE ANIMAÇÕES • MOEDA 3D • BOTTOM SHEET MINIMALISTA • ONDAS DE ÁUDIO
+   ALFAMTS - MOTOR PRINCIPAL (BLOCO 6A: SEÇÕES 5.0, 5, 6, 7 E 8 — v3.0.0)
+   AVATAR PERSISTENTE • TRILHA VIVA • CARDS ILUSTRADOS • BARRA INFERIOR FIXA
    ============================================================================ */
 
 /* ============================================================================
@@ -61,7 +61,9 @@ const UI_SVGS = {
     zap: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
     bookOpen: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
     chevronDown: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
-    layers: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`
+    layers: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+    lock: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+    starCard: `<svg width="32" height="32" viewBox="0 0 24 24" fill="#FFC800" stroke="#D97706" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
 };
 
 /* CATÁLOGO DE SLUGS .WEBP DO REPOSITÓRIO (~400 IMAGENS DESACOPLADAS) */
@@ -437,6 +439,7 @@ function hasValidVisualRepresentation(wordKey) {
    5. ESTADO GLOBAL, 4 GEARS DO SILABÁRIO, AVATAR E MULTI-TENANT
    ============================================================================ */
 let activeRole = 'ANALYST';
+let pendingTrailAnimation = null;
 
 const FALLBACK_TYPO_GEN_MODULE = {
     id: 'EX_TYPO_GEN',
@@ -803,7 +806,7 @@ function createFreshStudentState(firstName = 'ALUNO') {
             holdOnCRMTS: false,
             dockSafetyLock: false,
             sylComplex: { ccv: false, cvcL: false, cvcS: false, cvcM: false },
-            themeColor: '#3B82F6',
+            themeColor: '#1CB0F6',
             latency: 400,
             security: { enabled: false, pin: '', analystPin: '', applicatorPin: '', lockExit: false },
             timer: { enabled: false, min: 30 },
@@ -898,7 +901,7 @@ function normalizeStudentState(st) {
     if (typeof st.settings.strictDay !== 'boolean') st.settings.strictDay = true;
     if (!st.settings.topoMode) st.settings.topoMode = 'AUTO';
     if (!st.settings.themeColor || !String(st.settings.themeColor).startsWith('#')) {
-        st.settings.themeColor = '#3B82F6';
+        st.settings.themeColor = '#1CB0F6';
     }
     if (!st.settings.sylComplex) st.settings.sylComplex = { ccv: false, cvcL: false, cvcS: false, cvcM: false };
     if (!st.settings.security) st.settings.security = { enabled: false, pin: '', analystPin: '', applicatorPin: '', lockExit: false };
@@ -925,6 +928,20 @@ function normalizeStudentState(st) {
 }
 
 let state = initTenantsAndActiveStudent();
+window.state = state;
+
+/* PONTES GLOBAIS SEGURAS PARA O ESTÚDIO DE AVATAR */
+window.getActiveStudentAvatar = function () {
+    return (state && state.avatar) ? state.avatar : getDefaultAvatarClone();
+};
+
+window.setActiveStudentAvatar = function (avatarObj) {
+    if (!state) return;
+    state.avatar = { ...getDefaultAvatarClone(), ...(avatarObj || {}) };
+    window.state = state;
+    saveState();
+    applyTheme();
+};
 
 /* TROCA DISJUNTA DE GEAR DO SILABÁRIO COM SNAPSHOTS + BOTTOM SHEET MINIMALISTA */
 function switchSyllabaryGear(newGearId) {
@@ -1110,6 +1127,7 @@ function shuffleArray(arr) {
 }
 
 function saveState() {
+    window.state = state;
     if (tenantsIndex && tenantsIndex.activeStudentId) {
         const activeMeta = tenantsIndex.students.find(s => s.id === tenantsIndex.activeStudentId);
         if (activeMeta && state.student) {
@@ -1137,6 +1155,8 @@ function switchActiveStudent(studentId) {
     if (!loaded) loaded = createFreshStudentState(targetMeta.firstName);
     normalizeStudentState(loaded);
     state = loaded;
+    window.state = state;
+    pendingTrailAnimation = null;
     saveState();
     applyTheme();
     if (document.getElementById('screen-home').classList.contains('active')) renderGrid();
@@ -1155,7 +1175,7 @@ function createNewStudentTenant(rawName) {
     if (!firstName) return false;
     const newId = 'stu_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
     const fresh = createFreshStudentState(firstName);
-    fresh.settings.themeColor = state.settings.themeColor || '#3B82F6';
+    fresh.settings.themeColor = state.settings.themeColor || '#1CB0F6';
     tenantsIndex.students.push({ id: newId, firstName, createdAt: new Date().toLocaleDateString('pt-BR') });
     localStorage.setItem('alfamts_student_' + newId, JSON.stringify(fresh));
     switchActiveStudent(newId);
@@ -1727,7 +1747,7 @@ function renderActiveStudentAvatars() {
 }
 
 function applyDynamicThemeColor(hexColor) {
-    const cleanHex = /^#[0-9A-Fa-f]{6}$/.test(hexColor) ? hexColor : '#3B82F6';
+    const cleanHex = /^#[0-9A-Fa-f]{6}$/.test(hexColor) ? hexColor : '#1CB0F6';
     const r = parseInt(cleanHex.slice(1, 3), 16);
     const g = parseInt(cleanHex.slice(3, 5), 16);
     const b = parseInt(cleanHex.slice(5, 7), 16);
@@ -1739,11 +1759,11 @@ function applyDynamicThemeColor(hexColor) {
     const root = document.documentElement;
     root.style.setProperty('--primary', cleanHex);
     root.style.setProperty('--primary-dark', `rgb(${darkR}, ${darkG}, ${darkB})`);
-    root.style.setProperty('--primary-light', `rgba(${r}, ${g}, ${b}, 0.13)`);
+    root.style.setProperty('--primary-light', `rgba(${r}, ${g}, ${b}, 0.14)`);
 }
 
 function applyTheme() {
-    applyDynamicThemeColor(state.settings.themeColor || '#3B82F6');
+    applyDynamicThemeColor(state.settings.themeColor || '#1CB0F6');
     const first = getActiveFirstName();
     document.querySelectorAll('.student-first-name-label').forEach(el => {
         el.innerText = first;
@@ -1772,7 +1792,6 @@ function awardTokensToActiveStudent(amount, reason = '') {
     if (state.tokens.ledger.length > 40) state.tokens.ledger.pop();
     saveState();
 
-    // Mantém o saldo visual no valor anterior até a moeda 3D pousar no contador do canto e contar progressivamente
     if (val > 0 && window.AlfaAnimations && typeof window.AlfaAnimations.playCoinReward === 'function') {
         updateTokenBalanceUI(prevBal);
         setTimeout(() => {
@@ -1784,7 +1803,7 @@ function awardTokensToActiveStudent(amount, reason = '') {
                 },
                 { fromBalance: prevBal, toBalance: newBal }
             );
-        }, 60);
+        }, 70);
     } else {
         updateTokenBalanceUI();
     }
@@ -2114,6 +2133,8 @@ function openDashboard() {
 function openGame() {
     hideAllScreens();
     document.getElementById('screen-game').classList.add('active');
+    renderActiveStudentAvatars();
+    updateTokenBalanceUI();
 }
 
 /* TELA DE COMPLEMENTOS (HUB + OFICINA + FICHAS + ARCADE + PRINTKIT + MANUAIS .MD) */
@@ -2874,7 +2895,7 @@ function openRewardStoreCheckoutModal() {
                     <strong style="font-size:0.95rem; color:var(--text); display:block;">${v.title}</strong>
                     <span style="font-size:0.75rem; color:var(--text-light); font-weight:600;">${v.desc || ''}</span>
                 </div>
-                <button type="button" class="btn-action" style="width:100%; padding:9px; background:var(--success);" ${canAfford ? '' : 'disabled'} onclick="redeemPhysicalVoucher('${v.id}')">
+                <button type="button" class="btn-action" style="width:100%; padding:9px; background:var(--success); border-bottom-color:var(--success-dark);" ${canAfford ? '' : 'disabled'} onclick="redeemPhysicalVoucher('${v.id}')">
                     ${canAfford ? 'Resgatar Prêmio' : 'Fichas Insuficientes'}
                 </button>
             `;
@@ -3272,7 +3293,7 @@ function handleImportStudentProfileFile(fileList) {
 }
 
 /* ============================================================================
-   8. CARROSSEL DE 10 GUIAS, GEARS NO SILABÁRIO E BOTTOM SHEET CONTEXTUAL (300ms)
+   8. CARROSSEL, CARDS ILUSTRADOS, BARRA INFERIOR E TRILHA VIVA (PRESS 300ms)
    ============================================================================ */
 const CAROUSEL_LEVELS = [
     { key: 'N1', title: 'Nível 1' },
@@ -3309,7 +3330,30 @@ function toggleReviewMode() { isReviewMode = false; }
 function toggleConfigMode() { isConfigMode = false; }
 function ensureHeaderConfigModeBtn() {}
 
-function renderDotsHTML(modId, hasVariations = false) {
+function syncBottomNavActiveState(lvlKey) {
+    const mapId = {
+        'FONOLOGICO': 'nav-btn-fonologico',
+        'SILABARIO':  'nav-btn-silabario',
+        'PALAVRARIO': 'nav-btn-palavrario'
+    };
+    const activeBtnId = mapId[lvlKey] || 'nav-btn-home';
+    document.querySelectorAll('.home-bottom-nav .bottom-nav-btn[data-nav-tab]').forEach(btn => {
+        btn.classList.toggle('active', btn.id === activeBtnId);
+    });
+}
+
+function getSpecialCardArtHTML(modId, fallbackSvg = UI_SVGS.starCard) {
+    const slug = toCleanSlug(modId);
+    const src = `assets/img/cards/${slug}.webp`;
+    return `
+        <div class="card-special-art">
+            <img src="${src}" alt="" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span style="display:none; align-items:center; justify-content:center;">${fallbackSvg}</span>
+        </div>
+    `;
+}
+
+function renderDotsHTML(modId, hasVariations = false, overrideStreak = null, overrideMastered = null) {
     if (String(modId).startsWith('R_')) return '';
     const prog = getModuleProgress(modId);
     const target = state.settings.consecDays || 2;
@@ -3317,9 +3361,12 @@ function renderDotsHTML(modId, hasVariations = false) {
     const tCfg = getTaskConfig(modId);
     const inProbe = isModuleInProbeMode(modId);
 
+    const effMastered = (overrideMastered !== null) ? overrideMastered : (prog.status === 'mastered');
+    const effStreak = (overrideStreak !== null) ? overrideStreak : (prog.streak || 0);
+
     let dots = '';
     for (let i = 0; i < target; i++) {
-        const filled = (prog.status === 'mastered' || i < prog.streak) ? 'filled' : '';
+        const filled = (effMastered || i < effStreak) ? 'filled' : '';
         dots += `<span class="day-dot ${filled}"></span>`;
     }
     const probeBadge = inProbe
@@ -3329,9 +3376,9 @@ function renderDotsHTML(modId, hasVariations = false) {
         ? `<span class="var-pill-tag" style="background:#FEF3C7; color:#92400E;">${tCfg.dmtsDelay}s</span>`
         : '';
     const varBadge = hasVariations ? `<span class="var-pill-tag">Var ${activeV}</span>` : '';
-    const statusText = prog.status === 'mastered'
-        ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
-        : `${Math.min(prog.streak, target)}/${target}`;
+    const statusText = effMastered
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
+        : `<span class="day-label-count">${Math.min(effStreak, target)}/${target}</span>`;
 
     return `<div class="card-footer-mastery"><div class="days-dots">${dots}</div><span class="day-label">${probeBadge}${dmtsBadge}${varBadge} ${statusText}</span></div>`;
 }
@@ -3353,9 +3400,11 @@ function onCarouselScroll() {
 
     const lvlObj = CAROUSEL_LEVELS[pageIdx] || CAROUSEL_LEVELS[0];
     currentLevelTab = lvlObj.key;
+    syncBottomNavActiveState(lvlObj.key);
 
     const titleEl = document.getElementById('carousel-level-title');
     if (titleEl) {
+        const pageNumChip = `<span class="level-page-indicator">${pageIdx + 1}/${CAROUSEL_LEVELS.length}</span>`;
         if (lvlObj.key === 'SILABARIO') {
             const gear = getActiveSyllabaryGearObj();
             const isAnalyst = (activeRole === 'ANALYST');
@@ -3379,7 +3428,7 @@ function onCarouselScroll() {
             titleEl.style.pointerEvents = 'none';
             titleEl.style.cursor = 'default';
             titleEl.title = '';
-            titleEl.innerText = lvlObj.title;
+            titleEl.innerHTML = `<span>${lvlObj.title}</span> ${pageNumChip}`;
             titleEl.onclick = null;
         }
         if (pageChanged && window.AlfaAnimations && typeof window.AlfaAnimations.animateTitleSwap === 'function') {
@@ -3643,47 +3692,64 @@ function executeRewardPortalAction(modId) {
     }
 }
 
-function buildCleanCardElement(itemData) {
+function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const isPortal = (itemData.engine === 'REWARD_PORTAL');
     const isCheckpoint = (itemData.engine === 'PHON_CHECKPOINT');
     const isPivot = !!itemData.isPivot;
+    const isSpecial = (isPortal || isCheckpoint || isPivot);
+
+    // Prepara estado visual inicial antes da coreografia de avanço na trilha
+    const isPendingUnlock = !!(trailAnimDelta && Array.isArray(trailAnimDelta.newlyUnlockedIds) && trailAnimDelta.newlyUnlockedIds.includes(itemData.id));
+    const isPendingCompleted = !!(trailAnimDelta && trailAnimDelta.modId === itemData.id);
+
+    const visualUnlocked = isPendingUnlock ? false : itemData.isUnlocked;
+    const visualMastered = isPendingCompleted ? !!trailAnimDelta.wasMastered : itemData.isMastered;
+    const visualStreak = isPendingCompleted ? (trailAnimDelta.prevStreak || 0) : null;
+    const visualCurrent = (!isPendingUnlock && itemData.isCurrentCard && !isSpecial);
+
     const card = document.createElement('div');
-    card.className = `phase-card clean-card ${itemData.isUnlocked ? '' : 'locked'} ${itemData.isMastered ? 'mastered' : ''} ${isPortal || isCheckpoint ? 'reward-portal-card' : ''}`;
+    card.dataset.modId = itemData.id;
+    card.className = `phase-card clean-card ${visualUnlocked ? '' : 'locked'} ${visualMastered ? 'mastered' : ''} ${visualCurrent ? 'is-current-card' : ''} ${isSpecial ? 'special-illustrated-card' : ''}`;
+
+    const svgPlay = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 
     if (isPortal) {
-        const portalBtn = itemData.isUnlocked
-            ? `<button type="button" class="card-play-btn" style="background:var(--warning); color:#1E293B;" title="Abrir Portal" onclick="event.stopPropagation(); executeRewardPortalAction('${itemData.id}')">
-                   ${UI_SVGS.arrowRight}
-               </button>`
-            : '';
+        const portalBtn = `<button type="button" class="card-play-btn" style="background:var(--warning); border-bottom-color:var(--warning-dark); color:#78350F; ${visualUnlocked ? '' : 'display:none;'}" title="Abrir Portal" onclick="event.stopPropagation(); executeRewardPortalAction('${itemData.id}')">${UI_SVGS.arrowRight}</button>`;
+        const lockEl = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
         card.innerHTML = `
-            <span class="code-tag" style="background:var(--warning-light); color:#92400E; width:fit-content;">PORTAL • DESBLOQUEIO</span>
+            <span class="code-tag" style="background:rgba(255,255,255,0.75); color:#92400E; width:fit-content;">PORTAL • DESBLOQUEIO</span>
             <div class="clean-card-body">
                 <h3 class="clean-card-title">${itemData.title}</h3>
-                ${portalBtn}
+                <div style="display:flex; align-items:center; gap:8px;">
+                    ${getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard)}
+                    ${lockEl}
+                    ${portalBtn}
+                </div>
             </div>
         `;
         attachCardBottomSheetPressEvents(card, itemData);
         return card;
     }
 
-    const playBtnHTML = itemData.isUnlocked
-        ? `<button type="button" class="card-play-btn" style="${isCheckpoint ? 'background:#6D28D9;' : ''}" title="Iniciar Atividade" onclick="event.stopPropagation(); triggerCardPlay('${itemData.id}', ${itemData.isEidos}, true)">
-               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-           </button>`
-        : '';
+    const playBtnHTML = `<button type="button" class="card-play-btn" style="${isCheckpoint ? 'background:var(--warning); border-bottom-color:var(--warning-dark); color:#78350F;' : ''} ${visualUnlocked ? '' : 'display:none;'}" title="Iniciar Atividade" onclick="event.stopPropagation(); triggerCardPlay('${itemData.id}', ${itemData.isEidos}, true)">${svgPlay}</button>`;
+    const lockBadgeHTML = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
+    const artHTML = isSpecial ? getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard) : '';
 
     const topBadge = isCheckpoint
-        ? `<span class="code-tag" style="background:#EDE9FE; color:#6D28D9; width:fit-content;">CHECK-POINT DE CONJUNTO</span>`
-        : (isPivot ? `<span class="code-tag" style="background:var(--primary-light); color:var(--primary-dark); width:fit-content;">PIVÔ DE REVISÃO</span>` : '');
+        ? `<span class="code-tag" style="background:rgba(255,255,255,0.78); color:#92400E; width:fit-content;">CHECK-POINT DE CONJUNTO</span>`
+        : (isPivot ? `<span class="code-tag" style="background:rgba(255,255,255,0.78); color:#92400E; width:fit-content;">PIVÔ DE REVISÃO</span>` : '');
 
     card.innerHTML = `
         ${topBadge}
         <div class="clean-card-body">
             <h3 class="clean-card-title">${itemData.title}</h3>
-            ${playBtnHTML}
+            <div style="display:flex; align-items:center; gap:8px;">
+                ${artHTML}
+                ${lockBadgeHTML}
+                ${playBtnHTML}
+            </div>
         </div>
-        ${renderDotsHTML(itemData.id, itemData.hasVar)}
+        ${renderDotsHTML(itemData.id, itemData.hasVar, visualStreak, visualMastered)}
     `;
 
     attachCardBottomSheetPressEvents(card, itemData);
@@ -3727,12 +3793,30 @@ function renderGrid() {
     syncRoleUIElements();
     const track = document.getElementById('carousel-track');
     const dotsBox = document.getElementById('carousel-dots');
-    if (!track || !dotsBox) return;
+    if (!track) return;
+
+    const animDelta = pendingTrailAnimation;
+    pendingTrailAnimation = null;
 
     track.innerHTML = '';
-    dotsBox.innerHTML = '';
+    if (dotsBox) dotsBox.innerHTML = '';
     const allEidos = getEffectiveEidosModules();
     const activeGear = getActiveSyllabaryGearObj();
+
+    const appendItemsWithCurrentHighlight = (pageEl, itemsList) => {
+        let markedCurrent = false;
+        itemsList.forEach(item => {
+            const isSpecial = (item.engine === 'REWARD_PORTAL' || item.engine === 'PHON_CHECKPOINT' || !!item.isPivot);
+            const isPendingUnlock = !!(animDelta && Array.isArray(animDelta.newlyUnlockedIds) && animDelta.newlyUnlockedIds.includes(item.id));
+            if (!markedCurrent && item.isUnlocked && !item.isMastered && !isSpecial && !isPendingUnlock) {
+                item.isCurrentCard = true;
+                markedCurrent = true;
+            } else {
+                item.isCurrentCard = false;
+            }
+            pageEl.appendChild(buildCleanCardElement(item, animDelta));
+        });
+    };
 
     CAROUSEL_LEVELS.forEach((lvl, idx) => {
         const page = document.createElement('div');
@@ -3742,14 +3826,12 @@ function renderGrid() {
         }, { passive: true });
 
         if (['N1', 'N2', 'N3', 'N4', 'N5'].includes(lvl.key)) {
-            const modules = allEidos.filter(m => m.level === lvl.key);
-            modules.forEach(mod => {
+            const items = allEidos.filter(m => m.level === lvl.key).map(mod => {
                 const isUnlocked = state.unlocked.includes(mod.id);
                 const prog = getModuleProgress(mod.id);
                 const isEditable = !!(typeof DEFAULT_MODULE_VARIATIONS !== 'undefined' && DEFAULT_MODULE_VARIATIONS[mod.id] && DEFAULT_MODULE_VARIATIONS[mod.id].editable);
                 const hasVar = isEditable || ['E5_6'].includes(mod.id);
-
-                page.appendChild(buildCleanCardElement({
+                return {
                     id: mod.id,
                     title: mod.title,
                     desc: mod.desc,
@@ -3761,14 +3843,15 @@ function renderGrid() {
                     canConfigure: mod.engine !== 'REWARD_PORTAL',
                     hasVar,
                     isEidos: true
-                }));
+                };
             });
+            appendItemsWithCurrentHighlight(page, items);
         } else if (lvl.key === 'FONOLOGICO') {
-            getEffectivePhonologicalModules().forEach(pm => {
+            const items = getEffectivePhonologicalModules().map(pm => {
                 const isUnlocked = state.unlocked.includes(pm.id);
                 const prog = getModuleProgress(pm.id);
                 const eng = pm.isCheckpoint ? 'PHON_CHECKPOINT' : 'PHON_MODEL';
-                page.appendChild(buildCleanCardElement({
+                return {
                     id: pm.id,
                     title: pm.title,
                     desc: pm.desc,
@@ -3780,13 +3863,13 @@ function renderGrid() {
                     canConfigure: !pm.isCheckpoint,
                     hasVar: false,
                     isEidos: false
-                }));
+                };
             });
+            appendItemsWithCurrentHighlight(page, items);
         } else if (lvl.key === 'SILABARIO') {
             const gearOrder = getEffectiveSyllabaryOrder();
             const isAdvancedGear = (activeGear.id !== 'GEAR_1');
-
-            gearOrder.forEach(p => {
+            const items = gearOrder.map(p => {
                 const isUnlocked = state.unlocked.includes(p);
                 const prog = getModuleProgress(p);
                 const isPivot = isAdvancedGear && Array.isArray(activeGear.pivots) && activeGear.pivots.includes(p);
@@ -3795,7 +3878,7 @@ function renderGrid() {
                 else if (p === 'ENCONTROS') displayDesc = "Encontros vocálicos AI, EI, OI, UI, AU, EU, OU, ÃO.";
                 else if (isPivot) displayDesc = `Revisão estratégica em espiral da ${activeGear.title}.`;
 
-                page.appendChild(buildCleanCardElement({
+                return {
                     id: p,
                     title: p,
                     desc: displayDesc,
@@ -3808,14 +3891,14 @@ function renderGrid() {
                     canConfigure: true,
                     hasVar: isAdvancedGear,
                     isEidos: false
-                }));
+                };
             });
+            appendItemsWithCurrentHighlight(page, items);
         } else if (lvl.key === 'PALAVRARIO') {
-            getEffectivePalavrarioDrawers().forEach(drawer => {
+            const items = getEffectivePalavrarioDrawers().map(drawer => {
                 const isUnlocked = state.unlocked.includes(drawer.id);
                 const prog = getModuleProgress(drawer.id);
-
-                page.appendChild(buildCleanCardElement({
+                return {
                     id: drawer.id,
                     title: drawer.title,
                     desc: drawer.desc,
@@ -3827,16 +3910,15 @@ function renderGrid() {
                     canConfigure: true,
                     hasVar: true,
                     isEidos: false
-                }));
+                };
             });
+            appendItemsWithCurrentHighlight(page, items);
         } else if (lvl.key === 'EXTRAS') {
-            const extraEidosMods = allEidos.filter(m => m.level === 'EXTRAS');
-            extraEidosMods.forEach(mod => {
+            const extraEidosMods = allEidos.filter(m => m.level === 'EXTRAS').map(mod => {
                 const isUnlocked = state.unlocked.includes(mod.id);
                 const prog = getModuleProgress(mod.id);
                 const isEditable = !!(typeof DEFAULT_MODULE_VARIATIONS !== 'undefined' && DEFAULT_MODULE_VARIATIONS[mod.id] && DEFAULT_MODULE_VARIATIONS[mod.id].editable) || mod.id === 'EX_TYPO_GEN';
-
-                page.appendChild(buildCleanCardElement({
+                return {
                     id: mod.id,
                     title: mod.title,
                     desc: mod.desc,
@@ -3848,18 +3930,16 @@ function renderGrid() {
                     canConfigure: true,
                     hasVar: isEditable || ['EX_RHYME', 'EX_ALLIT', 'EX_MIN_PAIRS', 'EX_TYPO_GEN'].includes(mod.id),
                     isEidos: true
-                }));
+                };
             });
-
-            extraModules.forEach(p => {
+            const extraStd = extraModules.map(p => {
                 const isUnlocked = state.unlocked.includes(p);
                 const prog = getModuleProgress(p);
                 const title = (p === 'PALAVRAS') ? 'PALAVRAS LIVRES' : p;
                 const desc = (p === 'PSEUDOPALAVRAS')
                     ? 'Decodificação fonológica de pseudopalavras.'
                     : 'Treino customizado com lista aberta de palavras.';
-
-                page.appendChild(buildCleanCardElement({
+                return {
                     id: p,
                     title,
                     desc,
@@ -3871,8 +3951,9 @@ function renderGrid() {
                     canConfigure: true,
                     hasVar: false,
                     isEidos: false
-                }));
+                };
             });
+            appendItemsWithCurrentHighlight(page, [...extraEidosMods, ...extraStd]);
         } else if (lvl.key === 'PERSONALIZADOS') {
             const customList = state.customModules || [];
             if (customList.length === 0) {
@@ -3881,9 +3962,9 @@ function renderGrid() {
                 emptyBox.innerHTML = `Nenhuma tarefa personalizada criada.<br>${activeRole === 'ANALYST' ? '<button type="button" class="btn-action" style="margin-top:12px;" onclick="openComplements(\'STUDIO\')">Abrir Oficina de Tarefas</button>' : ''}`;
                 page.appendChild(emptyBox);
             } else {
-                customList.forEach(cm => {
+                const items = customList.map(cm => {
                     const prog = getModuleProgress(cm.id);
-                    page.appendChild(buildCleanCardElement({
+                    return {
                         id: cm.id,
                         title: cm.title,
                         desc: cm.desc || 'Tarefa personalizada.',
@@ -3895,17 +3976,20 @@ function renderGrid() {
                         canConfigure: true,
                         hasVar: false,
                         isEidos: true
-                    }));
+                    };
                 });
+                appendItemsWithCurrentHighlight(page, items);
             }
         }
 
         track.appendChild(page);
 
-        const dot = document.createElement('span');
-        dot.className = `page-dot ${lvl.key === currentLevelTab ? 'active' : ''}`;
-        dot.onclick = () => scrollToLevelIndex(idx);
-        dotsBox.appendChild(dot);
+        if (dotsBox) {
+            const dot = document.createElement('span');
+            dot.className = `page-dot ${lvl.key === currentLevelTab ? 'active' : ''}`;
+            dot.onclick = () => scrollToLevelIndex(idx);
+            dotsBox.appendChild(dot);
+        }
     });
 
     const activeIdx = Math.max(0, CAROUSEL_LEVELS.findIndex(l => l.key === currentLevelTab));
@@ -3913,7 +3997,11 @@ function renderGrid() {
         const viewport = document.getElementById('levels-carousel');
         if (viewport) viewport.scrollLeft = activeIdx * viewport.clientWidth;
         onCarouselScroll();
-    }, 30);
+
+        if (animDelta && window.AlfaAnimations && typeof window.AlfaAnimations.playTrailProgression === 'function') {
+            window.AlfaAnimations.playTrailProgression(animDelta);
+        }
+    }, 35);
 }
 
 /* ============================================================================
@@ -6002,11 +6090,62 @@ function renderHorizontalMultiMTSBoard(compArea, pairs, options = {}) {
     return board;
 }
 
+/* HELPER: FUNDO DINÂMICO POR NÍVEL/HUB NA ARENA (COM FALLBACK AUTOMÁTICO) */
+function applyGameStageBackground() {
+    const gameScreen = document.getElementById('screen-game');
+    if (!gameScreen) return;
+
+    let bgFile = 'bg-game-default.webp';
+    const modId = String(session.phase || '');
+    const lvl = session.eidosMod ? String(session.eidosMod.level || '') : '';
+
+    if (/^N[1-5]$/.test(lvl)) {
+        bgFile = `bg-game-${lvl.toLowerCase()}.webp`;
+    } else if (lvl === 'FONOLOGICO' || modId.startsWith('FA_')) {
+        bgFile = 'bg-game-fonologico.webp';
+    } else if (session.isStructuredSyllabary || ALL_SYLLABARY_KEYS.includes(modId)) {
+        bgFile = 'bg-game-silabario.webp';
+    } else if (session.isPalavrarioDrawer || lvl === 'PALAVRARIO' || modId.startsWith('PAL_')) {
+        bgFile = 'bg-game-palavrario.webp';
+    } else if (lvl === 'PERSONALIZADOS' || modId.startsWith('CUST_')) {
+        bgFile = 'bg-game-personalizados.webp';
+    } else if (lvl === 'EXTRAS' || modId === 'PALAVRAS' || modId === 'PSEUDOPALAVRAS') {
+        bgFile = 'bg-game-extras.webp';
+    }
+
+    gameScreen.style.backgroundImage = `url('./assets/img/bg/${bgFile}'), url('./assets/img/bg/bg-game-default.webp'), var(--sky-grad)`;
+}
+
+/* HELPER: BARRA DE PROGRESSO VERDE + PULSO NA ESTRELA DA ARENA */
+function updateGameProgressBar(pulseStar = false, overridePercent = null) {
+    let pct = 0;
+    if (typeof overridePercent === 'number') {
+        pct = overridePercent;
+    } else {
+        const totalCycles = Math.max(1, Array.isArray(session.activeCycles) ? session.activeCycles.length : 1);
+        const curCycleIdx = Math.max(0, session.currentCycleIdx || 0);
+        const totalTrialsInCycle = Math.max(1, Array.isArray(session.trials) ? session.trials.length : 1);
+        const curTrialIdx = Math.max(0, session.currentTrialIdx || 0);
+        const cycleFraction = Math.min(1, curTrialIdx / totalTrialsInCycle);
+        pct = Math.round(((curCycleIdx + cycleFraction) / totalCycles) * 100);
+    }
+
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.updateProgressBar === 'function') {
+        window.AlfaAnimations.updateProgressBar(pct, pulseStar);
+    } else {
+        const fillEl = document.getElementById('game-progress-fill');
+        if (fillEl) fillEl.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+}
+
 function renderTrial(restoredOptions = null) {
     clearAllTrialTimers();
     session.attemptsOnCurrent = 0;
     blockClicks = true;
     trialStartTime = Date.now();
+
+    applyGameStageBackground();
+    updateGameProgressBar(session.currentTrialIdx > 0 || session.currentCycleIdx > 0);
 
     const modelArea = document.getElementById('model-area');
     const compArea = document.getElementById('comparisons-area');
@@ -6023,7 +6162,7 @@ function renderTrial(restoredOptions = null) {
     abaDock.style.display = 'none';
     document.getElementById('btn-dock-undo').style.display = undoSnapshot ? 'inline-flex' : 'none';
 
-    counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
+    if (counterPill) counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
     const target = session.trials[session.currentTrialIdx];
 
     const triggerStageEnterAnim = () => {
@@ -8787,7 +8926,7 @@ function processSpeech(transcript) {
 window.receberTextoDoKodular = function(transcript) { processSpeech(transcript); };
 
 /* ============================================================================
-   16. FECHAMENTO DE CICLO, MAESTRIA E MODAL DE CONCLUSÃO LÚDICO (v2.2.0)
+   16. FECHAMENTO DE CICLO, MAESTRIA, TRILHA VIVA E MODAL LÚDICO (v3.0.0)
    ============================================================================ */
 function finishCycle() {
     if (session.isPhonemeCheckpoint && session.phonData && !session.phonData.isRetrainingErrors) {
@@ -8851,6 +8990,9 @@ function finishCycle() {
 
 function checkBlockMastery() {
     clearAllTrialTimers();
+    if (typeof updateGameProgressBar === 'function') {
+        updateGameProgressBar(true, 100);
+    }
 
     const s = session.stats;
     const c6 = s.c6 || { indep: 0, dica: 0, erro: 0, total: 0 };
@@ -8869,6 +9011,10 @@ function checkBlockMastery() {
         : 0;
 
     let prog = getModuleProgress(session.phase);
+    const prevStreak = prog.streak || 0;
+    const wasMasteredBefore = (prog.status === 'mastered');
+    const prevUnlockedSnapshot = new Set(state.unlocked || []);
+
     const usedVar = session.activeVar || 1;
     const hasExplicitVariations = getModuleVariationsMap(session.phase) !== null;
     const availVars = getAvailableVariationKeys(session.phase);
@@ -8877,7 +9023,6 @@ function checkBlockMastery() {
 
     if (!session.isRepeating) {
         if (isOneShotProbe) {
-            // Sondagem avulsa disparada pela Bottom Sheet: registra na Telemetria sem travar o modo do módulo
             if (accuracy > prog.bestAcc) prog.bestAcc = accuracy;
             if (avgLatency > 0) prog.avgLatency = avgLatency;
             prog.lastEarnedTokens = 0;
@@ -8936,6 +9081,23 @@ function checkBlockMastery() {
                 }
                 saveState();
             }
+        }
+
+        // Captura o delta de progresso para animar a Trilha Viva ao retornar ao menu
+        const newlyUnlockedIds = (state.unlocked || []).filter(id => !prevUnlockedSnapshot.has(id));
+        const becameMastered = (!wasMasteredBefore && prog.status === 'mastered');
+        const streakAdvanced = ((prog.streak || 0) > prevStreak);
+
+        if (streakAdvanced || becameMastered || newlyUnlockedIds.length > 0) {
+            pendingTrailAnimation = {
+                modId: session.phase,
+                prevStreak,
+                newStreak: prog.streak || 0,
+                targetDays: state.settings.consecDays || 2,
+                wasMastered: wasMasteredBefore,
+                becameMastered,
+                newlyUnlockedIds
+            };
         }
 
         const gearUsed = session.activeGear || (ALL_SYLLABARY_KEYS.includes(session.phase) ? getActiveSyllabaryGearId() : null);
@@ -9032,7 +9194,7 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
             ${UI_SVGS.replay} Repetir
         </button>
         ${immEnabled
-            ? `<button type="button" class="btn-action" style="flex:1.4; background:var(--success);" onclick="closeResult(); openGrid(); redeemArcadeGame('baloes', true, ${immSec})">Jogar Agora</button>`
+            ? `<button type="button" class="btn-action" style="flex:1.4; background:var(--success); border-bottom-color:var(--success-dark);" onclick="closeResult(); openGrid(); redeemArcadeGame('baloes', true, ${immSec})">Jogar Agora</button>`
             : `<button type="button" class="btn-action" style="flex:1.4;" onclick="closeResult(); openGrid()">Continuar</button>`
         }
     `;
