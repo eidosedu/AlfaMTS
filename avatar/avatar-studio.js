@@ -444,12 +444,16 @@
             return;
         }
         const savedCopy = normalizeAvatar(draftAvatar);
-        if (typeof window.state === 'object' && window.state !== null) {
+
+        if (typeof window.setActiveStudentAvatar === 'function') {
+            window.setActiveStudentAvatar(savedCopy);
+        } else if (typeof window.state === 'object' && window.state !== null) {
             window.state.avatar = savedCopy;
             if (typeof window.saveState === 'function') {
                 window.saveState();
             }
         }
+
         playUISound('win');
         closeEditor();
 
@@ -468,9 +472,11 @@
         if (!parts || activeOverlayEl) return;
 
         playUISound('click');
-        const currentAvatar = (typeof window.state === 'object' && window.state && window.state.avatar)
-            ? window.state.avatar
-            : parts.DEFAULT_AVATAR;
+        const currentAvatar = (typeof window.getActiveStudentAvatar === 'function')
+            ? window.getActiveStudentAvatar()
+            : ((typeof window.state === 'object' && window.state && window.state.avatar)
+                ? window.state.avatar
+                : parts.DEFAULT_AVATAR);
 
         draftAvatar = normalizeAvatar(currentAvatar);
         activeMainTab = 'AVATAR';
