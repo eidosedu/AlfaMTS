@@ -1,8 +1,8 @@
 /* ============================================================================
-   ALFAMTS - SERVICE WORKER 100% OFFLINE (sw.js)
-   Cache-First para App Shell, Animações, Mídias (.webp/.ogg/.ttf/.md) e Arcade
+   ALFAMTS - SERVICE WORKER 100% OFFLINE (sw.js — alfamts-offline-v10)
+   Cache-First + Stale-While-Revalidate para App Shell, Avatar, Mídias e Arcade
    ============================================================================ */
-const CACHE_NAME = 'alfamts-offline-v8';
+const CACHE_NAME = 'alfamts-offline-v10';
 
 const CORE_ASSETS = [
     './',
@@ -11,6 +11,9 @@ const CORE_ASSETS = [
     './animations.css',
     './database.js',
     './animations.js',
+    './avatar/avatar-studio.css',
+    './avatar/avatar-parts.js',
+    './avatar/avatar-studio.js',
     './app.js',
     './manifest.json',
     './assets/fontes/MamaeQueNosFaz.ttf',
@@ -78,6 +81,7 @@ self.addEventListener('fetch', (event) => {
             }
 
             return fetch(event.request).then((networkResponse) => {
+                // Cacheia dinamicamente apenas respostas 200 (inclui assets/img/bg/ e assets/img/cards/)
                 if (!networkResponse || networkResponse.status !== 200) {
                     return networkResponse;
                 }
