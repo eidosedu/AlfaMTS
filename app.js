@@ -56,7 +56,7 @@ const UI_SVGS = {
     target: `<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>`,
     grid: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`,
     replay: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
-    coin: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/></svg>`,
+    coin: `<span style="display:inline-flex; align-items:center; justify-content:center;"><img src="./assets/icons/coin.webp" alt="" class="ui-icon-img ui-icon-coin-sm" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"><span class="ui-icon-fallback" style="display:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/></svg></span></span>`,
     imageMini: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
     zap: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
     bookOpen: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
@@ -3293,7 +3293,7 @@ function handleImportStudentProfileFile(fileList) {
 }
 
 /* ============================================================================
-   8. CARROSSEL, CARDS ILUSTRADOS, BARRA INFERIOR E TRILHA VIVA (PRESS 300ms)
+   8. CARROSSEL, CARDS LIMPOS/ILUSTRADOS, BARRA INFERIOR E TRILHA VIVA (v3.1.0)
    ============================================================================ */
 const CAROUSEL_LEVELS = [
     { key: 'N1', title: 'Nível 1' },
@@ -3342,8 +3342,43 @@ function syncBottomNavActiveState(lvlKey) {
     });
 }
 
-function getSpecialCardArtHTML(modId, fallbackSvg = UI_SVGS.starCard) {
+function formatPhonologicalCardTitle(pm) {
+    if (!pm) return '';
+    if (pm.isCheckpoint) {
+        const num = pm.setNum || String(pm.id || '').replace(/\D+/g, '') || '1';
+        return `Conjunto ${num}`;
+    }
+    if (String(pm.varIdx) === '2') {
+        const contrastLabels = {
+            'FA_A_2': 'A • Nasal',
+            'FA_E_2': 'E • Fechado',
+            'FA_O_2': 'O • Fechado',
+            'FA_L_2': 'L • Final',
+            'FA_C_2': 'C • Brando',
+            'FA_G_2': 'G • Brando',
+            'FA_R_2': 'R • Brando',
+            'FA_S_2': 'S • Som Z'
+        };
+        if (contrastLabels[pm.id]) return contrastLabels[pm.id];
+        const m = String(pm.title || '').match(/\(([^/\)]+)/);
+        const shortTag = m ? m[1].trim().split(/\s+/)[0] : '';
+        return shortTag ? `${pm.letter} • ${shortTag}` : (pm.letter || pm.title);
+    }
+    return pm.letter || String(pm.title || '').replace(/\s*\([^)]*\)/g, '').trim();
+}
+
+function getSpecialCardArtHTML(modId, fallbackSvg = UI_SVGS.starCard, isPivot = false) {
     const slug = toCleanSlug(modId);
+    if (isPivot) {
+        const primarySrc = `assets/img/cards/pivo-${slug}.webp`;
+        const fallbackPivotSrc = `assets/img/cards/pivo-revisao.webp`;
+        return `
+            <div class="card-special-art">
+                <img src="${primarySrc}" alt="" draggable="false" onerror="if(!this.dataset.triedFallback){this.dataset.triedFallback='1'; this.src='${fallbackPivotSrc}';}else{this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';}">
+                <span style="display:none; align-items:center; justify-content:center;">${fallbackSvg}</span>
+            </div>
+        `;
+    }
     const src = `assets/img/cards/${slug}.webp`;
     return `
         <div class="card-special-art">
@@ -3698,7 +3733,6 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const isPivot = !!itemData.isPivot;
     const isSpecial = (isPortal || isCheckpoint || isPivot);
 
-    // Prepara estado visual inicial antes da coreografia de avanço na trilha
     const isPendingUnlock = !!(trailAnimDelta && Array.isArray(trailAnimDelta.newlyUnlockedIds) && trailAnimDelta.newlyUnlockedIds.includes(itemData.id));
     const isPendingCompleted = !!(trailAnimDelta && trailAnimDelta.modId === itemData.id);
 
@@ -3706,6 +3740,7 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const visualMastered = isPendingCompleted ? !!trailAnimDelta.wasMastered : itemData.isMastered;
     const visualStreak = isPendingCompleted ? (trailAnimDelta.prevStreak || 0) : null;
     const visualCurrent = (!isPendingUnlock && itemData.isCurrentCard && !isSpecial);
+    const cardDisplayTitle = itemData.displayTitle || itemData.title;
 
     const card = document.createElement('div');
     card.dataset.modId = itemData.id;
@@ -3717,11 +3752,10 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
         const portalBtn = `<button type="button" class="card-play-btn" style="background:var(--warning); border-bottom-color:var(--warning-dark); color:#78350F; ${visualUnlocked ? '' : 'display:none;'}" title="Abrir Portal" onclick="event.stopPropagation(); executeRewardPortalAction('${itemData.id}')">${UI_SVGS.arrowRight}</button>`;
         const lockEl = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
         card.innerHTML = `
-            <span class="code-tag" style="background:rgba(255,255,255,0.75); color:#92400E; width:fit-content;">PORTAL • DESBLOQUEIO</span>
             <div class="clean-card-body">
-                <h3 class="clean-card-title">${itemData.title}</h3>
+                <h3 class="clean-card-title">${cardDisplayTitle}</h3>
                 <div style="display:flex; align-items:center; gap:8px;">
-                    ${getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard)}
+                    ${getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard, false)}
                     ${lockEl}
                     ${portalBtn}
                 </div>
@@ -3733,16 +3767,11 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
 
     const playBtnHTML = `<button type="button" class="card-play-btn" style="${isCheckpoint ? 'background:var(--warning); border-bottom-color:var(--warning-dark); color:#78350F;' : ''} ${visualUnlocked ? '' : 'display:none;'}" title="Iniciar Atividade" onclick="event.stopPropagation(); triggerCardPlay('${itemData.id}', ${itemData.isEidos}, true)">${svgPlay}</button>`;
     const lockBadgeHTML = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
-    const artHTML = isSpecial ? getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard) : '';
-
-    const topBadge = isCheckpoint
-        ? `<span class="code-tag" style="background:rgba(255,255,255,0.78); color:#92400E; width:fit-content;">CHECK-POINT DE CONJUNTO</span>`
-        : (isPivot ? `<span class="code-tag" style="background:rgba(255,255,255,0.78); color:#92400E; width:fit-content;">PIVÔ DE REVISÃO</span>` : '');
+    const artHTML = isSpecial ? getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard, isPivot) : '';
 
     card.innerHTML = `
-        ${topBadge}
         <div class="clean-card-body">
-            <h3 class="clean-card-title">${itemData.title}</h3>
+            <h3 class="clean-card-title">${cardDisplayTitle}</h3>
             <div style="display:flex; align-items:center; gap:8px;">
                 ${artHTML}
                 ${lockBadgeHTML}
@@ -3854,6 +3883,7 @@ function renderGrid() {
                 return {
                     id: pm.id,
                     title: pm.title,
+                    displayTitle: formatPhonologicalCardTitle(pm),
                     desc: pm.desc,
                     engine: eng,
                     codeBadge: `CONJUNTO ${pm.setNum || 1} • ${pm.isCheckpoint ? 'CHECK-POINT' : 'FONEMA'}`,
@@ -6116,7 +6146,7 @@ function applyGameStageBackground() {
     gameScreen.style.backgroundImage = `url('./assets/img/bg/${bgFile}'), url('./assets/img/bg/bg-game-default.webp'), var(--sky-grad)`;
 }
 
-/* HELPER: BARRA DE PROGRESSO VERDE + PULSO NA ESTRELA DA ARENA */
+/* HELPER: BARRA CONTÍNUA COM CORTE SECO DE COR (I/D/N) + NEUTRA NA SONDA */
 function updateGameProgressBar(pulseStar = false, overridePercent = null) {
     let pct = 0;
     if (typeof overridePercent === 'number') {
@@ -6130,8 +6160,16 @@ function updateGameProgressBar(pulseStar = false, overridePercent = null) {
         pct = Math.round(((curCycleIdx + cycleFraction) / totalCycles) * 100);
     }
 
+    const isNeutral = !!(
+        session.isProbeMode ||
+        session.isPreTestChain ||
+        session.isFastTrackEntryProbe ||
+        session.isPhonemeCheckpoint
+    );
+    const segments = Array.isArray(session.progressSegments) ? session.progressSegments : [];
+
     if (window.AlfaAnimations && typeof window.AlfaAnimations.updateProgressBar === 'function') {
-        window.AlfaAnimations.updateProgressBar(pct, pulseStar);
+        window.AlfaAnimations.updateProgressBar(pct, pulseStar, segments, isNeutral);
     } else {
         const fillEl = document.getElementById('game-progress-fill');
         if (fillEl) fillEl.style.width = `${Math.max(0, Math.min(100, pct))}%`;
@@ -6144,8 +6182,11 @@ function renderTrial(restoredOptions = null) {
     blockClicks = true;
     trialStartTime = Date.now();
 
+    if (session.currentTrialIdx === 0 && session.currentCycleIdx === 0 && !restoredOptions && (!session.itemsLog || session.itemsLog.length === 0)) {
+        session.progressSegments = [];
+    }
     applyGameStageBackground();
-    updateGameProgressBar(session.currentTrialIdx > 0 || session.currentCycleIdx > 0);
+    updateGameProgressBar(false);
 
     const modelArea = document.getElementById('model-area');
     const compArea = document.getElementById('comparisons-area');
@@ -8369,6 +8410,19 @@ function extractStimulusKeysFromTrial(trialVal) {
 function logCurrentTrialOutcome(outcomeCode) {
     if (session.isRepeating) return;
     if (!Array.isArray(session.itemsLog)) session.itemsLog = [];
+    if (!Array.isArray(session.progressSegments)) session.progressSegments = [];
+
+    session.progressSegments.push(outcomeCode);
+
+    const totalCycles = Math.max(1, Array.isArray(session.activeCycles) ? session.activeCycles.length : 1);
+    const curCycleIdx = Math.max(0, session.currentCycleIdx || 0);
+    const totalTrialsInCycle = Math.max(1, Array.isArray(session.trials) ? session.trials.length : 1);
+    const completedFraction = Math.min(1, ((session.currentTrialIdx || 0) + 1) / totalTrialsInCycle);
+    const nextPct = Math.round(((curCycleIdx + completedFraction) / totalCycles) * 100);
+    if (typeof updateGameProgressBar === 'function') {
+        updateGameProgressBar(true, nextPct);
+    }
+
     const curTrial = session.trials[session.currentTrialIdx];
     const keys = extractStimulusKeysFromTrial(curTrial);
     const isProbeFlag = !!(session.isProbeMode || session.isPreTestChain || session.isFastTrackEntryProbe || session.isPhonemeCheckpoint);
@@ -8393,7 +8447,8 @@ function saveUndoSnapshot() {
         stats: session.stats,
         latencies: session.latencies,
         preTestErrorsCount: session.preTestErrorsCount || 0,
-        itemsLogLength: Array.isArray(session.itemsLog) ? session.itemsLog.length : 0
+        itemsLogLength: Array.isArray(session.itemsLog) ? session.itemsLog.length : 0,
+        progressSegmentsLength: Array.isArray(session.progressSegments) ? session.progressSegments.length : 0
     }));
 }
 
@@ -8408,6 +8463,9 @@ function undoLastTrial() {
     session.preTestErrorsCount = undoSnapshot.preTestErrorsCount || 0;
     if (Array.isArray(session.itemsLog) && typeof undoSnapshot.itemsLogLength === 'number') {
         session.itemsLog = session.itemsLog.slice(0, undoSnapshot.itemsLogLength);
+    }
+    if (Array.isArray(session.progressSegments) && typeof undoSnapshot.progressSegmentsLength === 'number') {
+        session.progressSegments = session.progressSegments.slice(0, undoSnapshot.progressSegmentsLength);
     }
     const restoredOpts = undoSnapshot.currentRenderedOptions;
     undoSnapshot = null;
