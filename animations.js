@@ -1,5 +1,6 @@
 /* ============================================================================
-   ALFAMTS - MOTOR ISOLADO DE ANIMAÇÕES E FÍSICA (animations.js — v3.0.0)
+   ALFAMTS - MOTOR ISOLADO DE ANIMAÇÕES E FÍSICA (animations.js — v3.1.0)
+   BARRA CONTÍNUA COM CORTE SECO DE COR (I/D/N) • MOEDA 3D • TRILHA VIVA
    API: window.AlfaAnimations
    ============================================================================ */
 (function () {
@@ -168,14 +169,44 @@
         }, 720);
     }
 
-    /* 3. BARRA DE PROGRESSO ANIMADA + ESTRELA PULSANTE NA ARENA */
-    function updateProgressBar(percent, pulseStar = false) {
+    /* 3. BARRA CONTÍNUA COM CORTE SECO DE COR (I/D/N) + ESTRELA 44px */
+    function buildHardStopGradient(segments) {
+        const colorMap = {
+            I: '#58CC02',
+            D: '#FFC800',
+            N: '#FF4B4B'
+        };
+        const len = segments.length;
+        if (len === 1) {
+            const c = colorMap[segments[0]] || '#58CC02';
+            return c;
+        }
+        const stops = [];
+        for (let i = 0; i < len; i++) {
+            const c = colorMap[segments[i]] || '#58CC02';
+            const startPct = ((i / len) * 100).toFixed(2);
+            const endPct = (((i + 1) / len) * 100).toFixed(2);
+            stops.push(`${c} ${startPct}%`, `${c} ${endPct}%`);
+        }
+        return `linear-gradient(to right, ${stops.join(', ')})`;
+    }
+
+    function updateProgressBar(percent, pulseStar = false, segments = null, isNeutral = false) {
         const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
         const fillEl = document.getElementById('game-progress-fill');
         const starEl = document.getElementById('game-progress-star');
 
         if (fillEl) {
             fillEl.style.width = `${clamped}%`;
+
+            if (isNeutral) {
+                fillEl.style.background = 'linear-gradient(180deg, #38BDF8 0%, #1CB0F6 100%)';
+            } else if (Array.isArray(segments) && segments.length > 0) {
+                fillEl.style.background = buildHardStopGradient(segments);
+            } else {
+                fillEl.style.background = 'linear-gradient(180deg, #89E219 0%, #58CC02 100%)';
+            }
+
             if (!prefersReducedMotion() && clamped > 0) {
                 fillEl.classList.remove('bar-shimmer');
                 void fillEl.offsetWidth;
@@ -214,7 +245,6 @@
             } catch (e) {}
         }
 
-        // Passo 1 (~280ms): Acende nova bolinha de sessão e aplica pulso de maestria se consolidou
         setTimeout(() => {
             if (targetCard) {
                 const dots = targetCard.querySelectorAll('.day-dot');
@@ -238,7 +268,6 @@
                 }
             }
 
-            // Passo 2 (~680ms): Destrava visualmente os cards recém-liberados
             const unlockedList = Array.isArray(delta.newlyUnlockedIds) ? delta.newlyUnlockedIds : [];
             if (unlockedList.length > 0) {
                 setTimeout(() => {
