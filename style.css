@@ -1,6 +1,6 @@
 /* ============================================================================
-   ALFAMTS - FOLHA DE ESTILOS PRINCIPAL (style.css — v3.0.0)
-   DESIGN SYSTEM TÁTIL 3D FLAT • PLANOS DE FUNDO • TRILHA VIVA • ARENA LÚDICA
+   ALFAMTS - FOLHA DE ESTILOS PRINCIPAL (style.css — v3.1.0)
+   DESIGN SYSTEM TÁTIL 3D FLAT • ÍCONES WEBP • CABEÇALHOS LIMPOS • BARRA CONTÍNUA
    ORGANIZADO EM 10 SEÇÕES NUMERADAS PARA MANUTENÇÃO RÁPIDA
    ============================================================================ */
 
@@ -79,12 +79,32 @@ html, body {
 .letter-tile img,
 .mouth-articulatory-box img,
 .md-figure img,
-.card-special-art img {
+.card-special-art img,
+.ui-icon-img {
     pointer-events: none !important;
     -webkit-user-drag: none !important;
     -webkit-touch-callout: none !important;
     -webkit-user-select: none !important;
     user-select: none !important;
+}
+
+/* Utilitários de ícones ilustrados .webp (assets/icons/) */
+.ui-icon-img {
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}
+
+.ui-icon-lg { width: 40px; height: 40px; }
+.ui-icon-md { width: 32px; height: 32px; }
+.ui-icon-nav { width: 26px; height: 26px; }
+.ui-icon-coin { width: 28px; height: 28px; filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.25)); }
+.ui-icon-coin-sm { width: 20px; height: 20px; }
+
+.ui-icon-fallback {
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
 /* ============================================================================
@@ -219,7 +239,7 @@ html, body {
 }
 
 /* ============================================================================
-   3. GATEKEEPER (PERFIS), MULTI-TENANT SWITCHER E PÍLULA DE FICHAS
+   3. GATEKEEPER (PERFIS), MULTI-TENANT SWITCHER E MOEDA LIMPA
    ============================================================================ */
 #screen-gatekeeper {
     align-items: center;
@@ -235,12 +255,21 @@ html, body {
     text-align: center;
 }
 
+.hero-sky-title {
+    font-size: 2.15rem;
+    font-weight: 900;
+    color: #FFFFFF !important;
+    letter-spacing: -0.6px;
+    text-shadow: 0 3px 0 rgba(15, 23, 42, 0.35), 0 8px 20px rgba(15, 23, 42, 0.22);
+}
+
 .gatekeeper-subtitle {
-    color: var(--text-light);
-    font-size: 0.95rem;
-    font-weight: 700;
+    color: #FFFFFF;
+    font-size: 0.98rem;
+    font-weight: 800;
     margin-top: 6px;
     margin-bottom: 30px;
+    text-shadow: 0 2px 6px rgba(15, 23, 42, 0.38);
 }
 
 .profile-cards-grid {
@@ -277,8 +306,8 @@ html, body {
 }
 
 .profile-icon-circle {
-    width: 60px;
-    height: 60px;
+    width: 64px;
+    height: 64px;
     border-radius: 18px;
     background: var(--primary-light);
     color: var(--primary-dark);
@@ -336,13 +365,13 @@ html, body {
     justify-content: center;
 }
 
-/* Pílula de Moedas (Estática no topo — Loja agora abre pela barra inferior) */
+/* Pílula de Moedas (Dentro de modais/telas brancas) */
 .token-balance-pill {
     background: #FFFBEB;
     border: 2px solid var(--warning);
     border-bottom: 4px solid var(--warning-dark);
     color: #92400E;
-    padding: 6px 16px;
+    padding: 6px 15px;
     border-radius: 999px;
     font-size: 0.96rem;
     font-weight: 900;
@@ -357,6 +386,26 @@ html, body {
 .token-balance-pill svg {
     color: #D97706;
     flex-shrink: 0;
+}
+
+/* Moeda Limpa Sem Contorno nos Cabeçalhos (Trilha, Arena e Modal de Vitória) */
+.token-balance-pill.token-hud-plain {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    padding: 4px 6px !important;
+    height: auto;
+    gap: 7px;
+    color: #FFFFFF;
+    font-size: 1.2rem;
+    font-weight: 900;
+    text-shadow: 0 2px 0 rgba(15, 23, 42, 0.45), 0 4px 10px rgba(15, 23, 42, 0.28);
+}
+
+.token-balance-pill.token-hud-plain svg {
+    color: #FFC800;
+    filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35));
 }
 
 /* ============================================================================
@@ -390,18 +439,20 @@ html, body {
     height: auto;
     aspect-ratio: 2423 / 1691;
     margin: 0 auto 10px auto;
-    color: var(--primary);
+    color: #FFFFFF;
     display: flex;
     align-items: center;
     justify-content: center;
-    filter: drop-shadow(0 6px 14px rgba(28, 176, 246, 0.25));
+}
+
+.logo-white-3d {
+    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.22)) drop-shadow(0 3px 0 rgba(15, 23, 42, 0.18));
 }
 
 .home-brand-title {
     font-size: 2.65rem;
     font-weight: 900;
-    letter-spacing: -1.5px;
-    color: var(--text);
+    letter-spacing: -1.2px;
     line-height: 1.1;
 }
 
@@ -454,22 +505,16 @@ html, body {
 
 .splash-btn .icon-wrapper {
     background: var(--primary-light);
-    border: 2px solid rgba(28, 176, 246, 0.25);
+    border: 2px solid rgba(28, 176, 246, 0.22);
     color: var(--primary-dark);
-    width: 52px;
-    height: 52px;
+    width: 54px;
+    height: 54px;
     border-radius: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     transition: 0.18s;
-}
-
-.splash-btn:hover .icon-wrapper {
-    background: var(--primary);
-    border-color: var(--primary-dark);
-    color: #FFFFFF;
 }
 
 /* ============================================================================
@@ -520,8 +565,8 @@ html, body {
 }
 
 .complement-hub-card .hub-icon-box {
-    width: 64px;
-    height: 64px;
+    width: 66px;
+    height: 66px;
     border-radius: 18px;
     background: var(--primary-light);
     color: var(--primary-dark);
@@ -823,70 +868,74 @@ html, body {
     gap: 10px;
 }
 
+/* Título do Carrossel em Branco Puro com Sombra Escura (Sem Caixa no Silabário) */
 .dynamic-level-title {
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 1.38rem;
+    font-size: 1.5rem;
     font-weight: 900;
-    color: var(--text);
-    letter-spacing: -0.5px;
+    color: #FFFFFF;
+    letter-spacing: -0.4px;
     text-align: center;
     pointer-events: none;
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    text-shadow: 0 2px 0 rgba(255, 255, 255, 0.75);
+    gap: 9px;
+    text-shadow: 0 2px 0 rgba(15, 23, 42, 0.42), 0 5px 14px rgba(15, 23, 42, 0.24);
 }
 
 .dynamic-level-title.gear-trigger-title {
     pointer-events: auto;
     cursor: pointer;
-    padding: 6px 16px;
+    padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.85);
-    border: 2px solid var(--border);
-    border-bottom: 4px solid var(--border);
-    transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    transition: transform 0.12s ease, opacity 0.14s ease;
 }
 
 .dynamic-level-title.gear-trigger-title:hover {
-    background: #FFFFFF;
-    border-color: var(--primary);
+    opacity: 0.92;
 }
 
 .dynamic-level-title.gear-trigger-title:active {
-    transform: translateX(-50%) translateY(2px);
+    transform: translateX(-50%) scale(0.95);
 }
 
 .gear-header-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: var(--primary-light);
-    color: var(--primary-dark);
+    background: rgba(15, 23, 42, 0.28);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    color: #FFFFFF;
     font-size: 0.78rem;
     font-weight: 900;
-    padding: 4px 10px;
+    padding: 4px 11px;
     border-radius: 999px;
     letter-spacing: 0;
+    text-shadow: none;
+    backdrop-filter: blur(4px);
 }
 
 .level-page-indicator {
     font-size: 0.74rem;
     font-weight: 900;
-    color: var(--text-light);
-    background: rgba(255, 255, 255, 0.82);
-    border: 1.5px solid var(--border);
+    color: #FFFFFF;
+    background: rgba(15, 23, 42, 0.24);
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
     padding: 3px 9px;
     border-radius: 999px;
+    text-shadow: none;
 }
 
 .header-right-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
 }
 
 .icon-circle-btn {
@@ -921,37 +970,37 @@ html, body {
     overflow: hidden;
 }
 
+/* Setas Laterais Finas e Discretas (Sem Caixa, Borda ou Fundo) */
 .carousel-nav-arrow {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    width: 40px;
-    height: 68px;
-    border-radius: 16px;
-    border: 2px solid rgba(203, 213, 225, 0.85);
-    border-bottom: 4px solid rgba(148, 163, 184, 0.75);
-    background: rgba(255, 255, 255, 0.84);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    color: var(--text);
+    width: 38px;
+    height: 64px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    color: rgba(255, 255, 255, 0.92);
+    filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.38));
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     z-index: 25;
-    transition: all 0.16s ease;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    transition: transform 0.14s ease, opacity 0.16s ease, color 0.14s ease;
 }
 
 .carousel-nav-arrow:hover {
-    background: #FFFFFF;
-    border-color: var(--primary);
-    color: var(--primary-dark);
+    color: #FFFFFF;
+    transform: translateY(-50%) scale(1.12);
 }
 
-.carousel-nav-arrow:active { transform: translateY(-50%) scale(0.92); }
-.carousel-nav-arrow.left { left: 10px; }
-.carousel-nav-arrow.right { right: 10px; }
+.carousel-nav-arrow:active {
+    transform: translateY(-50%) scale(0.92);
+}
+
+.carousel-nav-arrow.left { left: 8px; }
+.carousel-nav-arrow.right { right: 8px; }
 
 .carousel-viewport {
     flex: 1;
@@ -975,16 +1024,18 @@ html, body {
 
 .carousel-page {
     flex: 0 0 100%;
+    min-width: 100%;
     width: 100%;
     height: 100%;
     scroll-snap-align: start;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    grid-auto-rows: minmax(120px, auto);
+    grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+    grid-auto-rows: minmax(118px, auto);
     gap: 16px;
-    padding: 14px 58px 26px 58px;
+    padding: 14px 52px 26px 52px;
     align-content: flex-start;
     overflow-y: auto;
+    box-sizing: border-box;
 }
 
 /* Cards Táteis 3D da Trilha */
@@ -999,7 +1050,8 @@ html, body {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-height: 120px;
+    min-height: 118px;
+    overflow: hidden;
     cursor: pointer;
     touch-action: pan-x pan-y;
     transition: transform 0.12s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
@@ -1018,31 +1070,12 @@ html, body {
     box-shadow: 0 10px 24px rgba(28, 176, 246, 0.3);
 }
 
-.phase-card.is-current-card .clean-card-title {
-    color: #FFFFFF;
-}
-
-.phase-card.is-current-card .card-footer-mastery {
-    border-top-color: rgba(255, 255, 255, 0.25);
-}
-
-.phase-card.is-current-card .day-dot {
-    background: rgba(255, 255, 255, 0.35);
-}
-
-.phase-card.is-current-card .day-dot.filled {
-    background: #FFFFFF;
-}
-
-.phase-card.is-current-card .day-label {
-    color: rgba(255, 255, 255, 0.92);
-}
-
-.phase-card.is-current-card .var-pill-tag {
-    background: rgba(255, 255, 255, 0.22);
-    color: #FFFFFF;
-}
-
+.phase-card.is-current-card .clean-card-title { color: #FFFFFF; }
+.phase-card.is-current-card .card-footer-mastery { border-top-color: rgba(255, 255, 255, 0.25); }
+.phase-card.is-current-card .day-dot { background: rgba(255, 255, 255, 0.35); }
+.phase-card.is-current-card .day-dot.filled { background: #FFFFFF; }
+.phase-card.is-current-card .day-label { color: rgba(255, 255, 255, 0.92); }
+.phase-card.is-current-card .var-pill-tag { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
 .phase-card.is-current-card .card-play-btn {
     background: #FFFFFF;
     color: var(--primary-dark);
@@ -1066,9 +1099,7 @@ html, body {
     cursor: not-allowed;
 }
 
-.phase-card.locked .clean-card-title {
-    color: #64748B;
-}
+.phase-card.locked .clean-card-title { color: #64748B; }
 
 .card-lock-badge {
     width: 42px;
@@ -1091,9 +1122,9 @@ html, body {
 }
 
 .card-special-art {
-    width: 66px;
-    height: 66px;
-    border-radius: 14px;
+    width: 78px;
+    height: 78px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1125,16 +1156,19 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     flex: 1;
+    min-width: 0;
 }
 
 .clean-card-title {
     font-size: 1.08rem !important;
     font-weight: 900;
     color: var(--text);
-    line-height: 1.25;
+    line-height: 1.24;
     margin: 0 !important;
+    min-width: 0;
+    word-break: break-word;
 }
 
 .card-play-btn {
@@ -1217,13 +1251,13 @@ html, body {
 
 .bottom-nav-btn {
     flex: 1;
-    max-width: 156px;
+    max-width: 162px;
     height: 52px;
     border-radius: 16px;
     border: 2px solid transparent;
     background: transparent;
     color: var(--text-light);
-    font-size: 0.84rem;
+    font-size: 0.85rem;
     font-weight: 900;
     display: inline-flex;
     align-items: center;
@@ -1239,9 +1273,7 @@ html, body {
     color: var(--text);
 }
 
-.bottom-nav-btn:active {
-    transform: scale(0.95);
-}
+.bottom-nav-btn:active { transform: scale(0.95); }
 
 .bottom-nav-btn.active {
     background: var(--primary-light);
@@ -1257,10 +1289,7 @@ html, body {
     border-bottom: 4px solid var(--warning-dark);
 }
 
-.bottom-nav-btn.store-nav-btn:hover {
-    background: #FEF3C7;
-}
-
+.bottom-nav-btn.store-nav-btn:hover { background: #FEF3C7; }
 .bottom-nav-btn.store-nav-btn:active {
     transform: translateY(2px);
     border-bottom-width: 2px;
@@ -1321,7 +1350,7 @@ html, body {
 }
 
 /* ============================================================================
-   7. ARENA DE INTERVENÇÃO (BARRA VERDE + ESTRELA, PEÇAS 3D TÁTEIS E DOCK)
+   7. ARENA DE INTERVENÇÃO (BARRA CONTÍNUA + ESTRELA 44px, PEÇAS 3D E DOCK)
    ============================================================================ */
 #screen-game {
     padding: 14px 24px 16px 24px;
@@ -1378,10 +1407,10 @@ html, body {
     border-bottom-width: 2px;
 }
 
-/* Barra de Progresso Estilo 33518.jpg */
+/* Barra de Progresso Contínua com Corte Seco de Cor + Estrela 44px */
 .game-progress-wrap {
     flex: 1;
-    max-width: 460px;
+    max-width: 480px;
     display: flex;
     align-items: center;
     gap: 0;
@@ -1390,13 +1419,13 @@ html, body {
 
 .game-progress-track {
     flex: 1;
-    height: 22px;
-    background: rgba(15, 23, 42, 0.16);
-    border: 2px solid rgba(15, 23, 42, 0.22);
+    height: 24px;
+    background: rgba(15, 23, 42, 0.22);
+    border: 2px solid rgba(255, 255, 255, 0.55);
     border-radius: 999px;
     padding: 2px;
     overflow: hidden;
-    box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.12);
+    box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.18);
 }
 
 .game-progress-fill {
@@ -1408,22 +1437,22 @@ html, body {
 }
 
 .game-progress-star {
-    width: 34px;
-    height: 34px;
-    margin-left: -12px;
+    width: 44px;
+    height: 44px;
+    margin-left: -14px;
     z-index: 4;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: var(--success);
-    filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.18));
+    filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.24));
     flex-shrink: 0;
 }
 
 .game-top-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     flex-shrink: 0;
 }
 
@@ -1819,7 +1848,7 @@ html, body {
     color: var(--danger);
 }
 
-/* CRMTS de Alto Contraste (Estilo 33518.jpg) */
+/* CRMTS de Alto Contraste */
 .crmts-slots {
     display: flex;
     gap: 12px;
@@ -2139,7 +2168,7 @@ html, body {
     border-bottom-width: 2px;
 }
 
-/* Dock do Mediador 3D Tátil (Estilo 33518.jpg) */
+/* Dock do Mediador 3D Tátil */
 .aba-mediation-dock {
     width: 100%;
     max-width: 700px;
@@ -2188,29 +2217,10 @@ html, body {
     border-bottom-width: 2px;
 }
 
-.btn-aba.indep {
-    background: var(--success);
-    border-color: var(--success-dark);
-}
-
-.btn-aba.dica {
-    background: var(--warning);
-    border-color: var(--warning-dark);
-    color: #FFFFFF;
-}
-
-.btn-aba.erro {
-    background: var(--danger);
-    border-color: var(--danger-dark);
-}
-
-.btn-aba.undo {
-    background: #F1F5F9;
-    border-color: #CBD5E1;
-    color: var(--text);
-    width: 52px;
-}
-
+.btn-aba.indep { background: var(--success); border-color: var(--success-dark); }
+.btn-aba.dica { background: var(--warning); border-color: var(--warning-dark); color: #FFFFFF; }
+.btn-aba.erro { background: var(--danger); border-color: var(--danger-dark); }
+.btn-aba.undo { background: #F1F5F9; border-color: #CBD5E1; color: var(--text); width: 52px; }
 .btn-aba.dock-btn-armed {
     box-shadow: 0 0 0 5px rgba(28, 176, 246, 0.38);
     filter: brightness(1.06);
@@ -2372,7 +2382,7 @@ html, body {
     font-weight: 900;
 }
 
-/* Repertório Lexical Clean (borda fina neutra, barra 4px, ponto 8px) */
+/* Repertório Lexical Clean */
 .tel-lexical-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
@@ -3539,7 +3549,7 @@ textarea {
     .wt-kpi-grid { grid-template-columns: repeat(2, 1fr); }
     .screen { padding: 16px; }
     .home-header-slim { padding: 0 14px; }
-    .carousel-page { padding: 12px 44px 20px 44px; }
+    .carousel-page { padding: 12px 38px 20px 38px; }
     .bottom-nav-btn span { display: none; }
     .bottom-nav-btn { max-width: 72px; padding: 0; }
     .multimodel-board.horizontal-mm { gap: 14px; }
