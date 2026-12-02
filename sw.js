@@ -2,7 +2,7 @@
    ALFAMTS - SERVICE WORKER 100% OFFLINE (sw.js — alfamts-offline-v10)
    Cache-First + Stale-While-Revalidate para App Shell, Avatar, Mídias e Arcade
    ============================================================================ */
-const CACHE_NAME = 'alfamts-offline-v10';
+const CACHE_NAME = 'alfamts-offline-v11';
 
 const CORE_ASSETS = [
     './',
