@@ -1,13 +1,13 @@
 /* ============================================================================
-   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js)
-   TRILHA N1-N5 • 4 GEARS DO SILABÁRIO • PALAVRÁRIO • FONOLÓGICO • WORD_BANK
+   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js — v3.2.0)
+   TRILHA N1-N5 • PORTAIS • EXTRAS EX.1-EX.10 • 4 GEARS • ÁUDIO SILÁBICO
    ============================================================================ */
 
 const vowels = ['A', 'E', 'I', 'O', 'U'];
 const encounters = ['AI', 'EI', 'OI', 'UI', 'AU', 'EU', 'OU', 'ÃO'];
 const extraModules = ['PSEUDOPALAVRAS', 'PALAVRAS'];
 
-/* MAPA DE ÁUDIOS FONÊMICOS (.OGG) */
+/* MAPA DE ÁUDIOS FONÊMICOS (.OGG — assets/audio/fonemas/) */
 const FONEMAS_AUDIO_MAP = {
     'A': { '1': 'v-a-1.ogg', '2': 'v-a-2.ogg' },
     'E': { '1': 'v-e-1.ogg', '2': 'v-e-2.ogg' },
@@ -34,6 +34,68 @@ const FONEMAS_AUDIO_MAP = {
     'X': { '1': 'c-x-1.ogg' },
     'Z': { '1': 'c-z-1.ogg' }
 };
+
+/* ============================================================================
+   RESOLVEDOR DE ÁUDIO SILÁBICO (assets/audio/silabas/*.ogg)
+   Sufixos: sem sufixo (A/I/U/nasal) | -1 (E/O aberto, padrão) | -2 (fechado) | -3 (vogal nasal)
+   ============================================================================ */
+const SILABAS_AUDIO_EXCEPTIONS = {
+    'quo': 'quo.ogg',
+    'ao': 'ao.ogg',
+    'ai': 'ai.ogg',
+    'ui': 'ui.ogg',
+    'au': 'au.ogg',
+    'ou': 'ou.ogg'
+};
+
+function resolveSyllableAudioPath(rawSyllable, timbreHint = '1') {
+    const raw = String(rawSyllable || '').trim();
+    if (!raw) return null;
+
+    const hint = String(timbreHint || '1').trim();
+    const hasTilde = /[ãõÃÕ]/.test(raw);
+    const hasCircumflex = /[êôÊÔ]/.test(raw);
+    const effHint = hasTilde ? '3' : (hasCircumflex ? '2' : (hint === '2' || hint === '3' ? hint : '1'));
+
+    let slug = raw
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z]/g, '');
+
+    if (!slug) return null;
+
+    if (SILABAS_AUDIO_EXCEPTIONS[slug]) {
+        return `assets/audio/silabas/${SILABAS_AUDIO_EXCEPTIONS[slug]}`;
+    }
+
+    // Vogais isoladas (a-1/a-3, e-1/e-2/e-3, i-1/i-3, o-1/o-2/o-3, u-1/u-3)
+    if (/^[aeiou]$/.test(slug)) {
+        if (slug === 'e' || slug === 'o') {
+            return `assets/audio/silabas/${slug}-${effHint}.ogg`;
+        }
+        return `assets/audio/silabas/${slug}-${effHint === '3' ? '3' : '1'}.ogg`;
+    }
+
+    // Encontros vocálicos com contraste aberto/fechado
+    if (slug === 'ei' || slug === 'oi' || slug === 'eu') {
+        return `assets/audio/silabas/${slug}-${effHint === '2' ? '2' : '1'}.ogg`;
+    }
+
+    // Coda nasal M/N: normaliza M final para N (bam -> ban.ogg, em -> en.ogg), sem sufixo
+    if (/[aeiou][mn]$/.test(slug)) {
+        const nasalSlug = slug.replace(/m$/, 'n');
+        return `assets/audio/silabas/${nasalSlug}.ogg`;
+    }
+
+    // Sílabas abertas (CV, CCV, QU/GU, CH/LH/NH) ou travadas em R/L/S com núcleo E ou O
+    if (/[eo][rls]?$/.test(slug)) {
+        return `assets/audio/silabas/${slug}-${effHint === '2' ? '2' : '1'}.ogg`;
+    }
+
+    // Demais sílabas com núcleo A, I ou U (ta.ogg, bra.ogg, bar.ogg, bal.ogg, etc.)
+    return `assets/audio/silabas/${slug}.ogg`;
+}
 
 /* MAPA DE ACEITAÇÃO FONÉTICA PARA RECONHECIMENTO DE VOZ (STT) */
 const phoneticsMap = {
@@ -123,12 +185,13 @@ registerBankWords([
     ['CA-QUI', 'DIGR', 'COMIDA'], ['TA-PE-TE', 'CV', 'OBJETO'], ['BA-TA-TA', 'CV', 'COMIDA'],
     ['MÃO', 'CV', 'CORPO'], ['PÃO', 'CV', 'COMIDA'], ['LE-ÃO', 'CV', 'ANIMAL'],
     ['LI-MÃO', 'CV', 'COMIDA'], ['MEI-A', 'CV', 'OBJETO'], ['ME-LÃO', 'CV', 'COMIDA'],
-    ['MA-ÇÃ', 'CV', 'COMIDA'], ['LA-ÇO', 'CV', 'OBJETO'], ['GE-LO', 'CV', 'NATUREZA'],
+    ['MA-ÇÃ', 'IRREG', 'COMIDA'], ['LA-ÇO', 'IRREG', 'OBJETO'], ['GE-LO', 'CV', 'NATUREZA'],
     ['GI-RA-FA', 'CV', 'ANIMAL'], ['CE-BO-LA', 'CV', 'COMIDA'], ['RE-LÓ-GIO', 'CV', 'OBJETO'],
-    ['TÁ-XI', 'CV', 'OBJETO'], ['RO-SA', 'CV', 'NATUREZA'], ['BA-NA-NA', 'CV', 'COMIDA'],
-    ['ME-SA', 'CV', 'OBJETO'], ['BO-CA', 'CV', 'CORPO'], ['BI-CO', 'CV', 'CORPO'],
+    ['TÁ-XI', 'IRREG', 'OBJETO'], ['RO-SA', 'IRREG', 'NATUREZA'], ['BA-NA-NA', 'CV', 'COMIDA'],
+    ['ME-SA', 'IRREG', 'OBJETO'], ['BO-CA', 'CV', 'CORPO'], ['BI-CO', 'CV', 'CORPO'],
     ['FA-DA', 'CV', 'PESSOA'], ['FI-LA', 'CV', 'OBJETO'], ['VI-LA', 'CV', 'LUGAR'],
-    ['U-VA', 'CV', 'COMIDA'], ['PI-A', 'CV', 'OBJETO'], ['GA-LO', 'CV', 'ANIMAL']
+    ['U-VA', 'CV', 'COMIDA'], ['PI-A', 'CV', 'OBJETO'], ['CE-NOU-RA', 'CV', 'COMIDA'],
+    ['GE-MA', 'CV', 'COMIDA'], ['PA-LHA-ÇO', 'IRREG', 'PESSOA'], ['EX-A-ME', 'IRREG', 'OBJETO']
 ], 'CV', 'OBJETO');
 
 // Gear 2 — Fechadas em R e L (CV, CVV, CVC)
@@ -236,7 +299,7 @@ registerBankWords([
     ['MI-LHO', 'DIGR', 'COMIDA'], ['GA-LI-NHA', 'DIGR', 'ANIMAL'], ['FO-GUE-TE', 'DIGR', 'OBJETO'],
     ['QUI-A-BO', 'DIGR', 'COMIDA'], ['QUA-TRO', 'DIGR', 'OBJETO'], ['A-QUÁ-RIO', 'DIGR', 'OBJETO'],
     ['LE-QUE', 'DIGR', 'OBJETO'], ['CA-CHOR-RO', 'DIGR', 'ANIMAL'], ['O-LHO', 'DIGR', 'CORPO'],
-    ['FO-LHA', 'DIGR', 'NATUREZA'], ['I-LHA', 'DIGR', 'NATUREZA']
+    ['FO-LHA', 'DIGR', 'NATUREZA'], ['I-LHA', 'DIGR', 'NATUREZA'], ['GUI-TAR-RA', 'DIGR', 'OBJETO']
 ], 'CCV', 'OBJETO');
 
 /* ============================================================================
@@ -266,6 +329,7 @@ const SYLLABARY_GEARS = {
     GEAR_1: {
         id: 'GEAR_1',
         shortLabel: 'Gear 1',
+        shortTag: 'CV • CVV',
         title: 'Gear 1 — Base (CV e CVV)',
         desc: 'Sílabas simples abertas (CV) e encontros vocálicos (CVV) com vocabulário cumulativo inicial.',
         order: ['VOGAIS', 'ENCONTROS', 'T', 'L', 'M', 'F', 'B', 'R', 'P', 'N', 'V', 'S', 'D', 'J', 'X', 'Z', 'C', 'G', 'Q'],
@@ -276,6 +340,7 @@ const SYLLABARY_GEARS = {
     GEAR_2: {
         id: 'GEAR_2',
         shortLabel: 'Gear 2',
+        shortTag: 'CVC • R / L',
         title: 'Gear 2 — Fechadas em R e L',
         desc: 'Sílabas CV, CVV e CVC travadas em R e L, com R e L posicionados como pivôs de revisão.',
         order: ['T', 'M', 'B', 'P', 'R', 'F', 'C', 'G', 'D', 'S', 'J', 'L'],
@@ -299,6 +364,7 @@ const SYLLABARY_GEARS = {
     GEAR_3: {
         id: 'GEAR_3',
         shortLabel: 'Gear 3',
+        shortTag: 'CVC • M/N / S',
         title: 'Gear 3 — Fechadas em M/N e S',
         desc: 'Sílabas CV, CVV, VC e CVC travadas em M, N e S, com M, N e S como pivôs de revisão.',
         order: ['T', 'B', 'P', 'M', 'L', 'F', 'D', 'N', 'C', 'G', 'V', 'R', 'J', 'S'],
@@ -324,6 +390,7 @@ const SYLLABARY_GEARS = {
     GEAR_4: {
         id: 'GEAR_4',
         shortLabel: 'Gear 4',
+        shortTag: 'CCV • CCVC',
         title: 'Gear 4 — Encontros Inseparáveis (R e L)',
         desc: 'Grupos consonantais CCV e CCVC com R e L, com R e L atuando como pivôs de revisão.',
         order: ['T', 'P', 'B', 'R', 'F', 'C', 'G', 'D', 'V', 'L'],
@@ -345,79 +412,163 @@ const SYLLABARY_GEARS = {
 };
 
 /* ============================================================================
-   TRILHA ESTRUTURADA EIDOS (NÍVEIS 1 A 5 + EXTRAS COM EX_TYPO_GEN)
+   TRILHA ESTRUTURADA EIDOS (NÍVEIS 1 A 5 + 5 PORTAIS + EXTRAS EX.1 A EX.10)
    ============================================================================ */
 const EIDOS_MODULES = [
-    // NÍVEL 1 — PRÉ-REQUISITOS E BASE VISUAL
-    { id: 'E1_1', code: '1.1', level: 'N1', title: 'Rastreio Visual', desc: 'Leitura direcional da esquerda para a direita com âncoras visuais.', engine: 'DTT', subType: 'TRACKING' },
-    { id: 'E1_2', code: '1.2', level: 'N1', title: 'Discriminação de Símbolos', desc: 'Diferenciar letras de números e símbolos gráficos.', engine: 'MTS', subType: 'SYM_DISC' },
-    { id: 'E1_3', code: '1.3', level: 'N1', title: 'Orientação Espacial', desc: 'Discriminação fina de grafemas espelhados (b, d, p, q).', engine: 'MTS', subType: 'MIRROR_GRAPH' },
+    // NÍVEL 1 — PRÉ-REQUISITOS, BASE VISUAL E LEITURA RUDIMENTAR
+    { id: 'E1_1', code: '1.1', level: 'N1', title: 'Rastreio Visual', desc: 'Leitura direcional da esquerda para a direita com ponto verde inicial e quadrado vermelho final.', engine: 'DTT', subType: 'TRACKING' },
+    { id: 'E1_2', code: '1.2', level: 'N1', title: 'Discriminação de Símbolos', desc: 'Diferenciar letras (A, B, E, M, P, S) de números e símbolos gráficos.', engine: 'MTS', subType: 'SYM_DISC' },
+    { id: 'E1_3', code: '1.3', level: 'N1', title: 'Orientação Espacial', desc: 'Discriminação fina de grafemas espelhados (b, d, p, q, E, S) preservando caixa exata.', engine: 'MTS', subType: 'MIRROR_GRAPH' },
     { id: 'E1_4', code: '1.4', level: 'N1', title: 'Vogais Puras', desc: 'Identidade visual, discriminação auditiva e leitura de A, E, I, O, U.', engine: 'MTS', subType: 'VOWELS_PURE' },
-    { id: 'E1_5', code: '1.5', level: 'N1', title: 'Identidade de Palavras', desc: 'Pareamento visual simples e multimodelo (3x3) de palavras.', engine: 'MULTIMTS', subType: 'WORD_IDENT_MM' },
-    { id: 'E1_6', code: '1.6', level: 'N1', title: 'Encontros Vocálicos', desc: 'Fusão e leitura dos ditongos orais e nasais (AI, EI, OI, AU, ÃO).', engine: 'MTS', subType: 'VOCAL_ENCOUNTERS' },
-    { id: 'R_N1_EXTRA', code: 'PORTAL', level: 'N1', title: 'Explorar Alfabeto Fonológico', desc: 'Abre os primeiros fonemas articulatórios no Alfabeto Fonológico.', engine: 'REWARD_PORTAL', targetTab: 'FONOLOGICO' },
+    { id: 'E1_5', code: '1.5', level: 'N1', title: 'Identidade de Palavras', desc: 'Pareamento visual simples (1x3) e multimodelo (3x3) de dissílabas e trissílabas.', engine: 'MULTIMTS', subType: 'WORD_IDENT_MM' },
+    { id: 'E1_6', code: '1.6', level: 'N1', title: 'Leitura Rudimentar', desc: 'Treino composto (BC→C) e sondagem condicional de equivalência em 4 passos.', engine: 'MULTIMTS', subType: 'EQUIV_4STEPS_MM' },
+    { id: 'R_N1_EXTRA', code: 'PORTAL', level: 'N1', title: 'Explorar Extras', desc: 'Desbloqueia os módulos iniciais dos Extras e libera o acesso ao Nível 2.', engine: 'REWARD_PORTAL', targetTab: 'EXTRAS', unlockTargets: ['EX_VC', 'R_N2_FON', 'E2_1'] },
 
-    // NÍVEL 2 — CONSCIÊNCIA FONOLÓGICA E FUSÃO SILÁBICA
-    { id: 'E2_1', code: '2.1', level: 'N2', title: 'Vogal vs. Consoante', desc: 'Classificação visual e auditiva entre vogais e consoantes.', engine: 'MTS', subType: 'CLASS_VC' },
-    { id: 'E2_2', code: '2.2', level: 'N2', title: 'Segmentação Silábica', desc: 'Contagem rítmica do número de sílabas em palavras ditadas.', engine: 'DTT', subType: 'SYL_COUNT' },
-    { id: 'E2_3', code: '2.3', level: 'N2', title: 'Fusão Silábica (Slide)', desc: 'Fusão progressiva Consoante + Vogal formando sílabas CV.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
-    { id: 'E2_4', code: '2.4', level: 'N2', title: 'Sílabas vs. Palavras', desc: 'Classificação estrutural entre sílabas isoladas e palavras inteiras.', engine: 'MTS', subType: 'CLASS_SP' },
-    { id: 'E2_5', code: '2.5', level: 'N2', title: 'Estrutura Total (4x4)', desc: 'Classificação simultânea de Vogal, Consoante, Sílaba e Palavra.', engine: 'MULTIMTS', subType: 'CLASS_TOTAL_MM' },
-    { id: 'R_N2_SIL', code: 'PORTAL', level: 'N2', title: 'Abrir Silabário Cumulativo', desc: 'Libera o acesso inicial às famílias do Silabário.', engine: 'REWARD_PORTAL', targetTab: 'SILABARIO' },
+    // NÍVEL 2 — ENCONTROS VOCÁLICOS, FUSÃO SILÁBICA E RECONHECIMENTO CV
+    { id: 'R_N2_FON', code: 'PORTAL', level: 'N2', title: 'Alfabeto Fonológico', desc: 'Abre os 7 Conjuntos e Check-points articulatórios no Alfabeto Fonológico.', engine: 'REWARD_PORTAL', targetTab: 'FONOLOGICO', unlockTargets: ['E2_1', 'E2_2'] },
+    { id: 'E2_1', code: '2.1', level: 'N2', title: 'Encontros Vocálicos', desc: 'Fusão e leitura dos ditongos orais e nasais (AI, EI, OI, UI, AU, EU, OU, ÃO).', engine: 'MTS', subType: 'VOCAL_ENCOUNTERS' },
+    { id: 'E2_2', code: '2.2', level: 'N2', title: 'Fusão: Contínuas', desc: 'Slide silábico progressivo com consoantes contínuas (F, M, L, S, V, N) + vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
+    { id: 'E2_3', code: '2.3', level: 'N2', title: 'Fusão: Oclusivas', desc: 'Slide silábico progressivo com consoantes oclusivas (P, B, T, D, C, G) + vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
+    { id: 'E2_4', code: '2.4', level: 'N2', title: 'Reconhecimento CV', desc: 'Identificação visual, discriminação auditiva e leitura de sílabas simples CV.', engine: 'MTS', subType: 'SYL_RECOG_CV' },
+    { id: 'R_N2_SIL', code: 'PORTAL', level: 'N2', title: 'Abrir Silabário', desc: 'Libera as famílias iniciais do Silabário, módulos fonológicos Extras e o Nível 3.', engine: 'REWARD_PORTAL', targetTab: 'SILABARIO', unlockTargets: ['T', 'L', 'M', 'F', 'B', 'R', 'EX_RHYME', 'EX_ALLIT', 'EX_SYL_COUNT', 'E3_1'] },
 
-    // NÍVEL 3 — DECODIFICAÇÃO, EQUIVALÊNCIA E ESCRITA
-    { id: 'E3_1', code: '3.1', level: 'N3', title: 'Construção por Sílabas', desc: 'Montagem ativa de palavras por sílabas móveis (CRMTS) e leitura.', engine: 'CRMTS', subType: 'SYL_WORD_BUILD' },
-    { id: 'E3_2', code: '3.2', level: 'N3', title: 'Desmame de Cor (Cor → Preto)', desc: 'Transferência de controle da palavra colorida para texto preto puro.', engine: 'MULTIMTS', subType: 'FADEOUT_COLOR_MM' },
+    // NÍVEL 3 — DECODIFICAÇÃO, ESCRITA CONSTRUÍDA E GENERALIZAÇÃO
+    { id: 'E3_1', code: '3.1', level: 'N3', title: 'Construção por Sílabas', desc: 'Montagem ativa de palavras por sílabas móveis (CRMTS) seguida de leitura limpa.', engine: 'CRMTS', subType: 'SYL_WORD_BUILD' },
+    { id: 'E3_2', code: '3.2', level: 'N3', title: 'Desmame de Cor', desc: 'Transferência de controle da palavra colorida para texto preto puro (Cor → Preto).', engine: 'MULTIMTS', subType: 'FADEOUT_COLOR_MM' },
     { id: 'E3_3', code: '3.3', level: 'N3', title: 'MAIÚSCULA ↔ minúscula', desc: 'Generalização de caixa tipográfica em pareamento horizontal.', engine: 'MULTIMTS', subType: 'CASE_GEN_MM' },
-    { id: 'E3_4', code: '3.4', level: 'N3', title: 'Transcrição e Cópia', desc: 'Construção letra a letra a partir do modelo visual impresso.', engine: 'CRMTS', subType: 'COPY_CRMTS' },
-    { id: 'E3_5', code: '3.5', level: 'N3', title: 'Escrita sob Ditado', desc: 'Construção letra a letra a partir do estímulo puramente auditivo.', engine: 'CRMTS', subType: 'DICT_CRMTS' },
-    { id: 'E3_6', code: '3.6', level: 'N3', title: 'Leitura Recombinativa', desc: 'Leitura oral de palavras novas recombinadas a partir de sílabas conhecidas.', engine: 'DTT', subType: 'RECOMB_STT' },
-    { id: 'R_N3_PAL', code: 'PORTAL', level: 'N3', title: 'Explorar Palavrário', desc: 'Desbloqueia as primeiras gavetas lexicais do Palavrário.', engine: 'REWARD_PORTAL', targetTab: 'PALAVRARIO' },
+    { id: 'E3_4', code: '3.4', level: 'N3', title: 'Transcrição e Cópia', desc: 'Construção letra a letra (CRMTS) a partir do modelo visual impresso.', engine: 'CRMTS', subType: 'COPY_CRMTS' },
+    { id: 'E3_5', code: '3.5', level: 'N3', title: 'Escrita sob Ditado', desc: 'Construção letra a letra (CRMTS) a partir do estímulo puramente auditivo.', engine: 'CRMTS', subType: 'DICT_CRMTS' },
+    { id: 'E3_6', code: '3.6', level: 'N3', title: 'Leitura Recombinativa', desc: 'Leitura oral de palavras novas recombinadas a partir de sílabas já consolidadas.', engine: 'DTT', subType: 'RECOMB_STT' },
+    { id: 'R_N3_PAL', code: 'PORTAL', level: 'N3', title: 'Abrir Palavrário', desc: 'Desbloqueia as gavetas 1 a 4 do Palavrário, módulos Extras de equivalência e o Nível 4.', engine: 'REWARD_PORTAL', targetTab: 'PALAVRARIO', unlockTargets: ['PAL_1', 'PAL_2', 'PAL_3', 'PAL_4', 'EX_CLASS_SP', 'EX_TOTAL_MM', 'EX_FIG_WORD', 'EX_SEM_CAT', 'E4_1'] },
 
-    // NÍVEL 4 — EQUIVALÊNCIA DE ESTÍMULOS E COMPLEXIDADE ORTOGRÁFICA
-    { id: 'E4_1', code: '4.1', level: 'N4', title: 'Equivalência 4 Passos (CV)', desc: 'Treino composto BC→C e sondagem condicional de equivalência.', engine: 'MULTIMTS', subType: 'EQUIV_4STEPS_MM' },
-    { id: 'E4_2', code: '4.2', level: 'N4', title: 'Relação Figura-Palavra', desc: 'Pareamento horizontal entre figuras e palavras escritas.', engine: 'MULTIMTS', subType: 'FIG_WORD_MM' },
-    { id: 'E4_3', code: '4.3', level: 'N4', title: 'Categorização Semântica', desc: 'Agrupar palavras lidas conforme sua categoria semântica.', engine: 'MULTIMTS', subType: 'SEMANTIC_CAT_MM' },
-    { id: 'E4_4', code: '4.4', level: 'N4', title: 'Palavras com Sílabas Travadas', desc: 'Ciclos completos de leitura e equivalência em palavras CVC.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CVC' },
-    { id: 'E4_5', code: '4.5', level: 'N4', title: 'Encontros Consonantais (CCV)', desc: 'Leitura e compreensão de palavras com grupos em R e L.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CCV' },
-    { id: 'E4_6', code: '4.6', level: 'N4', title: 'Dígrafos e Contextuais', desc: 'Domínio de CH, LH, NH, RR, SS, QU e GU em vocábulos concretos.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'DIGR' },
+    // NÍVEL 4 — COMPLEXIDADE ORTOGRÁFICA E CONTEXTUAL
+    { id: 'E4_1', code: '4.1', level: 'N4', title: 'Regras de C e G', desc: 'Discriminação dos valores sonoros contextuais de CA/CO/CU vs. CE/CI e GA/GO/GU vs. GE/GI.', engine: 'MTS', subType: 'CG_ALL_SOUNDS' },
+    { id: 'E4_2', code: '4.2', level: 'N4', title: 'Grupos QU e GU', desc: 'Leitura e discriminação dos dígrafos e encontros com QU e GU.', engine: 'MTS', subType: 'QU_GU_SOUNDS' },
+    { id: 'E4_3', code: '4.3', level: 'N4', title: 'Dígrafos', desc: 'Domínio de CH, LH, NH, RR e SS em palavras concretas.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'DIGR' },
+    { id: 'E4_4', code: '4.4', level: 'N4', title: 'Irregulares (Ç, S=Z, X)', desc: 'Leitura e compreensão de palavras com Ç, S intervocálico e valores do X.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'IRREG' },
+    { id: 'E4_5', code: '4.5', level: 'N4', title: 'Sílabas Travadas (CVC)', desc: 'Ciclos completos de leitura e equivalência em palavras com coda R, L, S, M/N.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CVC' },
+    { id: 'E4_6', code: '4.6', level: 'N4', title: 'Encontros Consonantais (CCV)', desc: 'Leitura e compreensão de palavras com grupos consonantais em R e L.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CCV' },
+    { id: 'R_N4_PAL', code: 'PORTAL', level: 'N4', title: 'Palavrário Avançado', desc: 'Desbloqueia as gavetas 5 a 8 do Palavrário, Pares Mínimos, Pseudopalavras e o Nível 5.', engine: 'REWARD_PORTAL', targetTab: 'PALAVRARIO', unlockTargets: ['PAL_5', 'PAL_6', 'PAL_7', 'PAL_8', 'EX_MIN_PAIRS', 'PSEUDOPALAVRAS', 'PALAVRAS', 'E5_1'] },
 
     // NÍVEL 5 — FLUÊNCIA, SINTAXE E COMPREENSÃO TEXTUAL
-    { id: 'E5_1', code: '5.1', level: 'N5', title: 'Sprint de Fluência (< 3s)', desc: 'Decodificação rápida sob controle de latência inferior a 3 segundos.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
-    { id: 'E5_2', code: '5.2', level: 'N5', title: 'Segmentação Lexical', desc: 'Inserir espaços separando palavras aglutinadas em uma frase.', engine: 'CRMTS', subType: 'WORD_SPACE' },
+    { id: 'E5_1', code: '5.1', level: 'N5', title: 'Fluência (< 3s)', desc: 'Decodificação rápida sob controle de latência inferior a 3 segundos.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
+    { id: 'E5_2', code: '5.2', level: 'N5', title: 'Espaços na Frase', desc: 'Inserir espaços separando palavras aglutinadas em uma sentença.', engine: 'CRMTS', subType: 'WORD_SPACE' },
     { id: 'E5_3', code: '5.3', level: 'N5', title: 'Agrupamento Sintático', desc: 'Leitura prosódica de frases curtas com pausas naturais.', engine: 'DTT', subType: 'SYNTACTIC_GROUP' },
     { id: 'E5_4', code: '5.4', level: 'N5', title: 'Composição de Frases', desc: 'Montagem ordenada de frases ditadas com marcação de espaço.', engine: 'CRMTS', subType: 'SENTENCE_BUILD' },
-    { id: 'E5_5', code: '5.5', level: 'N5', title: 'Compreensão (Perguntas WH)', desc: 'Responder Quem, O quê e Onde a partir de sentenças lidas.', engine: 'MTS', subType: 'SYNTACTIC_WH' },
+    { id: 'E5_5', code: '5.5', level: 'N5', title: 'Compreensão (WH)', desc: 'Responder Quem, O quê e Onde a partir de sentenças lidas.', engine: 'MTS', subType: 'SYNTACTIC_WH' },
     { id: 'E5_6', code: '5.6', level: 'N5', title: 'Coerência e Narrativa', desc: 'Identificar palavra intrusa e ordenar sequência cronológica.', engine: 'CRMTS', subType: 'NARRATIVE_COHERENCE' },
 
-    // EXTRAS — MÓDULOS COMPLEMENTARES
-    { id: 'EX_RHYME', code: 'EX.1', level: 'EXTRAS', title: 'Consciência de Rimas', desc: 'Identificar figuras cujos nomes terminam com o mesmo som.', engine: 'MTS', subType: 'RHYME' },
-    { id: 'EX_ALLIT', code: 'EX.2', level: 'EXTRAS', title: 'Aliteração Inicial', desc: 'Identificar figuras cujos nomes começam com a mesma sílaba.', engine: 'MTS', subType: 'ALLITERATION' },
-    { id: 'EX_MIN_PAIRS', code: 'EX.3', level: 'EXTRAS', title: 'Pares Mínimos (Surdas/Sonoras)', desc: 'Discriminação auditiva fina entre F/V, P/B, T/D e C/G.', engine: 'MTS', subType: 'MIN_PAIRS' },
-    { id: 'EX_TYPO_GEN', code: 'EX.4', level: 'EXTRAS', title: 'Generalização Tipográfica', desc: 'Transferência de controle entre Bastão Maiúscula, imprensa minúscula e Cursiva.', engine: 'MULTIMTS', subType: 'TYPO_GEN_MM' }
+    // EXTRAS — MÓDULOS COMPLEMENTARES (EX.1 A EX.10)
+    { id: 'EX_VC', code: 'EX.1', level: 'EXTRAS', title: 'Vogal vs. Consoante', desc: 'Classificação visual e auditiva entre vogais e consoantes.', engine: 'MTS', subType: 'CLASS_VC' },
+    { id: 'EX_RHYME', code: 'EX.2', level: 'EXTRAS', title: 'Rimas', desc: 'Identificar figuras cujos nomes terminam com o mesmo som.', engine: 'MTS', subType: 'RHYME' },
+    { id: 'EX_ALLIT', code: 'EX.3', level: 'EXTRAS', title: 'Aliteração', desc: 'Identificar figuras cujos nomes começam com a mesma sílaba.', engine: 'MTS', subType: 'ALLITERATION' },
+    { id: 'EX_SYL_COUNT', code: 'EX.4', level: 'EXTRAS', title: 'Segmentação Silábica', desc: 'Contagem rítmica do número de sílabas em palavras ditadas.', engine: 'DTT', subType: 'SYL_COUNT' },
+    { id: 'EX_MIN_PAIRS', code: 'EX.5', level: 'EXTRAS', title: 'Pares Mínimos', desc: 'Discriminação auditiva fina entre F/V, P/B, T/D e C/G.', engine: 'MTS', subType: 'MIN_PAIRS' },
+    { id: 'EX_CLASS_SP', code: 'EX.6', level: 'EXTRAS', title: 'Sílaba vs. Palavra', desc: 'Classificação estrutural entre sílabas isoladas e palavras inteiras.', engine: 'MTS', subType: 'CLASS_SP' },
+    { id: 'EX_TOTAL_MM', code: 'EX.7', level: 'EXTRAS', title: 'Estrutura Total 4×4', desc: 'Classificação simultânea de Vogal, Consoante, Sílaba e Palavra.', engine: 'MULTIMTS', subType: 'CLASS_TOTAL_MM' },
+    { id: 'EX_FIG_WORD', code: 'EX.8', level: 'EXTRAS', title: 'Pareamento Figura-Palavra', desc: 'Pareamento horizontal entre figuras e palavras escritas.', engine: 'MULTIMTS', subType: 'FIG_WORD_MM' },
+    { id: 'EX_SEM_CAT', code: 'EX.9', level: 'EXTRAS', title: 'Categorização Semântica', desc: 'Agrupar palavras lidas conforme sua categoria semântica.', engine: 'MULTIMTS', subType: 'SEMANTIC_CAT_MM' },
+    { id: 'EX_TYPO_GEN', code: 'EX.10', level: 'EXTRAS', title: 'Generalização Tipográfica', desc: 'Transferência de controle entre Bastão Maiúscula, imprensa minúscula e Cursiva.', engine: 'MULTIMTS', subType: 'TYPO_GEN_MM' }
 ];
 
 /* ============================================================================
    VARIAÇÕES PADRÃO DOS MÓDULOS EDITÁVEIS (VAR 1 E VAR 2)
    ============================================================================ */
 const DEFAULT_MODULE_VARIATIONS = {
-    'E1_1': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA GATO SAPO MALA', 'PATO VACA DADO CASA', 'FACA BOLO RATO VELAS', 'TOMATE PANELA SAPATO', 'MENINO MENINA BONECA'], 2: ['LUA TELA LATA LUTA', 'MOLA MATO LAMA BULE', 'COPO CAMA REDE RODA', 'CAVALO MACACO TUCANO', 'JANELA TAPETE BATATA'] } },
-    'E1_5': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'MALA', 'SAPO', 'FACA', 'BOLO'], 2: ['PATO', 'VACA', 'DADO', 'CASA', 'RATO', 'VELA'] } },
-    'E2_2': { editable: true, min: 3, max: 12, variations: { 1: ['PÉ', 'BOLA', 'TOMATE', 'PANELA', 'SAPATO', 'ABACAXI'], 2: ['SOL', 'GATO', 'CAVALO', 'MACACO', 'BONECA', 'BORBOLETA'] } },
-    'E2_3': { editable: true, min: 3, max: 12, variations: { 1: ['FA', 'MA', 'LA', 'SA', 'BO', 'TA'], 2: ['PA', 'VA', 'MO', 'LE', 'SI', 'TU'] } },
+    'E1_1': {
+        editable: true,
+        min: 3,
+        max: 12,
+        variations: {
+            1: [
+                'O SOL BRILHA NO CÉU AZUL',
+                'O GATO DORME NO SOFÁ DA SALA',
+                'A MENINA CHUTOU A BOLA VERMELHA',
+                'O PATO NADA NA LAGOA CALMA',
+                'JOÃO COMEU O BOLO DE CHOCOLATE'
+            ],
+            2: [
+                'A VACA COME CAPIM NO CAMPO',
+                'O MENINO ABRIU A PORTA DE MADEIRA',
+                'O SAPO PULOU NA ÁGUA FRIA',
+                'MARIA LEU UM LIVRO DE HISTÓRIA',
+                'O CACHORRO CORREU PELO JARDIM'
+            ]
+        }
+    },
+    'E1_5': {
+        editable: true,
+        min: 3,
+        max: 12,
+        variations: {
+            1: ['BOLA', 'GATO', 'MALA', 'PATO', 'SAPO', 'FACA'],
+            2: ['SAPATO', 'CAVALO', 'PANELA', 'TOMATE', 'BONECA', 'JANELA']
+        }
+    },
+    'E1_6': {
+        editable: true,
+        min: 3,
+        max: 12,
+        variations: {
+            1: ['BOLA', 'GATO', 'PATO', 'SAPO', 'FACA', 'VACA'],
+            2: ['SAPATO', 'CAVALO', 'PANELA', 'TOMATE', 'JACARÉ', 'BATATA']
+        }
+    },
+    'E2_1': {
+        editable: true,
+        min: 3,
+        max: 10,
+        variations: {
+            1: ['AI', 'EI', 'OI', 'UI', 'AU'],
+            2: ['EU', 'OU', 'ÃO', 'AI', 'OI']
+        }
+    },
+    'E2_2': {
+        editable: true,
+        min: 3,
+        max: 12,
+        variations: {
+            1: ['FA', 'MA', 'LA', 'SA', 'VA', 'NA'],
+            2: ['FE', 'MO', 'LU', 'SI', 'VO', 'NE']
+        }
+    },
+    'E2_3': {
+        editable: true,
+        min: 3,
+        max: 12,
+        variations: {
+            1: ['PA', 'BA', 'TA', 'DA', 'CA', 'GA'],
+            2: ['PO', 'BU', 'TE', 'DI', 'CO', 'GU']
+        }
+    },
+    'E2_4': {
+        editable: true,
+        min: 3,
+        max: 12,
+        variations: {
+            1: ['BA', 'LA', 'MA', 'PA', 'SA', 'TA'],
+            2: ['BO', 'LE', 'MI', 'PO', 'SU', 'TU']
+        }
+    },
     'E3_1': { editable: true, min: 3, max: 12, variations: { 1: ['BO-LA', 'MA-LA', 'GA-TO', 'SA-PO', 'PA-TO', 'FA-CA'], 2: ['CA-SA', 'BO-LO', 'VE-LA', 'DA-DO', 'RA-TO', 'VA-CA'] } },
     'E3_2': { editable: true, min: 3, max: 12, variations: { 1: ['BO-LA', 'MA-LA', 'SA-PO', 'GA-TO', 'FA-CA', 'PA-TO'], 2: ['CA-SA', 'BO-LO', 'DA-DO', 'RA-TO', 'VE-LA', 'VA-CA'] } },
     'E3_3': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'SAPO', 'MALA', 'FACA', 'PATO'], 2: ['CASA', 'BOLO', 'DADO', 'RATO', 'VELA', 'VACA'] } },
     'E3_4': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'MALA', 'PATO', 'SAPO'], 2: ['CASA', 'BOLO', 'FACA', 'VACA', 'DADO'] } },
     'E3_5': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'MALA', 'SAPO', 'PATO', 'GATO'], 2: ['CASA', 'DADO', 'FACA', 'BOLO', 'VELA'] } },
     'E3_6': { editable: true, min: 3, max: 12, variations: { 1: ['BOLO', 'LATA', 'MOLA', 'TELA', 'FITA', 'BULE'], 2: ['POTE', 'FALA', 'LOTE', 'MATO', 'BOTA', 'RODA'] } },
-    'E4_1': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'BOLO', 'MALA', 'SAPO', 'FACA'], 2: ['PATO', 'VACA', 'DADO', 'CASA', 'RATO', 'VELA'] } },
-    'E4_2': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'BOLO', 'SAPO', 'MALA', 'PATO'], 2: ['CASA', 'VACA', 'DADO', 'RATO', 'VELA', 'FACA'] } },
-    'E4_3': { editable: true, min: 3, max: 12, variations: { 1: ['GATO', 'BOLO', 'BOLA', 'PATO', 'SUCO', 'MALA'], 2: ['VACA', 'TOMATE', 'COPO', 'SAPO', 'SALADA', 'FACA'] } },
+    'E4_1': { editable: true, min: 3, max: 12, variations: { 1: ['CASA', 'CEBOLA', 'GATO', 'GELO', 'COPO', 'GIRAFA'], 2: ['CAMA', 'DOCE', 'GALO', 'GEMA', 'CAVALO', 'RELÓGIO'] } },
+    'E4_2': { editable: true, min: 3, max: 12, variations: { 1: ['QUEIJO', 'QUIABO', 'QUATRO', 'FOGUETE', 'GUITARRA', 'LEQUE'], 2: ['AQUÁRIO', 'CAQUI', 'PARQUE', 'TANQUE', 'MANGUEIRA', 'GUARDA'] } },
+    'E4_3': { editable: true, min: 3, max: 12, variations: { 1: ['CHAVE', 'ABELHA', 'NINHO', 'CARRO', 'OSSO', 'CHUVA'], 2: ['MILHO', 'GALINHA', 'VASSOURA', 'PÁSSARO', 'CACHORRO', 'FOLHA'] } },
+    'E4_4': { editable: true, min: 3, max: 12, variations: { 1: ['MAÇÃ', 'LAÇO', 'ROSA', 'MESA', 'XÍCARA', 'TÁXI'], 2: ['PALHAÇO', 'CALÇA', 'CASA', 'PEIXE', 'CAIXA', 'EXAME'] } },
+    'E4_5': { editable: true, min: 3, max: 12, variations: { 1: ['BARCO', 'PORTA', 'SOL', 'PASTA', 'DENTE', 'TAMBOR'], 2: ['GARFO', 'BALDE', 'ESCOVA', 'PENTE', 'PONTE', 'NUVEM'] } },
+    'E4_6': { editable: true, min: 3, max: 12, variations: { 1: ['PRATO', 'BRUXA', 'LIVRO', 'PLANTA', 'BLUSA', 'TREM'], 2: ['TRATOR', 'COBRA', 'FLOR', 'FLAUTA', 'ZEBRA', 'TIGRE'] } },
     'E5_1': { editable: true, min: 4, max: 16, variations: { 1: ['BOLA', 'GATO', 'SAPO', 'MALA', 'PATO', 'CASA', 'BOLO', 'FACA'], 2: ['PORTA', 'BARCO', 'PRATO', 'LIVRO', 'CHAVE', 'CARRO', 'DENTE', 'PASTA'] } },
     'E5_2': { editable: true, min: 2, max: 10, variations: { 1: ['O GATO PULOU', 'A BOLA ROLOU', 'O SAPO PULOU', 'A VACA COMEU'], 2: ['O PATO NADOU', 'O MENINO LEU', 'A MENINA RIU', 'O BOLO ASSOU'] } },
     'E5_3': { editable: true, min: 2, max: 10, variations: { 1: ['O gato bebeu o leite.', 'A menina chutou a bola.', 'O menino comeu o bolo.', 'O sapo pulou no lago.'], 2: ['O pato nadou no rio.', 'A vaca comeu o mato.', 'O rato fugiu do gato.', 'O lobo uivou na lua.'] } },
     'E5_4': { editable: true, min: 2, max: 10, variations: { 1: ['O GATO BEBEU LEITE', 'A MENINA CHUTOU A BOLA', 'O MENINO COMEU BOLO', 'O SAPO PULOU NO LAGO', 'O PATO NADOU NO RIO'], 2: ['A VACA COMEU MATO', 'O RATO FUGIU DO GATO', 'A BONECA CAIU DA CAMA', 'O BOLO ESTA NA MESA', 'A MALA ESTA NA SALA'] } },
+    'EX_SYL_COUNT': { editable: true, min: 3, max: 12, variations: { 1: ['PÉ', 'BOLA', 'TOMATE', 'PANELA', 'SAPATO', 'ABACAXI'], 2: ['SOL', 'GATO', 'CAVALO', 'MACACO', 'BONECA', 'BORBOLETA'] } },
+    'EX_FIG_WORD': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'BOLO', 'SAPO', 'MALA', 'PATO'], 2: ['CASA', 'VACA', 'DADO', 'RATO', 'VELA', 'FACA'] } },
+    'EX_SEM_CAT': { editable: true, min: 3, max: 12, variations: { 1: ['GATO', 'BOLO', 'BOLA', 'PATO', 'SUCO', 'MALA'], 2: ['VACA', 'TOMATE', 'COPO', 'SAPO', 'SALADA', 'FACA'] } },
     'EX_TYPO_GEN': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'MALA', 'SAPO', 'FACA', 'BOLO'], 2: ['CASA', 'PATO', 'VACA', 'DADO', 'RATO', 'VELA'] } }
 };
 
@@ -507,7 +658,7 @@ function generateLogicalSentenceTrial() {
 }
 
 /* ============================================================================
-   ECONOMIA DE FICHAS E MANIFESTO PADRÃO DOS 4 JOGOS ARCADE
+   ECONOMIA DE FICHAS E MANIFESTO PADRÃO DOS JOGOS ARCADE
    ============================================================================ */
 const DEFAULT_TOKEN_STATE = {
     balance: 0,
