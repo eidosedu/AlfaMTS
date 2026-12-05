@@ -1,6 +1,6 @@
 /* ============================================================================
-   CIDADE PIXEL — MOTOR 3/4 TOP-DOWN PIXEL ART (100% OFFLINE • ALFAMTS ARCADE)
-   Quadrantes 8x8 • Auto-Bevel Orgânico • Expansão 75% Infinita • Simulação Viva
+   CIDADE PIXEL — MOTOR 3/4 TOP-DOWN PIXEL ART (v1.2.0 • 100% OFFLINE)
+   Pan Natural • Expansão Segura (90%) • Cercas/Vias/Água Auto-Conectáveis
    ============================================================================ */
 (function () {
     'use strict';
@@ -8,7 +8,7 @@
     const STORAGE_KEY = 'alfamts_arcade_cidadepixel_v1';
     const CHUNK_SIZE = 8;
     const BASE_TILE = 40;
-    const EXPAND_THRESHOLD = 0.75;
+    const EXPAND_THRESHOLD = 0.90;
     const MAX_UNDO = 30;
 
     const canvas = document.getElementById('city-canvas');
@@ -18,6 +18,7 @@
     /* DOM */
     const elPctText = document.getElementById('hud-pct-text');
     const elPctFill = document.getElementById('hud-pct-fill');
+    const elMarker = document.querySelector('.progress-marker-75');
     const elBtnExpand = document.getElementById('btn-expand');
     const elTimerWrap = document.getElementById('hud-timer');
     const elTimerText = document.getElementById('hud-timer-text');
@@ -32,6 +33,10 @@
     const elItemsTray = document.getElementById('items-tray');
     const elModalClear = document.getElementById('modal-clear');
     const elModalTimeUp = document.getElementById('modal-timeup');
+
+    if (elMarker) {
+        elMarker.style.left = `${Math.round(EXPAND_THRESHOLD * 100)}%`;
+    }
 
     /* ========================================================================
        1. CATÁLOGO DESACOPLADO (LIDO DE window.CidadePixelCatalog)
@@ -93,6 +98,10 @@
             elModalClear.classList.remove('active');
             return;
         }
+        if (expandMode) {
+            setExpandMode(false);
+            return;
+        }
         exitToArcade();
     };
 
@@ -104,6 +113,7 @@
 
     function triggerTimeUp() {
         lockedTimeUp = true;
+        setExpandMode(false);
         saveCityState();
         elModalClear.classList.remove('active');
         elModalTimeUp.classList.add('active');
@@ -166,11 +176,11 @@
     let undoStack = [];
     let fillStats = { filled: 0, total: 256, ratio: 0 };
     let canExpand = false;
-    let highlightExpand = false;
+    let expandMode = false;        // Só mostra e aceita clique nos '+' quando true
 
-    const cam = { x: 8 * BASE_TILE, y: 8 * BASE_TILE, zoom: 1.0, minZoom: 0.48, maxZoom: 2.0 };
+    const cam = { x: 8 * BASE_TILE, y: 8 * BASE_TILE, zoom: 1.0, minZoom: 0.45, maxZoom: 2.0 };
     let activeCategoryId = catalog.CATEGORIES[0] ? catalog.CATEGORIES[0].id : null;
-    let activeItemId = catalog.ITEMS[0] ? catalog.ITEMS[0].id : null;
+    let activeItemId = null;       // null = modo Mover/Pan livre
 
     function initDefaultChunks() {
         chunks = new Set(['0,0', '1,0', '0,1', '1,1']);
@@ -252,6 +262,17 @@
         }
     }
 
+    function setExpandMode(on) {
+        expandMode = !!(on && canExpand);
+        const span = elBtnExpand.querySelector('span');
+        if (span) span.textContent = expandMode ? 'Cancelar' : 'Expandir';
+        elBtnExpand.style.background = expandMode ? '#EF4444' : '';
+        elBtnExpand.style.borderBottomColor = expandMode ? '#B91C1C' : '';
+        if (expandMode) {
+            cam.zoom = Math.max(cam.minZoom, Math.min(cam.zoom, 0.72));
+        }
+    }
+
     function recalcFillStats() {
         const total = chunks.size * CHUNK_SIZE * CHUNK_SIZE;
         let filled = 0;
@@ -265,15 +286,16 @@
         fillStats = { filled, total, ratio };
         canExpand = ratio >= EXPAND_THRESHOLD;
 
+        const targetPct = Math.round(EXPAND_THRESHOLD * 100);
         const pctInt = Math.min(100, Math.floor(ratio * 100));
-        elPctText.textContent = `${pctInt}% / 75%`;
+        elPctText.textContent = `${pctInt}% / ${targetPct}%`;
         elPctFill.style.width = `${Math.min(100, ratio * 100)}%`;
         elBtnExpand.classList.toggle('hidden', !canExpand);
-        if (!canExpand) highlightExpand = false;
+        if (!canExpand && expandMode) setExpandMode(false);
     }
 
     function getExpandableGhostChunks() {
-        if (!canExpand) return [];
+        if (!canExpand || !expandMode) return [];
         const adj = new Map();
         const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
         chunks.forEach(k => {
@@ -327,20 +349,17 @@
         const w = item.w || 1;
         const h = item.h || 1;
 
-        // Evita retrabalho se já for exatamente o mesmo 1x1
         if (w === 1 && h === 1) {
             const cur = tiles.get(tileKey(tx, ty));
             if (cur && cur.id === item.id && cur.root) return false;
         }
 
-        // Remove qualquer objeto anterior sob a área ocupada
         for (let dy = 0; dy < h; dy++) {
             for (let dx = 0; dx < w; dx++) {
                 eraseFootprintAt(tx + dx, ty + dy);
             }
         }
 
-        // Grava âncora + células auxiliares
         for (let dy = 0; dy < h; dy++) {
             for (let dx = 0; dx < w; dx++) {
                 const isRoot = (dx === 0 && dy === 0);
@@ -356,9 +375,9 @@
     /* ========================================================================
        6. SIMULAÇÃO VIVA (PATINHOS, BARQUINHOS, MORADORES, FUMAÇA E NUVENS)
        ======================================================================== */
-    const waterAgents = [];    // { kind: 'duck'|'boat', x, y, vx, vy, timer }
-    const pedestrians = [];    // { x, y, vx, vy, color, timer }
-    const smokePuffs = [];     // { x, y, vy, life, maxLife }
+    const waterAgents = [];
+    const pedestrians = [];
+    const smokePuffs = [];
     const clouds = [
         { x: 120, y: 90, w: 190, h: 74, spd: 12 },
         { x: 520, y: 260, w: 230, h: 86, spd: 9 },
@@ -366,6 +385,10 @@
     ];
     let animTime = 0;
     let smokeTimer = 0;
+
+    function isWalkableBehavior(b) {
+        return b === 'path' || b === 'cobble' || b === 'plaza' || b === 'sidewalk' || b === 'bridge';
+    }
 
     function rebuildLivingAgents() {
         waterAgents.length = 0;
@@ -378,9 +401,9 @@
             const def = itemById.get(cell.id);
             if (!def) return;
             const [tx, ty] = key.split(',').map(Number);
-            if (def.behavior === 'water' || def.spawns === 'duck' || def.spawns === 'boat') {
-                waterCells.push({ tx, ty, spawn: def.spawns || 'duck' });
-            } else if (def.behavior === 'path' || def.behavior === 'plaza' || def.spawns === 'pedestrian') {
+            if (def.behavior === 'water') {
+                waterCells.push({ tx, ty });
+            } else if (isWalkableBehavior(def.behavior) || def.spawns === 'pedestrian') {
                 walkCells.push({ tx, ty });
             }
         });
@@ -398,7 +421,7 @@
         }
 
         const pedColors = ['#EF4444', '#3B82F6', '#F59E0B', '#A855F7', '#EC4899'];
-        const maxPed = Math.min(14, Math.ceil(walkCells.length / 6));
+        const maxPed = Math.min(16, Math.ceil(walkCells.length / 6));
         for (let i = 0; i < maxPed && walkCells.length > 0; i++) {
             const pick = walkCells[Math.floor(Math.random() * walkCells.length)];
             pedestrians.push({
@@ -414,13 +437,11 @@
     function updateLivingAgents(dt) {
         animTime += dt;
 
-        // Nuvens
         for (let i = 0; i < clouds.length; i++) {
             clouds[i].x += clouds[i].spd * dt;
             if (clouds[i].x > 1600) clouds[i].x = -320;
         }
 
-        // Patinhos e barquinhos
         for (let i = 0; i < waterAgents.length; i++) {
             const a = waterAgents[i];
             a.timer -= dt;
@@ -442,7 +463,6 @@
             }
         }
 
-        // Moradores nos caminhos/praças
         for (let i = 0; i < pedestrians.length; i++) {
             const p = pedestrians[i];
             p.timer -= dt;
@@ -457,14 +477,13 @@
             const ny = p.y + p.vy * dt;
             const cell = tiles.get(tileKey(Math.floor(nx), Math.floor(ny)));
             const def = cell ? itemById.get(cell.id) : null;
-            if (def && (def.behavior === 'path' || def.behavior === 'plaza')) {
+            if (def && isWalkableBehavior(def.behavior)) {
                 p.x = nx; p.y = ny;
             } else {
                 p.vx = -p.vx; p.vy = -p.vy;
             }
         }
 
-        // Fumaça nas chaminés das construções
         smokeTimer -= dt;
         if (smokeTimer <= 0) {
             smokeTimer = 0.65;
@@ -493,79 +512,330 @@
     }
 
     /* ========================================================================
-       7. RENDERIZAÇÃO 3/4 TOP-DOWN + AUTO-BEVEL ORGÂNICO
+       7. HELPERS DE CONEXÃO E RENDERIZAÇÃO AUTO-CONNECT
        ======================================================================== */
-    function getBehaviorAt(tx, ty) {
+    function getDefAt(tx, ty) {
         const c = tiles.get(tileKey(tx, ty));
-        if (!c) return null;
-        const d = itemById.get(c.id);
-        return d ? d.behavior : null;
+        return c ? itemById.get(c.id) : null;
     }
 
-    function drawAutoBevelTerrain(tx, ty, behavior, px, py, sz) {
-        const sameN = getBehaviorAt(tx, ty - 1) === behavior;
-        const sameS = getBehaviorAt(tx, ty + 1) === behavior;
-        const sameW = getBehaviorAt(tx - 1, ty) === behavior;
-        const sameE = getBehaviorAt(tx + 1, ty) === behavior;
+    function isWaterLike(tx, ty) {
+        const d = getDefAt(tx, ty);
+        if (!d) return false;
+        return d.behavior === 'water' || d.behavior === 'bridge' || d.behavior === 'pier' || d.base === 'water';
+    }
+
+    function isRoadLike(tx, ty) {
+        const d = getDefAt(tx, ty);
+        if (!d) return false;
+        return d.behavior === 'road' || d.behavior === 'asphalt' || d.base === 'asphalt';
+    }
+
+    function isPathLike(tx, ty) {
+        const d = getDefAt(tx, ty);
+        if (!d) return false;
+        return d.behavior === 'path' || d.behavior === 'cobble' || d.base === 'path';
+    }
+
+    function isFenceLike(tx, ty) {
+        const d = getDefAt(tx, ty);
+        if (!d) return false;
+        return d.behavior === 'fence' || d.id === 'fence' || d.id === 'fence_white';
+    }
+
+    function drawGrassTile(tx, ty, px, py, sz) {
+        ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
+        ctx.fillRect(px, py, sz, sz);
+    }
+
+    function drawWaterSurface(tx, ty, px, py, sz) {
+        const sameN = isWaterLike(tx, ty - 1);
+        const sameS = isWaterLike(tx, ty + 1);
+        const sameW = isWaterLike(tx - 1, ty);
+        const sameE = isWaterLike(tx + 1, ty);
 
         const bev = Math.max(4, Math.floor(sz * 0.22));
         const shore = Math.max(3, Math.floor(sz * 0.14));
 
-        // Base de grama sob bordas arredondadas
-        ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
+        drawGrassTile(tx, ty, px, py, sz);
+
+        // Margem de areia apenas onde não encosta em água/ponte/píer
+        ctx.fillStyle = '#E0C28C';
         ctx.fillRect(px, py, sz, sz);
 
-        if (behavior === 'water') {
-            // Margem orgânica de areia nas bordas que tocam não-água
-            ctx.fillStyle = '#E0C28C';
-            ctx.fillRect(px, py, sz, sz);
+        ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
+        if (!sameN && !sameW) ctx.fillRect(px, py, bev, bev);
+        if (!sameN && !sameE) ctx.fillRect(px + sz - bev, py, bev, bev);
+        if (!sameS && !sameW) ctx.fillRect(px, py + sz - bev, bev, bev);
+        if (!sameS && !sameE) ctx.fillRect(px + sz - bev, py + sz - bev, bev, bev);
 
-            // Recorte pixelado nos cantos externos da areia
-            ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
-            if (!sameN && !sameW) ctx.fillRect(px, py, bev, bev);
-            if (!sameN && !sameE) ctx.fillRect(px + sz - bev, py, bev, bev);
-            if (!sameS && !sameW) ctx.fillRect(px, py + sz - bev, bev, bev);
-            if (!sameS && !sameE) ctx.fillRect(px + sz - bev, py + sz - bev, bev, bev);
+        const ix = px + (sameW ? 0 : shore);
+        const iy = py + (sameN ? 0 : shore);
+        const iw = sz - (sameW ? 0 : shore) - (sameE ? 0 : shore);
+        const ih = sz - (sameN ? 0 : shore) - (sameS ? 0 : shore);
+        ctx.fillStyle = '#3B9EFF';
+        ctx.fillRect(ix, iy, iw, ih);
 
-            // Água azul cristalina recuada nas bordas externas
-            const ix = px + (sameW ? 0 : shore);
-            const iy = py + (sameN ? 0 : shore);
-            const iw = sz - (sameW ? 0 : shore) - (sameE ? 0 : shore);
-            const ih = sz - (sameN ? 0 : shore) - (sameS ? 0 : shore);
-            ctx.fillStyle = '#3B9EFF';
-            ctx.fillRect(ix, iy, iw, ih);
+        ctx.fillStyle = '#E0C28C';
+        const wb = Math.max(3, Math.floor(bev * 0.7));
+        if (!sameN && !sameW) ctx.fillRect(ix, iy, wb, wb);
+        if (!sameN && !sameE) ctx.fillRect(ix + iw - wb, iy, wb, wb);
+        if (!sameS && !sameW) ctx.fillRect(ix, iy + ih - wb, wb, wb);
+        if (!sameS && !sameE) ctx.fillRect(ix + iw - wb, iy + ih - wb, wb, wb);
 
-            // Auto-bevel nos cantos externos da água
-            ctx.fillStyle = '#E0C28C';
-            const wb = Math.max(3, Math.floor(bev * 0.7));
-            if (!sameN && !sameW) ctx.fillRect(ix, iy, wb, wb);
-            if (!sameN && !sameE) ctx.fillRect(ix + iw - wb, iy, wb, wb);
-            if (!sameS && !sameW) ctx.fillRect(ix, iy + ih - wb, wb, wb);
-            if (!sameS && !sameE) ctx.fillRect(ix + iw - wb, iy + ih - wb, wb, wb);
+        // Reflexo animado de onda
+        const waveX = ix + ((Math.floor(animTime * 8 + tx * 7 + ty * 3)) % Math.max(6, iw - 8));
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+        ctx.fillRect(waveX, iy + Math.floor(ih * 0.35), Math.min(10, iw * 0.35), 3);
+    }
 
-            // Reflexo animado de onda
-            const waveX = ix + ((Math.floor(animTime * 8 + tx * 7 + ty * 3)) % Math.max(6, iw - 8));
-            ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
-            ctx.fillRect(waveX, iy + Math.floor(ih * 0.35), Math.min(10, iw * 0.35), 3);
-            return;
+    function drawAutoBridge(tx, ty, px, py, sz) {
+        drawWaterSurface(tx, ty, px, py, sz);
+        // Orienta horizontal se houver terra/caminho em L/O ou água em N/S
+        const waterN = isWaterLike(tx, ty - 1);
+        const waterS = isWaterLike(tx, ty + 1);
+        const waterW = isWaterLike(tx - 1, ty);
+        const waterE = isWaterLike(tx + 1, ty);
+        const horizontal = (waterN || waterS) && !(waterW && waterE);
+
+        if (horizontal) {
+            ctx.fillStyle = '#281E1A';
+            ctx.fillRect(px, py + 4, sz, sz - 8);
+            ctx.fillStyle = '#8C5A32';
+            ctx.fillRect(px, py + 6, sz, 4);
+            ctx.fillRect(px, py + sz - 10, sz, 4);
+            for (let x = 2; x < sz; x += 8) {
+                ctx.fillStyle = (x % 16 === 2) ? '#E0C28C' : '#B88454';
+                ctx.fillRect(px + x, py + 10, 6, sz - 20);
+            }
+        } else {
+            ctx.fillStyle = '#281E1A';
+            ctx.fillRect(px + 4, py, sz - 8, sz);
+            ctx.fillStyle = '#8C5A32';
+            ctx.fillRect(px + 6, py, 4, sz);
+            ctx.fillRect(px + sz - 10, py, 4, sz);
+            for (let y = 2; y < sz; y += 8) {
+                ctx.fillStyle = (y % 16 === 2) ? '#E0C28C' : '#B88454';
+                ctx.fillRect(px + 10, py + y, sz - 20, 6);
+            }
         }
+    }
+
+    function drawAutoPier(tx, ty, px, py, sz) {
+        drawWaterSurface(tx, ty, px, py, sz);
+        // Descobre qual lado encosta na terra para estender o píer a partir dela
+        const landN = !isWaterLike(tx, ty - 1);
+        const landS = !isWaterLike(tx, ty + 1);
+        const landW = !isWaterLike(tx - 1, ty);
+        const landE = !isWaterLike(tx + 1, ty);
+
+        let rx = px + 4, ry = py + 8, rw = sz - 10, rh = sz - 16;
+        if (landE && !landW) { rx = px + 6; ry = py + 8; rw = sz - 6; rh = sz - 16; }
+        else if (landW && !landE) { rx = px; ry = py + 8; rw = sz - 6; rh = sz - 16; }
+        else if (landN && !landS) { rx = px + 8; ry = py; rw = sz - 16; rh = sz - 6; }
+        else if (landS && !landN) { rx = px + 8; ry = py + 6; rw = sz - 16; rh = sz - 6; }
+
+        // Estacas na água
+        ctx.fillStyle = '#5C3A21';
+        ctx.fillRect(rx + 2, ry + rh - 2, 5, 6);
+        ctx.fillRect(rx + rw - 7, ry + rh - 2, 5, 6);
+
+        // Plataforma de madeira
+        ctx.fillStyle = '#281E1A';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.fillStyle = '#B88454';
+        ctx.fillRect(rx + 2, ry + 2, rw - 4, rh - 4);
+
+        // Tábuas
+        if (rw >= rh) {
+            for (let x = rx + 3; x < rx + rw - 4; x += 6) {
+                ctx.fillStyle = '#E0C28C';
+                ctx.fillRect(x, ry + 3, 4, rh - 6);
+            }
+        } else {
+            for (let y = ry + 3; y < ry + rh - 4; y += 6) {
+                ctx.fillStyle = '#E0C28C';
+                ctx.fillRect(rx + 3, y, rw - 6, 4);
+            }
+        }
+    }
+
+    function drawAutoRoad(tx, ty, isPainted, px, py, sz) {
+        const rN = isRoadLike(tx, ty - 1);
+        const rS = isRoadLike(tx, ty + 1);
+        const rW = isRoadLike(tx - 1, ty);
+        const rE = isRoadLike(tx + 1, ty);
+
+        // Base de asfalto cinza-escuro tático
+        ctx.fillStyle = '#3B4252';
+        ctx.fillRect(px, py, sz, sz);
+
+        // Textura sutil de asfalto
+        ctx.fillStyle = '#434C5E';
+        ctx.fillRect(px + 4, py + 4, 4, 4);
+        ctx.fillRect(px + sz - 10, py + sz - 10, 4, 4);
+
+        // Borda clara sutil apenas onde não conecta a outra pista/asfalto
+        ctx.fillStyle = '#2E3440';
+        if (!rN) ctx.fillRect(px, py, sz, 2);
+        if (!rS) ctx.fillRect(px, py + sz - 2, sz, 2);
+        if (!rW) ctx.fillRect(px, py, 2, sz);
+        if (!rE) ctx.fillRect(px + sz - 2, py, 2, sz);
+
+        if (!isPainted) return;
+
+        // Pintura automática de faixa central amarela (horizontal / vertical / curva / sem faixa em cruzamento cheio)
+        const connCount = (rN ? 1 : 0) + (rS ? 1 : 0) + (rW ? 1 : 0) + (rE ? 1 : 0);
+        const mid = Math.floor(sz * 0.5) - 2;
+        ctx.fillStyle = '#FACC15';
+
+        if (connCount >= 3) {
+            // Cruzamento: pequenas marcas nas entradas
+            if (rN) ctx.fillRect(px + mid, py + 2, 4, 6);
+            if (rS) ctx.fillRect(px + mid, py + sz - 8, 4, 6);
+            if (rW) ctx.fillRect(px + 2, py + mid, 6, 4);
+            if (rE) ctx.fillRect(px + sz - 8, py + mid, 6, 4);
+        } else if ((rN || rS) && !(rW || rE)) {
+            ctx.fillRect(px + mid, py + 5, 4, 11);
+            ctx.fillRect(px + mid, py + sz - 16, 4, 11);
+        } else if ((rW || rE) && !(rN || rS)) {
+            ctx.fillRect(px + 5, py + mid, 11, 4);
+            ctx.fillRect(px + sz - 16, py + mid, 11, 4);
+        } else if (connCount === 2) {
+            // Curva em L
+            ctx.fillRect(px + mid, py + mid, 4, 4);
+            if (rN) ctx.fillRect(px + mid, py + 4, 4, mid - 2);
+            if (rS) ctx.fillRect(px + mid, py + mid + 2, 4, sz - mid - 6);
+            if (rW) ctx.fillRect(px + 4, py + mid, mid - 2, 4);
+            if (rE) ctx.fillRect(px + mid + 2, py + mid, sz - mid - 6, 4);
+        } else {
+            // Isolado: faixa horizontal padrão
+            ctx.fillRect(px + 6, py + mid, 11, 4);
+            ctx.fillRect(px + sz - 17, py + mid, 11, 4);
+        }
+    }
+
+    function drawAutoSidewalk(tx, ty, px, py, sz) {
+        // Concreto claro com meio-fio nos lados voltados para a pista/asfalto
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillRect(px, py, sz, sz);
+        ctx.fillStyle = '#DCE4EE';
+        ctx.fillRect(px + 3, py + 3, sz - 6, sz - 6);
+
+        // Divisória de lajotas de calçada
+        ctx.fillStyle = '#B4C0CF';
+        ctx.fillRect(px + Math.floor(sz * 0.5), py + 2, 2, sz - 4);
+        ctx.fillRect(px + 2, py + Math.floor(sz * 0.5), sz - 4, 2);
+
+        // Meio-fio escuro nos lados que tocam pista ou asfalto
+        ctx.fillStyle = '#64748B';
+        if (isRoadLike(tx, ty - 1)) ctx.fillRect(px, py, sz, 4);
+        if (isRoadLike(tx, ty + 1)) ctx.fillRect(px, py + sz - 4, sz, 4);
+        if (isRoadLike(tx - 1, ty)) ctx.fillRect(px, py, 4, sz);
+        if (isRoadLike(tx + 1, ty)) ctx.fillRect(px + sz - 4, py, 4, sz);
+    }
+
+    function drawAutoFence(tx, ty, isWhite, px, py, sz) {
+        const fN = isFenceLike(tx, ty - 1);
+        const fS = isFenceLike(tx, ty + 1);
+        const fW = isFenceLike(tx - 1, ty);
+        const fE = isFenceLike(tx + 1, ty);
+
+        const outline = '#281E1A';
+        const mainCol = isWhite ? '#FFFFFF' : '#B88454';
+        const hiCol   = isWhite ? '#F1F5F9' : '#E0C28C';
+        const shCol   = isWhite ? '#CBD5E1' : '#8C5A32';
+
+        const cx = px + Math.floor(sz * 0.5);
+        const cy = py + Math.floor(sz * 0.5);
+
+        // Sombra suave no chão
+        ctx.fillStyle = 'rgba(40, 30, 26, 0.2)';
+        ctx.fillRect(cx - 6, cy + 10, 12, 4);
+
+        // Travessas horizontais (Oeste / Leste)
+        if (fW) {
+            ctx.fillStyle = outline;
+            ctx.fillRect(px, cy - 8, cx - px, 6);
+            ctx.fillRect(px, cy + 2, cx - px, 6);
+            ctx.fillStyle = hiCol;
+            ctx.fillRect(px, cy - 7, cx - px, 2);
+            ctx.fillRect(px, cy + 3, cx - px, 2);
+            ctx.fillStyle = mainCol;
+            ctx.fillRect(px, cy - 5, cx - px, 2);
+            ctx.fillRect(px, cy + 5, cx - px, 2);
+        }
+        if (fE) {
+            ctx.fillStyle = outline;
+            ctx.fillRect(cx, cy - 8, px + sz - cx, 6);
+            ctx.fillRect(cx, cy + 2, px + sz - cx, 6);
+            ctx.fillStyle = hiCol;
+            ctx.fillRect(cx, cy - 7, px + sz - cx, 2);
+            ctx.fillRect(cx, cy + 3, px + sz - cx, 2);
+            ctx.fillStyle = mainCol;
+            ctx.fillRect(cx, cy - 5, px + sz - cx, 2);
+            ctx.fillRect(cx, cy + 5, px + sz - cx, 2);
+        }
+
+        // Travessas verticais (Norte / Sul)
+        if (fN) {
+            ctx.fillStyle = outline;
+            ctx.fillRect(cx - 4, py, 8, cy - py);
+            ctx.fillStyle = mainCol;
+            ctx.fillRect(cx - 2, py, 4, cy - py);
+        }
+        if (fS) {
+            ctx.fillStyle = outline;
+            ctx.fillRect(cx - 4, cy, 8, py + sz - cy);
+            ctx.fillStyle = mainCol;
+            ctx.fillRect(cx - 2, cy, 4, py + sz - cy);
+        }
+
+        // Poste central (sempre desenhado para ancorar retas, cantos L, T e +)
+        ctx.fillStyle = outline;
+        ctx.fillRect(cx - 5, cy - 12, 10, 24);
+        ctx.fillStyle = hiCol;
+        ctx.fillRect(cx - 3, cy - 10, 6, 4);
+        ctx.fillStyle = mainCol;
+        ctx.fillRect(cx - 3, cy - 6, 6, 12);
+        ctx.fillStyle = shCol;
+        ctx.fillRect(cx - 3, cy + 6, 6, 4);
+    }
+
+    function drawAutoBevelTerrain(tx, ty, behavior, px, py, sz) {
+        if (behavior === 'water') { drawWaterSurface(tx, ty, px, py, sz); return; }
+        if (behavior === 'road') { drawAutoRoad(tx, ty, true, px, py, sz); return; }
+        if (behavior === 'asphalt') { drawAutoRoad(tx, ty, false, px, py, sz); return; }
+        if (behavior === 'sidewalk') { drawAutoSidewalk(tx, ty, px, py, sz); return; }
+
+        const sameN = (behavior === 'path' || behavior === 'cobble') ? isPathLike(tx, ty - 1) : (getDefAt(tx, ty - 1)?.behavior === behavior);
+        const sameS = (behavior === 'path' || behavior === 'cobble') ? isPathLike(tx, ty + 1) : (getDefAt(tx, ty + 1)?.behavior === behavior);
+        const sameW = (behavior === 'path' || behavior === 'cobble') ? isPathLike(tx - 1, ty) : (getDefAt(tx - 1, ty)?.behavior === behavior);
+        const sameE = (behavior === 'path' || behavior === 'cobble') ? isPathLike(tx + 1, ty) : (getDefAt(tx + 1, ty)?.behavior === behavior);
+
+        const bev = Math.max(4, Math.floor(sz * 0.22));
+        drawGrassTile(tx, ty, px, py, sz);
 
         if (behavior === 'path') {
             ctx.fillStyle = '#B88454';
             ctx.fillRect(px, py, sz, sz);
             ctx.fillStyle = '#C99665';
-            ctx.fillRect(px + 6, py + 6, sz - 12, sz - 12);
-
-            // Cantos arredondados em pixel art
-            ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
-            if (!sameN && !sameW) ctx.fillRect(px, py, bev, bev);
-            if (!sameN && !sameE) ctx.fillRect(px + sz - bev, py, bev, bev);
-            if (!sameS && !sameW) ctx.fillRect(px, py + sz - bev, bev, bev);
-            if (!sameS && !sameE) ctx.fillRect(px + sz - bev, py + sz - bev, bev, bev);
-            return;
-        }
-
-        if (behavior === 'plaza') {
+            ctx.fillRect(px + 5, py + 5, sz - 10, sz - 10);
+        } else if (behavior === 'cobble') {
+            ctx.fillStyle = '#8C7B6B';
+            ctx.fillRect(px, py, sz, sz);
+            // Pedrinhas arredondadas
+            ctx.fillStyle = '#B8ADA1';
+            ctx.fillRect(px + 3, py + 3, 14, 14);
+            ctx.fillRect(px + 20, py + 5, 16, 12);
+            ctx.fillRect(px + 5, py + 21, 15, 15);
+            ctx.fillRect(px + 22, py + 20, 14, 16);
+            ctx.fillStyle = '#D4CBC0';
+            ctx.fillRect(px + 5, py + 5, 8, 5);
+            ctx.fillRect(px + 22, py + 7, 9, 5);
+            ctx.fillRect(px + 7, py + 23, 8, 5);
+            ctx.fillRect(px + 24, py + 22, 8, 5);
+        } else if (behavior === 'plaza') {
             ctx.fillStyle = '#CBD5E1';
             ctx.fillRect(px, py, sz, sz);
             ctx.fillStyle = '#E2E8F0';
@@ -573,23 +843,30 @@
             ctx.fillStyle = '#94A3B8';
             ctx.fillRect(px + Math.floor(sz * 0.5), py + 2, 2, sz - 4);
             ctx.fillRect(px + 2, py + Math.floor(sz * 0.5), sz - 4, 2);
-
-            ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
-            if (!sameN && !sameW) ctx.fillRect(px, py, bev, bev);
-            if (!sameN && !sameE) ctx.fillRect(px + sz - bev, py, bev, bev);
-            if (!sameS && !sameW) ctx.fillRect(px, py + sz - bev, bev, bev);
-            if (!sameS && !sameE) ctx.fillRect(px + sz - bev, py + sz - bev, bev, bev);
-            return;
-        }
-
-        if (behavior === 'farmland') {
+        } else if (behavior === 'farmland') {
             ctx.fillStyle = '#8C5A32';
             ctx.fillRect(px, py, sz, sz);
             ctx.fillStyle = '#6D4221';
             for (let y = 5; y < sz - 4; y += 8) {
                 ctx.fillRect(px + 3, py + y, sz - 6, 3);
             }
+            return;
         }
+
+        // Auto-bevel nos cantos externos
+        ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
+        if (!sameN && !sameW) ctx.fillRect(px, py, bev, bev);
+        if (!sameN && !sameE) ctx.fillRect(px + sz - bev, py, bev, bev);
+        if (!sameS && !sameW) ctx.fillRect(px, py + sz - bev, bev, bev);
+        if (!sameS && !sameE) ctx.fillRect(px + sz - bev, py + sz - bev, bev, bev);
+    }
+
+    function drawBaseForItem(baseType, tx, ty, px, py, sz) {
+        if (baseType === 'asphalt') drawAutoRoad(tx, ty, false, px, py, sz);
+        else if (baseType === 'path') drawAutoBevelTerrain(tx, ty, 'path', px, py, sz);
+        else if (baseType === 'plaza') drawAutoBevelTerrain(tx, ty, 'plaza', px, py, sz);
+        else if (baseType === 'water') drawWaterSurface(tx, ty, px, py, sz);
+        else drawGrassTile(tx, ty, px, py, sz);
     }
 
     function screenToWorld(sx, sy) {
@@ -625,7 +902,6 @@
             const oy = qy * CHUNK_SIZE * BASE_TILE;
             const cw = CHUNK_SIZE * BASE_TILE;
 
-            // Sombra da ilha no céu
             ctx.fillStyle = 'rgba(40, 30, 26, 0.22)';
             ctx.fillRect(ox + 6, oy + 10, cw, cw);
 
@@ -638,29 +914,25 @@
                 }
             }
 
-            // Borda sutil do quadrante 8x8
             ctx.strokeStyle = 'rgba(40, 30, 26, 0.16)';
             ctx.lineWidth = 2;
             ctx.strokeRect(ox + 1, oy + 1, cw - 2, cw - 2);
         });
 
-        // 2. Quadrantes fantasmas '+' para expansão quando >= 75%
-        if (canExpand) {
+        // 2. Quadrantes fantasmas '+' APENAS quando expandMode === true
+        if (canExpand && expandMode) {
             const ghosts = getExpandableGhostChunks();
-            const pulse = 0.28 + Math.sin(animTime * 4) * 0.1;
+            const pulse = 0.34 + Math.sin(animTime * 4.5) * 0.12;
             ghosts.forEach(g => {
                 const ox = g.qx * CHUNK_SIZE * BASE_TILE;
                 const oy = g.qy * CHUNK_SIZE * BASE_TILE;
                 const cw = CHUNK_SIZE * BASE_TILE;
-                ctx.fillStyle = highlightExpand
-                    ? `rgba(88, 196, 50, ${pulse + 0.18})`
-                    : `rgba(255, 255, 255, ${pulse})`;
+                ctx.fillStyle = `rgba(88, 196, 50, ${pulse})`;
                 ctx.fillRect(ox + 4, oy + 4, cw - 8, cw - 8);
-                ctx.strokeStyle = '#58C432';
+                ctx.strokeStyle = '#3F9B1E';
                 ctx.lineWidth = 4;
                 ctx.strokeRect(ox + 6, oy + 6, cw - 12, cw - 12);
 
-                // Ícone '+' centralizado
                 const cx = ox + cw * 0.5;
                 const cy = oy + cw * 0.5;
                 ctx.fillStyle = '#281E1A';
@@ -672,7 +944,7 @@
             });
         }
 
-        // 3. Camada de Terrenos (grama, água, caminhos, praças, plantações)
+        // 3. Terrenos e coleta de estruturas 3/4
         const structures = [];
         tiles.forEach((cell, key) => {
             const [tx, ty] = key.split(',').map(Number);
@@ -681,39 +953,40 @@
             const py = ty * BASE_TILE;
 
             if (!def) {
-                // Fallback seguro para ID removido do catálogo
                 ctx.fillStyle = '#CBD5E1';
                 ctx.fillRect(px + 2, py + 2, BASE_TILE - 4, BASE_TILE - 4);
                 return;
             }
 
-            if (def.behavior === 'grass') {
-                ctx.fillStyle = ((tx + ty) & 1) === 0 ? '#58C432' : '#4FB82B';
-                ctx.fillRect(px, py, BASE_TILE, BASE_TILE);
-            } else if (def.behavior === 'water' || def.behavior === 'path' || def.behavior === 'plaza' || def.behavior === 'farmland') {
-                drawAutoBevelTerrain(tx, ty, def.behavior, px, py, BASE_TILE);
-                if (def.behavior === 'farmland' && cell.root) {
+            const beh = def.behavior;
+            if (beh === 'grass') {
+                drawGrassTile(tx, ty, px, py, BASE_TILE);
+            } else if (beh === 'water' || beh === 'path' || beh === 'cobble' || beh === 'plaza' || beh === 'road' || beh === 'asphalt' || beh === 'sidewalk' || beh === 'farmland') {
+                drawAutoBevelTerrain(tx, ty, beh, px, py, BASE_TILE);
+                if (beh === 'farmland' && cell.root) {
                     structures.push({ tx, ty, cell, def });
                 }
+            } else if (beh === 'bridge') {
+                drawAutoBridge(tx, ty, px, py, BASE_TILE);
+            } else if (beh === 'pier') {
+                drawAutoPier(tx, ty, px, py, BASE_TILE);
+            } else if (beh === 'fence' || def.id === 'fence' || def.id === 'fence_white') {
+                drawBaseForItem(def.base || 'grass', tx, ty, px, py, BASE_TILE);
+                structures.push({ tx, ty, cell, def, autoFence: true });
             } else if (cell.root) {
-                // Base verde sob árvores, cercas e construções
                 const w = cell.w || 1;
                 const h = cell.h || 1;
-                if (def.behavior !== 'bridge') {
-                    for (let dy = 0; dy < h; dy++) {
-                        for (let dx = 0; dx < w; dx++) {
-                            ctx.fillStyle = ((tx + dx + ty + dy) & 1) === 0 ? '#58C432' : '#4FB82B';
-                            ctx.fillRect((tx + dx) * BASE_TILE, (ty + dy) * BASE_TILE, BASE_TILE, BASE_TILE);
-                        }
+                const baseType = def.base || 'grass';
+                for (let dy = 0; dy < h; dy++) {
+                    for (let dx = 0; dx < w; dx++) {
+                        drawBaseForItem(baseType, tx + dx, ty + dy, (tx + dx) * BASE_TILE, (ty + dy) * BASE_TILE, BASE_TILE);
                     }
-                } else {
-                    drawAutoBevelTerrain(tx, ty, 'water', px, py, BASE_TILE);
                 }
                 structures.push({ tx, ty, cell, def });
             }
         });
 
-        // 4. Agentes vivos na água (patinhos e barquinhos)
+        // 4. Agentes vivos na água
         for (let i = 0; i < waterAgents.length; i++) {
             const a = waterAgents[i];
             const ax = a.x * BASE_TILE;
@@ -735,24 +1008,29 @@
             }
         }
 
-        // 5. Ordenação Y (depth sort 3/4) e desenho de construções/objetos + moradores
+        // 5. Ordenação Y (depth sort 3/4) e desenho de construções, cercas e props
         structures.sort((a, b) => (a.ty + (a.cell.h || 1)) - (b.ty + (b.cell.h || 1)));
         for (let i = 0; i < structures.length; i++) {
             const st = structures[i];
-            const spr = spriteCache.get(st.def.id);
             const px = st.tx * BASE_TILE;
             const py = st.ty * BASE_TILE;
+
+            if (st.autoFence) {
+                const isWhite = st.def.fenceStyle === 'white' || st.def.id === 'fence_white';
+                drawAutoFence(st.tx, st.ty, isWhite, px, py, BASE_TILE);
+                continue;
+            }
+
+            const spr = spriteCache.get(st.def.id);
             const sw = (st.cell.w || 1) * BASE_TILE;
             const sh = (st.cell.h || 1) * BASE_TILE;
 
-            // Sombra projetada suave no solo
             if (st.def.behavior === 'building' || st.def.behavior === 'prop') {
                 ctx.fillStyle = 'rgba(40, 30, 26, 0.22)';
                 ctx.fillRect(px + 4, py + sh - 8, sw - 2, 10);
             }
 
             if (spr) {
-                // Projeção 3/4: permite leve elevação vertical para telhados/copas
                 const lift = st.def.behavior === 'building' ? Math.floor(BASE_TILE * 0.22) : 0;
                 ctx.drawImage(spr, px, py - lift, sw, sh + lift);
             }
@@ -781,22 +1059,24 @@
             ctx.fillRect(s.x - r * 0.5, s.y - r * 0.5, r, r);
         }
 
-        // 6. Pré-visualização fantasma (verde/vermelha) para itens multi-tile
-        const selItem = itemById.get(activeItemId);
-        if (hoverTile && selItem && selItem.behavior !== 'tool' && !lockedTimeUp) {
-            const ok = canPlaceItemAt(selItem, hoverTile.tx, hoverTile.ty);
-            const w = (selItem.w || 1) * BASE_TILE;
-            const h = (selItem.h || 1) * BASE_TILE;
-            const px = hoverTile.tx * BASE_TILE;
-            const py = hoverTile.ty * BASE_TILE;
-            ctx.fillStyle = ok ? 'rgba(88, 196, 50, 0.36)' : 'rgba(239, 68, 68, 0.42)';
-            ctx.fillRect(px, py, w, h);
-            ctx.strokeStyle = ok ? '#58C432' : '#EF4444';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(px + 1, py + 1, w - 2, h - 2);
+        // 6. Pré-visualização fantasma (verde/vermelha) quando há item selecionado
+        const selItem = activeItemId ? itemById.get(activeItemId) : null;
+        if (hoverTile && selItem && selItem.behavior !== 'tool' && !expandMode && !lockedTimeUp) {
+            if (isTileInActiveChunk(hoverTile.tx, hoverTile.ty)) {
+                const ok = canPlaceItemAt(selItem, hoverTile.tx, hoverTile.ty);
+                const w = (selItem.w || 1) * BASE_TILE;
+                const h = (selItem.h || 1) * BASE_TILE;
+                const px = hoverTile.tx * BASE_TILE;
+                const py = hoverTile.ty * BASE_TILE;
+                ctx.fillStyle = ok ? 'rgba(88, 196, 50, 0.36)' : 'rgba(239, 68, 68, 0.42)';
+                ctx.fillRect(px, py, w, h);
+                ctx.strokeStyle = ok ? '#58C432' : '#EF4444';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(px + 1, py + 1, w - 2, h - 2);
+            }
         }
 
-        // 7. Sombra suave de nuvens passando
+        // 7. Sombra suave de nuvens
         ctx.fillStyle = 'rgba(40, 30, 26, 0.06)';
         for (let i = 0; i < clouds.length; i++) {
             const cl = clouds[i];
@@ -807,7 +1087,7 @@
     }
 
     /* ========================================================================
-       8. INTERFACE DINÂMICA (ABAS E MINIATURAS RENDERIZADAS EM CANVAS)
+       8. INTERFACE DINÂMICA (TOQUE NO ITEM SELECIONADO DESMARCA -> MODO PAN)
        ======================================================================== */
     function renderCategories() {
         elCatTabs.innerHTML = '';
@@ -820,8 +1100,6 @@
                 SFX.unlock();
                 SFX.click();
                 activeCategoryId = cat.id;
-                const first = catalog.ITEMS.find(i => i.category === cat.id);
-                if (first && first.id !== 'tool_clear') activeItemId = first.id;
                 renderCategories();
                 renderItemsTray();
             };
@@ -871,7 +1149,13 @@
                     if (!lockedTimeUp) elModalClear.classList.add('active');
                     return;
                 }
-                activeItemId = item.id;
+                if (expandMode) setExpandMode(false);
+                // Tocar de novo no item selecionado desmarca -> modo arrastar câmera livre
+                if (activeItemId === item.id || item.id === 'tool_pan') {
+                    activeItemId = null;
+                } else {
+                    activeItemId = item.id;
+                }
                 renderItemsTray();
             };
             elItemsTray.appendChild(btn);
@@ -879,7 +1163,7 @@
     }
 
     /* ========================================================================
-       9. CONTROLES DE PONTEIRO (PINTURA CONTÍNUA, MULTI-TILE, PAN E EXPANSÃO)
+       9. CONTROLES DE PONTEIRO (PAN NATURAL, ÁREA EXTERNA E EXPANSÃO SEGURA)
        ======================================================================== */
     let ptrDown = false;
     let isPanning = false;
@@ -887,14 +1171,14 @@
     let strokePushedUndo = false;
 
     function tryExpandGhostAt(tx, ty) {
-        if (!canExpand) return false;
+        if (!canExpand || !expandMode) return false;
         const c = tileToChunk(tx, ty);
         const ghosts = getExpandableGhostChunks();
         const found = ghosts.find(g => g.qx === c.qx && g.qy === c.qy);
         if (!found) return false;
         pushUndo();
         chunks.add(found.key);
-        highlightExpand = false;
+        setExpandMode(false);
         recalcFillStats();
         saveCityState();
         SFX.expand();
@@ -902,7 +1186,7 @@
     }
 
     function applyToolAt(tx, ty) {
-        if (lockedTimeUp) return;
+        if (lockedTimeUp || !activeItemId) return;
         const item = itemById.get(activeItemId);
         if (!item) return;
 
@@ -920,7 +1204,7 @@
         if (!strokePushedUndo) { pushUndo(); strokePushedUndo = true; }
 
         if (placeItemAt(item, tx, ty)) {
-            if (item.behavior === 'water') SFX.water();
+            if (item.behavior === 'water' || item.behavior === 'pier' || item.behavior === 'bridge') SFX.water();
             else if (item.behavior === 'building') SFX.build();
             else SFX.place();
             recalcFillStats();
@@ -940,14 +1224,21 @@
         const t = worldToTile(w.wx, w.wy);
         hoverTile = t;
 
-        // Verifica toque em quadrante fantasma '+'
-        if (tryExpandGhostAt(t.tx, t.ty)) {
-            ptrDown = false;
+        // 1. Se estiver no modo Expandir, tenta expandir o quadrante '+' tocado; fora dele, permite Pan
+        if (expandMode) {
+            if (tryExpandGhostAt(t.tx, t.ty)) {
+                ptrDown = false;
+                return;
+            }
+            isPanning = true;
+            try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
             return;
         }
 
-        const sel = itemById.get(activeItemId);
-        isPanning = (e.button === 1 || e.button === 2 || (sel && sel.id === 'tool_pan'));
+        // 2. Se nenhum item estiver selecionado OU tocou fora da ilha (área externa) -> Pan automático!
+        const sel = activeItemId ? itemById.get(activeItemId) : null;
+        const clickedOutsideMap = !isTileInActiveChunk(t.tx, t.ty);
+        isPanning = (e.button === 1 || e.button === 2 || !sel || sel.id === 'tool_pan' || clickedOutsideMap);
 
         if (!isPanning && sel && ((sel.w || 1) === 1 && (sel.h || 1) === 1)) {
             applyToolAt(t.tx, t.ty);
@@ -970,7 +1261,7 @@
             return;
         }
 
-        const sel = itemById.get(activeItemId);
+        const sel = activeItemId ? itemById.get(activeItemId) : null;
         if (sel && ((sel.w || 1) === 1 && (sel.h || 1) === 1)) {
             applyToolAt(t.tx, t.ty);
         }
@@ -978,8 +1269,8 @@
 
     function endPointer() {
         if (!ptrDown) return;
-        const sel = itemById.get(activeItemId);
-        if (!isPanning && hoverTile && sel && ((sel.w || 1) > 1 || (sel.h || 1) > 1)) {
+        const sel = activeItemId ? itemById.get(activeItemId) : null;
+        if (!isPanning && !expandMode && hoverTile && sel && ((sel.w || 1) > 1 || (sel.h || 1) > 1)) {
             applyToolAt(hoverTile.tx, hoverTile.ty);
         }
         ptrDown = false;
@@ -1012,13 +1303,13 @@
     elBtnExit.onclick = exitToArcade;
     elBtnExpand.onclick = () => {
         SFX.click();
-        highlightExpand = true;
-        cam.zoom = Math.max(cam.minZoom, Math.min(cam.zoom, 0.72));
+        setExpandMode(!expandMode);
     };
 
     document.getElementById('btn-clear-cancel').onclick = () => elModalClear.classList.remove('active');
     document.getElementById('btn-clear-confirm').onclick = () => {
         pushUndo();
+        setExpandMode(false);
         initDefaultChunks();
         recalcFillStats();
         rebuildLivingAgents();
