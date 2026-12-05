@@ -1,6 +1,6 @@
 /* ============================================================================
-   CIDADE PIXEL — CATÁLOGO DECLARATIVO DE ITENS (city-items.js — v1.1.0)
-   40 Itens • 5 Categorias • Cozy 3/4 Pixel Art • Contorno Quente #281E1A
+   CIDADE PIXEL — CATÁLOGO DECLARATIVO DE ITENS (city-items.js — v1.2.0)
+   72 Itens • 6 Categorias • Auto-Connect (Cercas/Vias/Água) • Cozy 3/4 Pixel
    ============================================================================ */
 (function () {
     'use strict';
@@ -22,6 +22,11 @@
             iconSvg: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M5 15h14l-5-7h3l-5-6-5 6h3z"/></svg>`
         },
         {
+            id: 'vehicles',
+            label: 'Veículos',
+            iconSvg: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>`
+        },
+        {
             id: 'decor',
             label: 'Lazer & Cidade',
             iconSvg: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/></svg>`
@@ -38,34 +43,35 @@
         K: '#281E1A', // Contorno escuro quente
         W: '#FFFFFF', // Branco puro
         C: '#FFF5E1', // Creme claro
-        Y: '#FACC15', // Amarelo / ouro
-        O: '#F97316', // Laranja abóbora
-        R: '#D93838', // Vermelho celeiro/hospital
-        r: '#F26B6B', // Rosa/coral claro
+        Y: '#FACC15', // Amarelo / ouro / faixa
+        O: '#F97316', // Laranja abóbora / cenoura
+        R: '#D93838', // Vermelho
+        r: '#F472B6', // Rosa claro / cerejeira / porco
         d: '#8F2222', // Vermelho sombra
-        B: '#3B9EFF', // Azul água / telhado oficina
+        B: '#3B9EFF', // Azul água / telhado
         b: '#1D6FD6', // Azul escuro
         L: '#93C5FD', // Azul claro / vidro
         c: '#22D3EE', // Ciano vibrante
         G: '#58C432', // Grama clara
         g: '#3C9E22', // Folhagem média
         e: '#256D1B', // Folhagem sombra
-        H: '#84E148', // Destaque folha
+        H: '#84E148', // Destaque folha / alface
         M: '#B88454', // Madeira / terra média
         m: '#8C5A32', // Madeira escura
         T: '#E0C28C', // Areia / madeira clara
         t: '#C99665', // Dourado parede
         S: '#94A3B8', // Pedra / metal médio
-        s: '#CBD5E1', // Pedra clara
-        D: '#475569', // Pedra escura / ardósia
-        P: '#9333EA', // Roxo loja
+        s: '#CBD5E1', // Pedra clara / calçada
+        D: '#3B4252', // Asfalto / ardósia
+        N: '#2E3440', // Asfalto sombra / pneu
+        P: '#9333EA', // Roxo / lavanda
         p: '#C084FC', // Lilás claro
-        A: '#64748B'  // Cinza telhado
+        A: '#64748B'  // Cinza telhado / meio-fio
     };
 
     const ITEMS = [
         /* ====================================================================
-           1. TERRENO & VIAS (6 ITENS)
+           1. TERRENO & VIAS (10 ITENS)
            ==================================================================== */
         {
             id: 'grass',
@@ -126,7 +132,7 @@
         {
             id: 'path',
             category: 'terrain',
-            name: 'Caminho',
+            name: 'Terra',
             behavior: 'path',
             w: 1, h: 1,
             countsAsFilled: true,
@@ -149,6 +155,34 @@
                 'MMttttttttttttMM',
                 'GMMMttttttttMMMG',
                 'GGMMMMMMMMMMMMGG'
+            ]
+        },
+        {
+            id: 'cobble',
+            category: 'terrain',
+            name: 'Pedras',
+            behavior: 'cobble',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: 'pedestrian',
+            palette: P,
+            matrix: [
+                'GGmmmmmmmmmmmmGG',
+                'GmmSSSSSmmSSSSmG',
+                'mmSssssSmSssssSm',
+                'mmSssssSmSssssSm',
+                'mmSSSSSSmSSSSSSm',
+                'mmmmmmmmmmmmmmmm',
+                'mmSSSmmSSSSSSmmM',
+                'mmSssSmSsssssSmM',
+                'mmSssSmSsssssSmM',
+                'mmSSSSmSSSSSSSmM',
+                'mmmmmmmmmmmmmmmm',
+                'mmSSSSSSmmSSSSmM',
+                'mmSsssssSmSsssSm',
+                'mmSSSSSSSmSSSSSm',
+                'GmmmmmmmmmmmmmmG',
+                'GGmmmmmmmmmmmmGG'
             ]
         },
         {
@@ -177,6 +211,90 @@
                 'SssssssSSssssssS',
                 'SssssssSSssssssS',
                 'GSSSSSSSSSSSSSSG'
+            ]
+        },
+        {
+            id: 'road',
+            category: 'terrain',
+            name: 'Pista',
+            behavior: 'road',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                'NNNNNNNNNNNNNNNN',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDYYYYDDDDYYYYDD',
+                'DDYYYYDDDDYYYYDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'DDDDDDDDDDDDDDDD',
+                'NNNNNNNNNNNNNNNN'
+            ]
+        },
+        {
+            id: 'asphalt',
+            category: 'terrain',
+            name: 'Asfalto',
+            behavior: 'asphalt',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                'NNNNNNNNNNNNNNNN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDADDDDDDDDDDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDDDDDDDDDADDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDDDADDDDDDDDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDDDDDDDADDDDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDADDDDDDDDDDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NDDDDDDDDDDDDDDN',
+                'NNNNNNNNNNNNNNNN'
+            ]
+        },
+        {
+            id: 'sidewalk',
+            category: 'terrain',
+            name: 'Calçada',
+            behavior: 'sidewalk',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: 'pedestrian',
+            palette: P,
+            matrix: [
+                'AAAAAAAAAAAAAAAA',
+                'ssssssssssssssss',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'sSSSSSSSSSSSSSSs',
+                'sSSSSSSSSSSSSSSs',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'sCCCCCCSSCCCCCCs',
+                'ssssssssssssssss',
+                'AAAAAAAAAAAAAAAA'
             ]
         },
         {
@@ -211,7 +329,7 @@
             id: 'pier',
             category: 'terrain',
             name: 'Píer',
-            behavior: 'bridge',
+            behavior: 'pier',
             w: 1, h: 1,
             countsAsFilled: true,
             spawns: 'boat',
@@ -475,7 +593,7 @@
                 '...KsDDKOOOOOOOOKDDsK...',
                 '...KsDDKOYYYYYYOKDDsK...',
                 '...KsDDKOYWWWWYOKDDsK...',
-                '...KsDDKOOOOOOOOODD K...',
+                '...KsDDKOOOOOOOOODDK....',
                 '...KKKKKKKKKKKKKKKKKK...',
                 '.KKKKKKKKKKKKKKKKKKKKKK.',
                 '.KTTTTTTTTTTTTTTTTTTTTK.',
@@ -661,7 +779,7 @@
         },
 
         /* ====================================================================
-           3. NATUREZA & FAZENDA (11 ITENS)
+           3. NATUREZA & FAZENDA (24 ITENS)
            ==================================================================== */
         {
             id: 'tree_pine',
@@ -692,6 +810,34 @@
             ]
         },
         {
+            id: 'tree_oak',
+            category: 'nature',
+            name: 'Carvalho',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '....KKKKKKKK....',
+                '..KKHHGGGGHHKK..',
+                '.KHHGGGGGGGGGHK.',
+                'KGGGGGGHHGGGGGGK',
+                'KGGGGGggggGGGGGK',
+                'KGGGGggggggGGGGK',
+                'KGGggggggggggGGK',
+                'KgggeeeeeeeegggK',
+                '.KeeeeeeeeeeeeK.',
+                '..KKeeeeeeeeKK..',
+                '....KKKKKKKK....',
+                '.....KmmmmK.....',
+                '.....KmMMmK.....',
+                '.....KmmmmK.....',
+                '....KKKKKKKK....',
+                '................'
+            ]
+        },
+        {
             id: 'tree_apple',
             category: 'nature',
             name: 'Macieira',
@@ -714,6 +860,118 @@
                 '....KKKKKKKK....',
                 '......KmmK......',
                 '......KmMK......',
+                '......KmmK......',
+                '.....KKKKKK.....',
+                '................'
+            ]
+        },
+        {
+            id: 'tree_orange',
+            category: 'nature',
+            name: 'Laranjeira',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '....KKKKKKKK....',
+                '..KKHHGGGGHHKK..',
+                '.KHHGGOOGGGGGHK.',
+                'KGGGGGOOGGGGGGGK',
+                'KGGGGGggGGOOGGGK',
+                'KGOOGGggGGOOGGGK',
+                'KGOOGGGGggggGGGK',
+                'KGGGGggggggggGGK',
+                '.KgggeeeeeeegggK',
+                '..KKeeeeeeeeKK..',
+                '....KKKKKKKK....',
+                '......KmmK......',
+                '......KmMK......',
+                '......KmmK......',
+                '.....KKKKKK.....',
+                '................'
+            ]
+        },
+        {
+            id: 'tree_cherry',
+            category: 'nature',
+            name: 'Cerejeira',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '....KKKKKKKK....',
+                '..KKWWrrrrWWKK..',
+                '.KWWrrrrrrrrWWK.',
+                'KrrrrrrWWrrrrrrK',
+                'KrrrrrppppprrrrK',
+                'KrrrpppppppprrrK',
+                'KrrpppppppppprrK',
+                'KppppPPPPPPppppK',
+                '.KPPPPPPPPPPPPK.',
+                '..KKPPPPPPPPKK..',
+                '....KKKKKKKK....',
+                '......KmmK......',
+                '......KmMK......',
+                '......KmmK......',
+                '.....KKKKKK.....',
+                '................'
+            ]
+        },
+        {
+            id: 'tree_palm',
+            category: 'nature',
+            name: 'Coqueiro',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '..KKKK....KKKK..',
+                '.KHHGGKKKKGGHHK.',
+                'KGGGHHGGGGHHGGGK',
+                'KggKKGGGGGGKKggK',
+                '.KK.KggKKggK.KK.',
+                '....KKKmmKKK....',
+                '.....KmmMMK.....',
+                '......KmmK......',
+                '......KMMK......',
+                '.....KmmK.......',
+                '.....KMMK.......',
+                '....KmmK........',
+                '....KMMK........',
+                '...KmmmK........',
+                '...KKKKK........',
+                '................'
+            ]
+        },
+        {
+            id: 'tree_cypress',
+            category: 'nature',
+            name: 'Cipreste',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '.......KK.......',
+                '......KHHK......',
+                '.....KHGGHK.....',
+                '.....KGGGGK.....',
+                '....KHGggGHK....',
+                '....KGGggGGK....',
+                '....KGGggGGK....',
+                '....KGgeegGK....',
+                '....KGgeegGK....',
+                '....KGgeegGK....',
+                '.....KgeegK.....',
+                '.....KeeeeK.....',
+                '......KKKK......',
                 '......KmmK......',
                 '.....KKKKKK.....',
                 '................'
@@ -776,9 +1034,9 @@
             ]
         },
         {
-            id: 'flowers',
+            id: 'logs',
             category: 'nature',
-            name: 'Flores',
+            name: 'Troncos',
             behavior: 'prop',
             w: 1, h: 1,
             countsAsFilled: true,
@@ -786,20 +1044,20 @@
             palette: P,
             matrix: [
                 '................',
-                '..KK........KK..',
-                '.KrrK......KWWK.',
-                '.KrYK......KWYK.',
-                '..KK...KK...KK..',
-                '..gg..KppK..gg..',
-                '.....KppYpK.....',
-                '......KppK......',
-                '...KK..gg..KK...',
-                '..KWWK....KrrK..',
-                '..KWYK....KrYK..',
-                '...KK..gg..KK...',
-                '...gg......gg...',
-                '....ggg..ggg....',
+                '..KKKKKKKKKKKK..',
+                '.KTTMMMMMMMMMMK.',
+                '.KTtMMMMMMMMMMK.',
+                '.KTTmmmmmmmmmmK.',
+                '..KKKKKKKKKKKK..',
                 '................',
+                '.KKKKKKKKKKKKKK.',
+                'KTTMMMMMMMMMMMMK',
+                'KTtMMMMMMMMMMMMK',
+                'KTTmmmmmmmmmmmmK',
+                '.KKKKKKKKKKKKKK.',
+                '...KKKKKKKKKK...',
+                '..KTTmmmmmmmmK..',
+                '...KKKKKKKKKK...',
                 '................'
             ]
         },
@@ -916,9 +1174,149 @@
             ]
         },
         {
-            id: 'logs',
+            id: 'crop_carrot',
             category: 'nature',
-            name: 'Troncos',
+            name: 'Cenouras',
+            behavior: 'farmland',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '..gHg......gHg..',
+                '..ggg......ggg..',
+                '.KOOOK....KOOOK.',
+                '..KOK......KOK..',
+                '...K........K...',
+                '................',
+                '......gHg.......',
+                '......ggg.......',
+                '.....KOOOK......',
+                '......KOK.......',
+                '..gHg..K...gHg..',
+                '..ggg......ggg..',
+                '.KOOOK....KOOOK.',
+                '..KOK......KOK..',
+                '...K........K...',
+                '................'
+            ]
+        },
+        {
+            id: 'crop_corn',
+            category: 'nature',
+            name: 'Milho',
+            behavior: 'farmland',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '..gKYKg..gKYKg..',
+                '.ggKYKggggKYKgg.',
+                '..gKYKg..gKYKg..',
+                '..ggGgg..ggGgg..',
+                '...ggg....ggg...',
+                '................',
+                '................',
+                '..gKYKg..gKYKg..',
+                '.ggKYKggggKYKgg.',
+                '..gKYKg..gKYKg..',
+                '..ggGgg..ggGgg..',
+                '...ggg....ggg...',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'crop_lettuce',
+            category: 'nature',
+            name: 'Alface',
+            behavior: 'farmland',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '.KKKKK....KKKKK.',
+                'KHHGHHK..KHHGHHK',
+                'KHGGGHK..KHGGGHK',
+                'KggGggK..KggGggK',
+                '.KKKKK....KKKKK.',
+                '................',
+                '................',
+                '.KKKKK....KKKKK.',
+                'KHHGHHK..KHHGHHK',
+                'KHGGGHK..KHGGGHK',
+                'KggGggK..KggGggK',
+                '.KKKKK....KKKKK.',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'crop_strawberry',
+            category: 'nature',
+            name: 'Morangos',
+            behavior: 'farmland',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '..ggg......ggg..',
+                '.KggGK....KggGK.',
+                'KRYRRYK..KRYRRYK',
+                '.KRRRK....KRRRK.',
+                '..KKK......KKK..',
+                '................',
+                '................',
+                '..ggg......ggg..',
+                '.KggGK....KggGK.',
+                'KRYRRYK..KRYRRYK',
+                '.KRRRK....KRRRK.',
+                '..KKK......KKK..',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'crop_sunflower',
+            category: 'nature',
+            name: 'Girassóis',
+            behavior: 'farmland',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '..KKK......KKK..',
+                '.KYYYK....KYYYK.',
+                'KYmKmYK..KYmKmYK',
+                '.KYYYK....KYYYK.',
+                '..KKK......KKK..',
+                '...gg......gg...',
+                '..ggG......ggG..',
+                '...gg......gg...',
+                '......KKK.......',
+                '.....KYYYK......',
+                '....KYmKmYK.....',
+                '.....KYYYK......',
+                '......KKK.......',
+                '.......gg.......',
+                '......ggG.......',
+                '................'
+            ]
+        },
+        {
+            id: 'flowers',
+            category: 'nature',
+            name: 'Flores',
             behavior: 'prop',
             w: 1, h: 1,
             countsAsFilled: true,
@@ -926,20 +1324,104 @@
             palette: P,
             matrix: [
                 '................',
-                '..KKKKKKKKKKKK..',
-                '.KTTMMMMMMMMMMK.',
-                '.KTtMMMMMMMMMMK.',
-                '.KTTmmmmmmmmmmK.',
-                '..KKKKKKKKKKKK..',
+                '..KK........KK..',
+                '.KrrK......KWWK.',
+                '.KrYK......KWYK.',
+                '..KK...KK...KK..',
+                '..gg..KppK..gg..',
+                '.....KppYpK.....',
+                '......KppK......',
+                '...KK..gg..KK...',
+                '..KWWK....KrrK..',
+                '..KWYK....KrYK..',
+                '...KK..gg..KK...',
+                '...gg......gg...',
+                '....ggg..ggg....',
                 '................',
-                '.KKKKKKKKKKKKKK.',
-                'KTTMMMMMMMMMMMMK',
-                'KTtMMMMMMMMMMMMK',
-                'KTTmmmmmmmmmmmmK',
-                '.KKKKKKKKKKKKKK.',
-                '...KKKKKKKKKK...',
-                '..KTTmmmmmmmmK..',
-                '...KKKKKKKKKK...',
+                '................'
+            ]
+        },
+        {
+            id: 'tulips',
+            category: 'nature',
+            name: 'Tulipas',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '..K.K......K.K..',
+                '.KRRRK....KYYYK.',
+                '.KRRRK....KYYYK.',
+                '..KKK......KKK..',
+                '...g...K.K..g...',
+                '..gg..KOOOK.gg..',
+                '...g..KOOOK.g...',
+                '.......KKK......',
+                '..K.K...g..K.K..',
+                '.KYYYK.gg.KRRRK.',
+                '.KYYYK..g.KRRRK.',
+                '..KKK......KKK..',
+                '...gg......gg...',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'lavender',
+            category: 'nature',
+            name: 'Lavanda',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '..KpK..KpK..KpK.',
+                '.KpPpKKpPpKKpPpK',
+                '.KPPPKKPPPKKPPPK',
+                '..KpK..KpK..KpK.',
+                '...g....g....g..',
+                '..gg...gg...gg..',
+                '................',
+                '....KpK...KpK...',
+                '...KpPpK.KpPpK..',
+                '...KPPPK.KPPPK..',
+                '....KpK...KpK...',
+                '.....g.....g....',
+                '....ggg...ggg...',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'roses',
+            category: 'nature',
+            name: 'Rosas',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '....KKKKKKKK....',
+                '..KKggRRRRggKK..',
+                '.KggRRdRRdRRggK.',
+                'KggRRddRRddRRggK',
+                'KggGGRRRRRRGGggK',
+                'KgeggRRdRRdggegK',
+                'KgeegRRRRRRgeegK',
+                '.KgeeeggggeeegK.',
+                '..KKeeeeeeeeKK..',
+                '....KKKKKKKK....',
+                '................',
+                '................',
+                '................',
+                '................',
                 '................'
             ]
         },
@@ -971,15 +1453,360 @@
                 '................'
             ]
         },
+        {
+            id: 'sheep',
+            category: 'nature',
+            name: 'Ovelha',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '....KKKKKKKK....',
+                '..KKWWWWWWWWKK..',
+                '.KWWCCCCCCCCWWK.',
+                'KKKWWWWWWWWWWWWK',
+                'KDKWWCCCCCCCCWWK',
+                'KDKWWWWWWWWWWWWK',
+                '.KKKKKKKKKKKKKK.',
+                '...KDK....KDK...',
+                '...KDK....KDK...',
+                '...KKK....KKK...',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'pig',
+            category: 'nature',
+            name: 'Porquinho',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '...KK......KK...',
+                '..KrrKKKKKKrrK..',
+                '.KrrrrrrrrrrrrK.',
+                'KrrKrrrrrrrrrrrK',
+                'KRRrrrrrrrrrrrrK',
+                'KRRrrrrrrrrrrrrK',
+                '.KKKKKKKKKKKKKK.',
+                '...KrrK..KrrK...',
+                '...KrrK..KrrK...',
+                '...KKKK..KKKK...',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'chicken',
+            category: 'nature',
+            name: 'Galinha',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '......KKK.......',
+                '.....KRRRK......',
+                '....KWWWWWK.....',
+                '...KWKWWWWWK....',
+                '..KOOWWWWWWWK...',
+                '...KKWWWWWWWWK..',
+                '....KWWssssWWK..',
+                '.....KWWWWWWK...',
+                '......KKKKKK....',
+                '......KO..OK....',
+                '.....KKO..OKK...',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'horse',
+            category: 'nature',
+            name: 'Cavalinho',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '..KK............',
+                '.KmmK...........',
+                'KMMmmK..........',
+                'KMkMMKKKKKKKK...',
+                'KMMMMMMmmmmMMK..',
+                '.KKMMMMMMMMMMmK.',
+                '...KMMMMMMMMMMmK',
+                '...KMMMMMMMMKmmK',
+                '...KKKKKKKKKKmmK',
+                '...KmmK..KmmK...',
+                '...KmmK..KmmK...',
+                '...KDDK..KDDK...',
+                '...KKKK..KKKK...',
+                '................',
+                '................'
+            ]
+        },
 
         /* ====================================================================
-           4. LAZER & CIDADE (8 ITENS)
+           4. VEÍCULOS (8 ITENS — URBANOS SOBRE ASFALTO + RURAIS SOBRE TERRA/GRAMA)
+           ==================================================================== */
+        {
+            id: 'car_red',
+            category: 'vehicles',
+            name: 'Carro Verm.',
+            behavior: 'prop',
+            base: 'asphalt',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '....KKKKKKKK....',
+                '...KRRRRRRRRK...',
+                '..KRLLLLLLLLRK..',
+                '.KRRLLLLLLLLRRK.',
+                'KRRRRRRRRRRRRRRK',
+                'KYRRRRRRRRRRRRRK',
+                'KRRRRRRRRRRRRRRK',
+                'KNNKKKKKKKKKKNNK',
+                'KNNK........KNNK',
+                '.KK..........KK.',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'car_blue',
+            category: 'vehicles',
+            name: 'Carro Azul',
+            behavior: 'prop',
+            base: 'asphalt',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '....KKKKKKKK....',
+                '...KBBBBBBBBK...',
+                '..KBLLLLLLLLBK..',
+                '.KBBLLLLLLLLBBK.',
+                'KBBBBBBBBBBBBBBK',
+                'KYBBBBBBBBBBBBBK',
+                'KBBBBBBBBBBBBBBK',
+                'KNNKKKKKKKKKKNNK',
+                'KNNK........KNNK',
+                '.KK..........KK.',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'taxi',
+            category: 'vehicles',
+            name: 'Táxi',
+            behavior: 'prop',
+            base: 'asphalt',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '......KKKK......',
+                '....KKYYYYKK....',
+                '...KYYYYYYYYK...',
+                '..KYLLLLLLLLYK..',
+                '.KYYLLLLLLLLYYK.',
+                'KYYYYYYYYYYYYYYK',
+                'KWYKYKYKYKYKYKYK',
+                'KYYYYYYYYYYYYYYK',
+                'KNNKKKKKKKKKKNNK',
+                'KNNK........KNNK',
+                '.KK..........KK.',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'police_car',
+            category: 'vehicles',
+            name: 'Viatura',
+            behavior: 'prop',
+            base: 'asphalt',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '.....KKKKKK.....',
+                '....KRRBBKK.....',
+                '...KWWWWWWWWK...',
+                '..KWLLLLLLLLWK..',
+                '.KWWLLLLLLLLWWK.',
+                'KDDDDWWWWWWDDDDK',
+                'KYDDDWWBBWWDDDDK',
+                'KDDDDWWWWWWDDDDK',
+                'KNNKKKKKKKKKKNNK',
+                'KNNK........KNNK',
+                '.KK..........KK.',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'bus',
+            category: 'vehicles',
+            name: 'Ônibus',
+            behavior: 'prop',
+            base: 'asphalt',
+            w: 2, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '..KKKKKKKKKKKKKKKKKKKK..',
+                '.KYYYYYYYYYYYYYYYYYYYYK.',
+                '.KYLLKLLKLLKLLKLLKLLYYK.',
+                '.KYLLKLLKLLKLLKLLKLLYYK.',
+                '.KYYYYYYYYYYYYYYYYYYYYK.',
+                '.KOOOOOOOOOOOOOOOOOOOOK.',
+                '.KYYYYYYYYYYYYYYYYYYWYK.',
+                '.KKKKKKKKKKKKKKKKKKKKKK.',
+                '...KNNK..........KNNK...',
+                '...KNNK..........KNNK...',
+                '....KK............KK....',
+                '........................'
+            ]
+        },
+        {
+            id: 'tractor',
+            category: 'vehicles',
+            name: 'Trator',
+            behavior: 'prop',
+            base: 'path',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '......KKKKKK....',
+                '......KGGGGK....',
+                '...K..KGLLGK....',
+                '...K..KGLLGK....',
+                '..KKKKKKKKGK....',
+                '.KGGGGGGGGGK....',
+                '.KGGggggGGGK....',
+                '.KGGGGGGKKKKK...',
+                '.KNNKKK.KNNNK...',
+                '.KNNK...KNNNK...',
+                '..KK....KNNNK...',
+                '.........KKK....',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'pickup_rural',
+            category: 'vehicles',
+            name: 'Caminhonete',
+            behavior: 'prop',
+            base: 'path',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '....KKKKKK......',
+                '...KOOOOOOK.....',
+                '..KOLLLLLOKKKKK.',
+                '.KOOLLLLLOKTTTK.',
+                'KOOOOOOOOOKTTTK.',
+                'KYOOOOOOOOOOOOOK',
+                'KOOOOOOOOOOOOOOK',
+                'KNNKKKKKKKKKKNNK',
+                'KNNK........KNNK',
+                '.KK..........KK.',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'hay_cart',
+            category: 'vehicles',
+            name: 'Carroça',
+            behavior: 'prop',
+            base: 'grass',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '....KKKKKKKK....',
+                '...KYYYYYYYYK...',
+                '..KYYTTTTTTYYK..',
+                '.KKKKKKKKKKKKKK.',
+                '.KMMMMMMMMMMMMK.',
+                '.KmTTTTTTTTTTmK.',
+                'KKMMMMMMMMMMMMK.',
+                '.KKKKKKKKKKKKKK.',
+                '...KmmK..KmmK...',
+                '...KmMK..KmMK...',
+                '....KK....KK....',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+
+        /* ====================================================================
+           5. LAZER & CIDADE (15 ITENS — INCLUI CERCAS AUTO-CONECTÁVEIS)
            ==================================================================== */
         {
             id: 'fence',
             category: 'decor',
             name: 'Cerca',
-            behavior: 'prop',
+            behavior: 'fence',
+            fenceStyle: 'wood',
             w: 1, h: 1,
             countsAsFilled: true,
             spawns: null,
@@ -1007,7 +1834,8 @@
             id: 'fence_white',
             category: 'decor',
             name: 'Cerca Branca',
-            behavior: 'prop',
+            behavior: 'fence',
+            fenceStyle: 'white',
             w: 1, h: 1,
             countsAsFilled: true,
             spawns: null,
@@ -1060,6 +1888,64 @@
             ]
         },
         {
+            id: 'traffic_light',
+            category: 'decor',
+            name: 'Semáforo',
+            behavior: 'prop',
+            base: 'sidewalk',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '.....KKKKKK.....',
+                '....KDDDDDDK....',
+                '....KDKRRKDK....',
+                '....KDDDDDDK....',
+                '....KDKYYKDK....',
+                '....KDDDDDDK....',
+                '....KDKGGKDK....',
+                '....KDDDDDDK....',
+                '.....KKKKKK.....',
+                '.......SS.......',
+                '.......SS.......',
+                '.......SS.......',
+                '......KSSK......',
+                '.....KDDDDK.....',
+                '.....KKKKKK.....',
+                '................'
+            ]
+        },
+        {
+            id: 'hydrant',
+            category: 'decor',
+            name: 'Hidrante',
+            behavior: 'prop',
+            base: 'sidewalk',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '................',
+                '......KKKK......',
+                '.....KRRRRK.....',
+                '....KKKKKKKK....',
+                '...KRRRRRRRRK...',
+                '....KRRRRRRK....',
+                '...KRRrRRrRRK...',
+                '....KRRRRRRK....',
+                '....KRRRRRRK....',
+                '....KddddddK....',
+                '...KRRRRRRRRK...',
+                '...KKKKKKKKKK...',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
             id: 'bench',
             category: 'decor',
             name: 'Banco',
@@ -1084,6 +1970,34 @@
                 '..KDDK....KDDK..',
                 '..KKKK....KKKK..',
                 '................',
+                '................'
+            ]
+        },
+        {
+            id: 'picnic_table',
+            category: 'decor',
+            name: 'Piquenique',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '..KKKKKKKKKKKK..',
+                '..KTTTTTTTTTTK..',
+                '..KKKKKKKKKKKK..',
+                '................',
+                '.KKKKKKKKKKKKKK.',
+                'KTTTTTTTTTTTTTTK',
+                'KMMMMWRWRWRMMMMK',
+                'KMMMMRWRWRWMMMMK',
+                'KMMMMMMMMMMMMMMK',
+                '.KKKKKKKKKKKKKK.',
+                '................',
+                '..KKKKKKKKKKKK..',
+                '..KTTTTTTTTTTK..',
+                '..KKKKKKKKKKKK..',
                 '................'
             ]
         },
@@ -1116,10 +2030,124 @@
             ]
         },
         {
+            id: 'fountain',
+            category: 'decor',
+            name: 'Chafariz',
+            behavior: 'prop',
+            base: 'plaza',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '......KKKK......',
+                '.....KLLLLK.....',
+                '....KLLWWLLK....',
+                '.....KBBBBK.....',
+                '...KKssssssKK...',
+                '..KssBBBBBBssK..',
+                '.KsBBLLLLLLBBsK.',
+                '.KsBBBBWWBBBBsK.',
+                '.KsBBBBBBBBBBsK.',
+                '.KssBBBBBBBBssK.',
+                '..KSSSSSSSSSSK..',
+                '..KssSSssSSssK..',
+                '...KDDDDDDDDK...',
+                '....KKKKKKKK....',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'tent',
+            category: 'decor',
+            name: 'Barraca Camp',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '.......KK.......',
+                '......KOOK......',
+                '.....KOOOOK.....',
+                '....KOOYYOOK....',
+                '...KOOOYYOOOK...',
+                '..KOOOOYYOOOOK..',
+                '.KOOOOOYYOOOOOK.',
+                '.KOOOOOKKOOOOOK.',
+                'KOOOOOKDDKOOOOOK',
+                'KOOOOOKDDKOOOOOK',
+                'KOOOOOKDDKOOOOOK',
+                'KKKKKKKKKKKKKKKK',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'campfire',
+            category: 'decor',
+            name: 'Fogueira',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '................',
+                '.......KK.......',
+                '......KYYK......',
+                '.....KOYYOK.....',
+                '....KOOYYOOK....',
+                '....KROYYORK....',
+                '....KROOOORK....',
+                '.....KRRRRK.....',
+                '...KKmmKKmmKK...',
+                '..KmmMMmmMMmmK..',
+                '..KKKKKKKKKKKK..',
+                '..KsSSssssSSsK..',
+                '...KDDDDDDDDK...',
+                '....KKKKKKKK....',
+                '................',
+                '................'
+            ]
+        },
+        {
+            id: 'fruit_stall',
+            category: 'decor',
+            name: 'Feirinha',
+            behavior: 'prop',
+            w: 1, h: 1,
+            countsAsFilled: true,
+            spawns: null,
+            palette: P,
+            matrix: [
+                '.KKKKKKKKKKKKKK.',
+                'KRRWWRRWWRRWWRRK',
+                'KRRWWRRWWRRWWRRK',
+                '.KKKKKKKKKKKKKK.',
+                '..Kmm......mmK..',
+                '..KmmOORRGGmmK..',
+                '..KmmOOYYGGmmK..',
+                '.KKKKKKKKKKKKKK.',
+                '.KTTTTTTTTTTTTK.',
+                '.KMMMMMMMMMMMMK.',
+                '.KmmTTTTTTTTmmK.',
+                '.KKKKKKKKKKKKKK.',
+                '................',
+                '................',
+                '................',
+                '................'
+            ]
+        },
+        {
             id: 'statue',
             category: 'decor',
             name: 'Estátua',
             behavior: 'prop',
+            base: 'plaza',
             w: 2, h: 2,
             countsAsFilled: true,
             spawns: null,
@@ -1154,7 +2182,7 @@
         {
             id: 'fair_stall',
             category: 'decor',
-            name: 'Barraca',
+            name: 'Barraca Festa',
             behavior: 'prop',
             w: 2, h: 1,
             countsAsFilled: true,
@@ -1213,7 +2241,7 @@
         },
 
         /* ====================================================================
-           5. FERRAMENTAS (3 ITENS — countsAsFilled: false)
+           6. FERRAMENTAS (3 ITENS — countsAsFilled: false)
            ==================================================================== */
         {
             id: 'tool_pan',
