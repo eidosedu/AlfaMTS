@@ -54,6 +54,15 @@
     "entry": "arcade/vanguarda-da-ponte/index.html",
     "cost": 5,
     "durationSec": 60
-  }
+  },
+    {
+    "id": "cidadepixel",
+    "title": "Cidade Pixel",
+    "desc": "Construa e expanda sua cidade em pixel art com progresso salvo!",
+    "cost": 10,
+    "durationSec": 90,
+    "entry": "arcade/cidadepixel/index.html"
+    }
+  
   
 ]
