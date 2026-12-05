@@ -30,6 +30,11 @@ const CORE_ASSETS = [
     './arcade/guardiao/index.html',
     './arcade/guardiao/style.css',
     './arcade/guardiao/game.js',
+    './arcade/cidadepixel/index.html',
+    './arcade/cidadepixel/style.css',
+    './arcade/cidadepixel/city-items.js',
+    './arcade/cidadepixel/game.js',
+
     'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js'
 ];
