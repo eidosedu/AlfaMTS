@@ -38,5 +38,22 @@
     "cost": 10,
     "durationSec": 180,
     "entry": "arcade/pradaria/index.html"
+  },
+    {
+    "id": "travessia-capivara",
+    "title": "Travessia da Capivara",
+    "desc": "Atravesse estradas e rios pulando sobre troncos sem ficar para trás.",
+    "entry": "arcade/travessia-da-capivara/index.html",
+    "cost": 7,
+    "durationSec": 60
+  },
+  {
+    "id": "vanguarda-da-ponte",
+    "title": "Vanguarda da Ponte",
+    "desc": "Atire nos portões, quebre barris e lidere sua tropa pela ponte.",
+    "entry": "arcade/vanguarda-da-ponte/index.html",
+    "cost": 5,
+    "durationSec": 60
   }
+  
 ]
