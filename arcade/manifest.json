@@ -31,7 +31,7 @@
     "durationSec": 60,
     "entry": "arcade/guardiao/index.html"
   },
-   {
+  {
     "id": "pradaria",
     "title": "Rei da Pradaria",
     "desc": "Movimente-se e atire nos monstros pela arena. Fique vivo até o tempo acabar",
@@ -39,28 +39,36 @@
     "durationSec": 180,
     "entry": "arcade/pradaria/index.html"
   },
-    {
+  {
     "id": "travessia-capivara",
     "title": "Travessia da Capivara",
     "desc": "Atravesse estradas e rios pulando sobre troncos sem ficar para trás.",
-    "entry": "arcade/travessia-da-capivara/index.html",
     "cost": 7,
-    "durationSec": 60
+    "durationSec": 60,
+    "entry": "arcade/travessia-da-capivara/index.html"
   },
   {
     "id": "vanguarda-da-ponte",
     "title": "Vanguarda da Ponte",
     "desc": "Atire nos portões, quebre barris e lidere sua tropa pela ponte.",
-    "entry": "arcade/vanguarda-da-ponte/index.html",
     "cost": 5,
-    "durationSec": 60
+    "durationSec": 60,
+    "entry": "arcade/vanguarda-da-ponte/index.html"
   },
-    {
+  {
     "id": "cidadepixel",
     "title": "Cidade Pixel",
     "desc": "Construa e expanda sua cidade em pixel art com progresso salvo!",
     "cost": 10,
     "durationSec": 90,
     "entry": "arcade/cidadepixel/index.html"
-    },
+  },
+  {
+    "id": "engenhoca",
+    "title": "Engenhoca",
+    "desc": "Monte e teste mecanismos criativos para resolver desafios!",
+    "cost": 5,
+    "durationSec": 60,
+    "entry": "arcade/engenhoca/index.html"
+  }
 ]
