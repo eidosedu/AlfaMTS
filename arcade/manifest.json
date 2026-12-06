@@ -64,14 +64,12 @@
     "entry": "arcade/cidadepixel/index.html"
     },
   {
-  "name": "Engenhoca",
-  "short_name": "Engenhoca",
-  "start_url": "./index.html",
-  "display": "fullscreen",
-  "orientation": "landscape",
-  "background_color": "#EFE7DA",
-  "theme_color": "#EFE7DA",
-  "icons": []
-  }
+  "id": "Engenhoca",
+  "title": "Engenhoca",
+  "desc": Monte sua engenhoca,
+   "cost": 6,
+  "durationSec": 80,
+  "entry": "arcade/engenhoca/index.html"
+  },
   
 ]
