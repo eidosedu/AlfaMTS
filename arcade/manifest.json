@@ -66,7 +66,7 @@
   {
   "id": "Engenhoca",
   "title": "Engenhoca",
-  "desc": Monte sua engenhoca,
+  "desc": "Monte sua engenhoca",
    "cost": 6,
   "durationSec": 80,
   "entry": "arcade/engenhoca/index.html"
