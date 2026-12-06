@@ -62,7 +62,16 @@
     "cost": 10,
     "durationSec": 90,
     "entry": "arcade/cidadepixel/index.html"
-    }
-  
+    },
+  {
+  "name": "Engenhoca",
+  "short_name": "Engenhoca",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#EFE7DA",
+  "theme_color": "#EFE7DA",
+  "icons": []
+  }
   
 ]
