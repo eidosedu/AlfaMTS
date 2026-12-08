@@ -1,6 +1,6 @@
 /* ============================================================================
-   ALFAMTS - FOLHA DE ESTILOS PRINCIPAL (style.css — v3.1.0)
-   DESIGN SYSTEM TÁTIL 3D FLAT • ÍCONES WEBP • CABEÇALHOS LIMPOS • BARRA CONTÍNUA
+   ALFAMTS - FOLHA DE ESTILOS PRINCIPAL (style.css — v3.3.0)
+   DESIGN SYSTEM TÁTIL 3D FLAT • BOTTOM SHEET HORIZONTAL ABA • SELOS DE STATUS
    ORGANIZADO EM 10 SEÇÕES NUMERADAS PARA MANUTENÇÃO RÁPIDA
    ============================================================================ */
 
@@ -36,6 +36,9 @@
     --warning: #FFC800;
     --warning-dark: #D97706;
     --warning-light: #FFFBEB;
+    --slate: #64748B;
+    --slate-dark: #475569;
+    --slate-light: #F1F5F9;
     --radius-lg: 22px;
     --radius-md: 16px;
     --shadow-soft: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
@@ -1083,11 +1086,66 @@ html, body {
     box-shadow: 0 6px 14px rgba(15, 23, 42, 0.15);
 }
 
-/* Card Consolidado (Branco limpo com acento verde) */
+/* Card Consolidado (Estabilidade Real Multi-Sessão) */
 .phase-card.mastered {
     border-color: #86EFAC;
     border-bottom: 5px solid var(--success);
     background: #FFFFFF;
+}
+
+/* Card Domínio Prévio (mastered_pretest — selo próprio sem simular retenção multi-dia) */
+.phase-card.mastered-pretest {
+    border-color: #7DD3FC;
+    border-bottom: 5px solid var(--primary-dark);
+    background: #F8FDFF;
+}
+
+/* Card com Sonda de Manutenção Recomendada (14+ dias) */
+.phase-card.maintenance-due {
+    border-color: #FCD34D;
+    border-bottom: 5px solid var(--warning-dark);
+}
+
+/* Selos Discretos de Status Científico no Rodapé dos Cartões e Relatórios */
+.status-badge-pretest {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    border: 1.5px solid #7DD3FC;
+    font-size: 0.7rem;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.status-badge-maintenance {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1.5px solid #F59E0B;
+    font-size: 0.68rem;
+    font-weight: 900;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.fluency-slow-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #FFFBEB;
+    color: #B45309;
+    border: 1px solid #FCD34D;
+    font-size: 0.7rem;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 999px;
 }
 
 /* Card Bloqueado */
@@ -1202,6 +1260,8 @@ html, body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
 .days-dots { display: flex; gap: 6px; align-items: center; }
@@ -1350,10 +1410,10 @@ html, body {
 }
 
 /* ============================================================================
-   7. ARENA DE INTERVENÇÃO (BARRA CONTÍNUA + ESTRELA 44px, PEÇAS 3D E DOCK)
+   7. ARENA DE INTERVENÇÃO (BARRA CONTÍNUA + ESTRELA 44px, PEÇAS 3D E BOTTOM SHEET ABA)
    ============================================================================ */
 #screen-game {
-    padding: 14px 24px 16px 24px;
+    padding: 14px 24px 28px 24px;
     justify-content: space-between;
     position: relative;
 }
@@ -2168,62 +2228,276 @@ html, body {
     border-bottom-width: 2px;
 }
 
-/* Dock do Mediador 3D Tátil */
-.aba-mediation-dock {
-    width: 100%;
-    max-width: 700px;
-    margin: 0 auto;
-    background: rgba(255, 255, 255, 0.94);
+/* ============================================================================
+   BOTTOM SHEET HORIZONTAL DE MEDIAÇÃO ABA (v3.3.0 — FLAT 3D TÁTIL)
+   ============================================================================ */
+.aba-bottom-sheet {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(96vw, 860px);
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border: 2px solid var(--border);
-    border-bottom: 4px solid var(--border);
-    border-radius: 22px;
-    padding: 10px 18px;
+    border-bottom: none;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 -12px 32px rgba(15, 23, 42, 0.16);
+    z-index: 85;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    flex-shrink: 0;
-    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    flex-direction: column;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.aba-mediation-dock.dock-locked-mode {
-    padding-bottom: 18px;
-    border-style: dashed;
-    border-color: #94A3B8;
+/* Estado Recolhido: apenas a alça discreta na borda inferior (arena 100% limpa) */
+.aba-bottom-sheet.collapsed {
+    width: 148px;
+    background: rgba(255, 255, 255, 0.88);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.1);
 }
 
-.dock-label { font-size: 0.92rem; font-weight: 900; color: var(--text); }
-.dock-buttons { display: flex; gap: 12px; align-items: center; }
+.aba-bottom-sheet.collapsed .aba-sheet-body {
+    display: none;
+}
 
-.btn-aba {
-    border: 2px solid transparent;
-    border-bottom-width: 5px;
-    border-radius: 16px;
-    width: 64px;
-    height: 54px;
-    font-size: 1.3rem;
-    font-weight: 900;
-    color: #FFFFFF;
-    cursor: pointer;
+.aba-sheet-handle {
+    width: 100%;
+    height: 30px;
+    border: none;
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.12s ease, border-bottom-width 0.12s ease;
+    gap: 8px;
+    cursor: pointer;
+    padding: 0 14px;
     touch-action: none;
 }
 
-.btn-aba:active {
+.aba-handle-pill {
+    width: 52px;
+    height: 6px;
+    border-radius: 999px;
+    background: #94A3B8;
+    transition: background 0.16s ease, width 0.16s ease;
+}
+
+.aba-sheet-handle:hover .aba-handle-pill,
+.aba-sheet-handle.dock-btn-armed .aba-handle-pill {
+    background: var(--primary);
+    width: 68px;
+}
+
+.aba-handle-lock {
+    color: var(--text-light);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.aba-sheet-body {
+    padding: 2px 14px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Faixa superior de modificadores táteis + fixar/recolher */
+.aba-modifiers-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid var(--border-soft);
+}
+
+.aba-toggle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 11px 5px 7px;
+    border-radius: 999px;
+    background: #F8FAFC;
+    border: 1.5px solid var(--border);
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.aba-toggle-chip input {
+    display: none;
+}
+
+.aba-switch-track {
+    width: 34px;
+    height: 20px;
+    border-radius: 999px;
+    background: #CBD5E1;
+    position: relative;
+    transition: background 0.18s ease;
+    flex-shrink: 0;
+}
+
+.aba-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+    transition: transform 0.18s ease;
+}
+
+.aba-toggle-chip input:checked + .aba-switch-track {
+    background: var(--warning-dark);
+}
+
+.aba-toggle-chip input:checked + .aba-switch-track .aba-switch-thumb {
+    transform: translateX(14px);
+}
+
+.aba-toggle-chip:has(input:checked) {
+    background: #FFFBEB;
+    border-color: var(--warning-dark);
+    color: #92400E;
+}
+
+.aba-sheet-utils {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.aba-util-btn {
+    width: 34px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    border-bottom: 3px solid var(--border);
+    background: #F8FAFC;
+    color: var(--text-light);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.aba-util-btn:active {
+    transform: translateY(1px);
+    border-bottom-width: 1.5px;
+}
+
+.aba-util-btn.pinned,
+.aba-util-btn[aria-pressed="true"] {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    border-bottom-color: var(--primary-dark);
+    color: var(--primary-dark);
+}
+
+/* Zona Horizontal Principal (Lado a Lado, sem virar lista vertical) */
+.aba-actions-row {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.aba-actions-row::-webkit-scrollbar { display: none; }
+
+.aba-zone {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex: 1;
+}
+
+.aba-zone-divider {
+    width: 2px;
+    background: var(--border-soft);
+    border-radius: 2px;
+    margin: 4px 0;
+    flex-shrink: 0;
+}
+
+.aba-btn {
+    flex: 1;
+    min-width: 66px;
+    min-height: 62px;
+    padding: 7px 6px 6px 6px;
+    border-radius: 16px;
+    border: 2px solid transparent;
+    border-bottom-width: 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    color: #FFFFFF;
+    transition: transform 0.1s ease, border-bottom-width 0.1s ease, filter 0.12s ease;
+}
+
+.aba-btn:hover { filter: brightness(1.04); }
+.aba-btn:active {
     transform: translateY(3px);
     border-bottom-width: 2px;
 }
 
-.btn-aba.indep { background: var(--success); border-color: var(--success-dark); }
-.btn-aba.dica { background: var(--warning); border-color: var(--warning-dark); color: #FFFFFF; }
-.btn-aba.erro { background: var(--danger); border-color: var(--danger-dark); }
-.btn-aba.undo { background: #F1F5F9; border-color: #CBD5E1; color: var(--text); width: 52px; }
-.btn-aba.dock-btn-armed {
-    box-shadow: 0 0 0 5px rgba(28, 176, 246, 0.38);
-    filter: brightness(1.06);
+.aba-btn strong {
+    font-size: 0.96rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.2px;
+}
+
+.aba-btn span {
+    font-size: 0.64rem;
+    font-weight: 800;
+    opacity: 0.92;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* Cores Semânticas Suaves Flat 3D */
+.aba-btn-i {
+    background: var(--success);
+    border-color: var(--success-dark);
+}
+
+.aba-btn-nr {
+    background: var(--slate);
+    border-color: var(--slate-dark);
+}
+
+.aba-btn-n {
+    background: var(--danger);
+    border-color: var(--danger-dark);
+}
+
+.aba-btn-undo {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+    color: var(--text);
+}
+
+.aba-btn-prompt {
+    background: #F59E0B;
+    border-color: #B45309;
+    color: #FFFFFF;
 }
 
 /* Microfone (STT) */
@@ -3569,4 +3843,13 @@ textarea {
     .manual-reader-body { padding: 18px; }
     .print-studio-workspace { flex-direction: column; height: auto; overflow: visible; }
     .print-studio-sidebar { width: 100%; }
+
+    /* Bottom Sheet ABA compacto em telas menores (mantém layout horizontal em 2 faixas) */
+    .aba-bottom-sheet:not(.collapsed) { width: 98vw; }
+    .aba-sheet-body { padding: 2px 10px 10px 10px; gap: 8px; }
+    .aba-actions-row { flex-direction: column; gap: 7px; }
+    .aba-zone-divider { display: none; }
+    .aba-btn { min-width: 56px; min-height: 52px; padding: 5px 4px; border-radius: 13px; }
+    .aba-btn strong { font-size: 0.88rem; }
+    .aba-btn span { font-size: 0.6rem; }
 }
