@@ -3853,3 +3853,271 @@ textarea {
     .aba-btn strong { font-size: 0.88rem; }
     .aba-btn span { font-size: 0.6rem; }
 }
+
+/* ============================================================================
+   11. PACOTE 3 (v3.5.0) — 6 EIXOS, FILA PEI, ROTAS, AQUECIMENTO E MICRO-FICHAS
+   ============================================================================ */
+.header-store-btn {
+    background: #FFFBEB;
+    border-color: #FCD34D;
+    border-bottom-color: var(--warning-dark);
+    color: #92400E;
+}
+
+.axes-bottom-nav {
+    gap: 6px;
+    padding: 7px 10px 9px 10px;
+}
+
+.axes-bottom-nav .bottom-nav-btn {
+    max-width: 132px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+    gap: 6px;
+}
+
+/* Subtítulo de agrupamento dentro de cada Eixo Funcional */
+.axis-section-divider {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    margin-bottom: -4px;
+    padding: 4px 2px;
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+}
+
+.axis-section-divider::after {
+    content: "";
+    flex: 1;
+    height: 1.5px;
+    background: rgba(255, 255, 255, 0.35);
+    border-radius: 2px;
+}
+
+/* Badges superiores nos cartões (Eixo, PEI e Pré-requisito pendente) */
+.card-top-badges {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+}
+
+.card-axis-chip {
+    font-size: 0.64rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #F1F5F9;
+    color: #334155;
+    letter-spacing: 0.3px;
+}
+
+.card-pei-chip {
+    font-size: 0.64rem;
+    font-weight: 900;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+}
+
+.card-prereq-chip {
+    font-size: 0.64rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FDE68A;
+}
+
+.phase-card.is-current-card .card-axis-chip,
+.phase-card.is-current-card .card-pei-chip {
+    background: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+}
+
+.phase-card.is-current-card .card-prereq-chip {
+    background: rgba(255, 251, 235, 0.92);
+    color: #92400E;
+}
+
+/* Badge AQUECIMENTO na arena */
+.warmup-badge-pill {
+    background: #ECFDF5;
+    border: 1.5px solid #10B981;
+    color: #065F46;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 0.4px;
+    box-shadow: var(--shadow-card);
+}
+
+/* Micro-pulso +1 no contador de moedas (esquema CRF / FR / VR) */
+.token-micro-float {
+    position: absolute;
+    top: -12px;
+    right: -6px;
+    background: var(--success);
+    color: #FFFFFF;
+    font-size: 0.76rem;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+    transition: opacity 0.22s ease, transform 0.35s ease;
+    text-shadow: none;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.22);
+}
+
+.token-micro-float.show {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.06);
+}
+
+/* Seletor obrigatório de Rota no Modal de Alunos */
+.route-picker-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.route-picker-btn {
+    background: #F8FAFC;
+    border: 2px solid var(--border);
+    border-bottom: 4px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease, transform 0.1s ease;
+}
+
+.route-picker-btn strong {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 900;
+    color: var(--text);
+}
+
+.route-picker-btn span {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-light);
+    margin-top: 2px;
+}
+
+.route-picker-btn.active {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    border-bottom-color: var(--primary-dark);
+}
+
+.route-picker-btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+}
+
+/* Modal Gerenciador da Fila do Dia (PEI) */
+.dq-current-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 36vh;
+    overflow-y: auto;
+    margin-bottom: 14px;
+    padding-right: 4px;
+}
+
+.dq-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #F8FAFC;
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+}
+
+.dq-item-order {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.dq-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.dq-mini-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    border: 1.5px solid var(--border);
+    background: #FFFFFF;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.dq-mini-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.dq-mini-btn.danger {
+    background: #FEE2E2;
+    border-color: #FECACA;
+    color: var(--danger);
+}
+
+.dq-add-panel {
+    background: #F8FAFC;
+    border: 1.5px dashed var(--border);
+    border-radius: 14px;
+    padding: 12px;
+}
+
+@media (max-width: 960px) {
+    .axes-bottom-nav {
+        gap: 4px;
+        padding: 6px 6px 8px 6px;
+    }
+    .axes-bottom-nav .bottom-nav-btn {
+        max-width: 56px;
+        height: 46px;
+        padding: 0;
+    }
+    .dq-add-panel > div:last-child {
+        grid-template-columns: 1fr;
+    }
+}
