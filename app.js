@@ -436,153 +436,69 @@ function hasValidVisualRepresentation(wordKey) {
 }
 
 /* ============================================================================
-   5. ESTADO GLOBAL, 4 GEARS DO SILABÁRIO, AVATAR E MULTI-TENANT (v3.3.0)
+   5. ESTADO GLOBAL, 6 EIXOS, DUAS ROTAS, FILA PEI, AVATAR E MULTI-TENANT (v3.5.0)
    ============================================================================ */
 let activeRole = 'ANALYST';
 let pendingTrailAnimation = null;
 
-const FALLBACK_TYPO_GEN_MODULE = {
-    id: 'EX_TYPO_GEN',
-    code: 'EX.5',
-    level: 'EXTRAS',
-    title: 'Generalização Tipográfica',
-    desc: 'Transferência de controle entre Bastão Maiúscula, imprensa minúscula e Cursiva.',
-    engine: 'MULTIMTS',
-    subType: 'TYPO_GEN_MM'
-};
+function getEffectiveFunctionalAxes() {
+    if (typeof FUNCTIONAL_AXES !== 'undefined' && Array.isArray(FUNCTIONAL_AXES) && FUNCTIONAL_AXES.length > 0) {
+        return FUNCTIONAL_AXES;
+    }
+    return [
+        { id: 'EIXO_BASE',     num: 1, shortTitle: 'Base',     title: 'Base & Requisitos',          color: '#0EA5E9' },
+        { id: 'EIXO_FONEMAS',  num: 2, shortTitle: 'Sons',     title: 'Sons & Fonemas',             color: '#8B5CF6' },
+        { id: 'EIXO_SILABAS',  num: 3, shortTitle: 'Sílabas',  title: 'Sílabas (4 Gears)',          color: '#F59E0B' },
+        { id: 'EIXO_PALAVRAS', num: 4, shortTitle: 'Palavras', title: 'Palavras & Equivalência',    color: '#10B981' },
+        { id: 'EIXO_FRASES',   num: 5, shortTitle: 'Frases',   title: 'Frases, Fluência & Sentido', color: '#EC4899' },
+        { id: 'EIXO_OFICINA',  num: 6, shortTitle: 'Oficina',  title: 'Oficina & Livres',           color: '#64748B' }
+    ];
+}
+
+function getEffectiveEntryRoutes() {
+    if (typeof ENTRY_ROUTES !== 'undefined' && ENTRY_ROUTES && ENTRY_ROUTES.EQUIVALENCIA && ENTRY_ROUTES.FONICA) {
+        return ENTRY_ROUTES;
+    }
+    return {
+        EQUIVALENCIA: { id: 'EQUIVALENCIA', title: 'Rota Equivalência (Camila Gomes)', shortTitle: 'Equivalência', defaultQueue: ['E1_1', 'E1_5', 'E1_6'] },
+        FONICA:       { id: 'FONICA',       title: 'Rota Fônica Sistemática',          shortTitle: 'Fônica',       defaultQueue: ['FA_A_1', 'E2_2', 'T'] }
+    };
+}
 
 function getEffectiveEidosModules() {
-    const base = (typeof EIDOS_MODULES !== 'undefined' && Array.isArray(EIDOS_MODULES)) ? [...EIDOS_MODULES] : [];
-    if (!base.some(m => m.id === 'EX_TYPO_GEN')) {
-        base.push(FALLBACK_TYPO_GEN_MODULE);
-    }
-    return base;
+    return (typeof EIDOS_MODULES !== 'undefined' && Array.isArray(EIDOS_MODULES)) ? [...EIDOS_MODULES] : [];
+}
+
+function getEffectiveSyllabaryPivots() {
+    return (typeof SYLLABARY_PIVOTS !== 'undefined' && SYLLABARY_PIVOTS) ? SYLLABARY_PIVOTS : {};
+}
+
+function isSyllabaryPivotId(modId) {
+    return !!getEffectiveSyllabaryPivots()[modId];
+}
+
+function getEffectiveThematicUnits() {
+    return (typeof THEMATIC_UNITS !== 'undefined' && Array.isArray(THEMATIC_UNITS)) ? THEMATIC_UNITS : [];
 }
 
 const ALL_SYLLABARY_KEYS = [
     'VOGAIS', 'ENCONTROS',
-    'T', 'L', 'M',
-    'F', 'B', 'R',
-    'P', 'N', 'V',
-    'S', 'D', 'J',
-    'X', 'Z',
-    'C', 'G', 'Q'
+    'T', 'L', 'M', 'F', 'B', 'R',
+    'P', 'N', 'V', 'S', 'D', 'J',
+    'X', 'Z', 'C', 'G', 'Q',
+    'SIL_G1_P1', 'SIL_G1_P2', 'SIL_G1_PF',
+    'SIL_G2_PF', 'SIL_G3_PF', 'SIL_G4_PF'
 ];
 
 const STRUCTURED_SYLLABARY_ORDER = [...ALL_SYLLABARY_KEYS];
-
-const FALLBACK_CUMULATIVE_SYL_WORDS = {
-    'T': ['TATU', 'TETO', 'TIA', 'TIO', 'TEIA', 'TUDO'],
-    'L': ['LATA', 'LUTA', 'TELA', 'LUA', 'LEITE', 'LOTE'],
-    'M': ['MALA', 'MATO', 'MOLA', 'TOMATE', 'MULETA', 'LAMA'],
-    'F': ['FACA', 'FITA', 'FOGO', 'FAMÍLIA', 'FALA', 'FOFO'],
-    'B': ['BOLA', 'BOLO', 'BOTA', 'BULE', 'LOBO', 'BEBÊ'],
-    'R': ['RATO', 'RODA', 'REDE', 'RUA', 'REI', 'ROUPA'],
-    'P': ['PATO', 'PIPA', 'PANELA', 'PETECA', 'POTE', 'PÉ'],
-    'N': ['NAVIO', 'BONECA', 'CANECA', 'MENINO', 'MENINA', 'NUVEM'],
-    'V': ['VACA', 'VELA', 'LUVA', 'VIOLÃO', 'OVO', 'AVIÃO'],
-    'S': ['SAPO', 'SUCO', 'SOFÁ', 'SALADA', 'SAPATO', 'SINO'],
-    'D': ['DADO', 'DEDO', 'DENTE', 'CABIDE', 'DOCE', 'DIA'],
-    'J': ['JACARÉ', 'JANELA', 'TIJOLO', 'CAJU', 'JOGO', 'JIBOIA'],
-    'X': ['LIXO', 'XÍCARA', 'XALE', 'ABACAXI', 'CAIXA', 'PEIXE'],
-    'Z': ['ZEBRA', 'ZERO', 'BUZINA', 'AZEITE', 'DEZ', 'PAZ'],
-    'C': ['CASA', 'CAMA', 'COPO', 'CAVALO', 'MACACO', 'TUCANO'],
-    'G': ['GATO', 'GALO', 'FOGO', 'GOTA', 'LAGO', 'FIGO'],
-    'Q': ['QUEIJO', 'QUIABO', 'QUATRO', 'AQUÁRIO', 'LEQUE', 'CAQUI']
-};
-
-/* CATÁLOGO DAS 4 GEARS DO SILABÁRIO (DISJUNÇÃO EXCLUSIVA + PIVÔS DE REVISÃO) */
-const DEFAULT_SYLLABARY_GEARS = {
-    GEAR_1: {
-        id: 'GEAR_1',
-        shortLabel: 'Gear 1',
-        shortTag: 'CV • CVV',
-        title: 'Gear 1 — Base',
-        desc: 'Sílabas simples abertas (CV) e encontros vocálicos (CVV).',
-        order: ['VOGAIS', 'ENCONTROS', 'T', 'L', 'M', 'F', 'B', 'R', 'P', 'N', 'V', 'S', 'D', 'J', 'X', 'Z', 'C', 'G', 'Q'],
-        pivots: [],
-        initialUnlocked: ['VOGAIS', 'ENCONTROS', 'T'],
-        words: null
-    },
-    GEAR_2: {
-        id: 'GEAR_2',
-        shortLabel: 'Gear 2',
-        shortTag: 'CVC • R / L',
-        title: 'Gear 2 — Fechadas em R e L',
-        desc: 'Sílabas CV, CVV e CVC travadas em R e L.',
-        order: ['T', 'M', 'B', 'P', 'R', 'F', 'C', 'G', 'D', 'S', 'J', 'L'],
-        pivots: ['R', 'L'],
-        initialUnlocked: ['T'],
-        words: {
-            'T': { 1: ['TARTARUGA', 'TORTA', 'TORNEIRA', 'TARDE'], 2: ['TALCO', 'TURBINA', 'TALHER', 'TORPEDO'] },
-            'M': { 1: ['MARTELO', 'MARCADOR', 'MAR', 'MEL'], 2: ['MORCEGO', 'MURALHA', 'MOLDURA', 'MERGULHO'] },
-            'B': { 1: ['BARCO', 'BALDE', 'BOLSA', 'BORBOLETA'], 2: ['BALCÃO', 'BARBA', 'BERÇO', 'BULBO', 'BORDADO'] },
-            'P': { 1: ['PORTA', 'POLVO', 'PARDAL', 'PERNA'], 2: ['PORCO', 'PALCO', 'PARQUE', 'PORTO', 'PULGA'] },
-            'R': { 1: ['BARCO', 'PORTA', 'MARTELO', 'URSO', 'ÁRVORE'], 2: ['GARFO', 'CARTA', 'CORVO', 'FORMIGA', 'TARTARUGA'] },
-            'F': { 1: ['FORMIGA', 'FAROL', 'FILME', 'FURACÃO'], 2: ['FALCÃO', 'FORNO', 'FOLGA', 'FURGÃO'] },
-            'C': { 1: ['CARTA', 'CARNE', 'CORVO', 'COLHER', 'CELULAR'], 2: ['CORDA', 'CALÇA', 'CARACOL', 'COBERTOR', 'CARTEIRA'] },
-            'G': { 1: ['GARFO', 'GOLFINHO', 'GALPÃO', 'GARGALO'], 2: ['GUARDA', 'GORRO', 'GARRAFA', 'GIRASSOL'] },
-            'D': { 1: ['DARDO', 'DEDAL', 'DORMIR', 'DORSO'], 2: ['DARDO', 'DEDAL', 'DORMIR', 'DORSO'] },
-            'S': { 1: ['SORVETE', 'SARDINHA', 'SERRA', 'SOL'], 2: ['SERROTE', 'SOLDADO', 'SELVA', 'SALMÃO'] },
-            'J': { 1: ['JORNAL', 'JARRA', 'JARDINEIRO', 'JOGADOR'], 2: ['JORNADA', 'JORNAL', 'JARRA', 'JOGADOR'] },
-            'L': { 1: ['SOL', 'ALFACE', 'GOLFINHO', 'POLVO', 'BALDE'], 2: ['PARDAL', 'CELULAR', 'CARACOL', 'FAROL', 'SAL'] }
-        }
-    },
-    GEAR_3: {
-        id: 'GEAR_3',
-        shortLabel: 'Gear 3',
-        shortTag: 'CVC • M/N / S',
-        title: 'Gear 3 — Fechadas em M/N e S',
-        desc: 'Sílabas CV, CVV, VC e CVC travadas em M, N e S.',
-        order: ['T', 'B', 'P', 'M', 'L', 'F', 'D', 'N', 'C', 'G', 'V', 'R', 'J', 'S'],
-        pivots: ['M', 'N', 'S'],
-        initialUnlocked: ['T'],
-        words: {
-            'T': { 1: ['TAMBOR', 'TÊNIS', 'TINTA', 'TAMPA'], 2: ['TESTA', 'TOMBO', 'TANQUE', 'TOSSE'] },
-            'B': { 1: ['BANCO', 'BOMBA', 'BISCOITO', 'BAMBU'], 2: ['BÚSSOLA', 'BONDE', 'BENGALA', 'BANDO'] },
-            'P': { 1: ['PASTA', 'PENTE', 'PONTE', 'POMBO', 'PÁSSARO'], 2: ['PINGUIM', 'PISCINA', 'PINTO', 'PUDIM', 'PANTERA'] },
-            'M': { 1: ['MANGA', 'MUNDO', 'MANTEIGA', 'MONTE'], 2: ['MORANGO', 'MENSAGEM', 'MANTA', 'MANGUEIRA'] },
-            'L': { 1: ['LÁPIS', 'LENTILHA', 'LANCHE', 'LESMA'], 2: ['LANTERNA', 'LENÇO', 'LENTE', 'LISTA'] },
-            'F': { 1: ['FANTASMA', 'FESTA', 'FUSCA', 'FÓSFORO'], 2: ['FONTE', 'FUNGOS', 'FENDA', 'FAZENDA'] },
-            'D': { 1: ['DENTE', 'DISCO', 'DANÇA', 'DENTISTA'], 2: ['DUENDE', 'DESFILE', 'DENGUE', 'DESERTO'] },
-            'N': { 1: ['NUVEM', 'DENTE', 'PONTE', 'ELEFANTE', 'PINGUIM'], 2: ['CINTO', 'PENTE', 'POMBO', 'TAMBOR', 'ESPONJA'] },
-            'C': { 1: ['CINTO', 'CINCO', 'CUSCUZ', 'CAMPO', 'CESTO'], 2: ['CASTELO', 'CONCHA', 'CANGURU', 'COSTELA', 'CIMENTO'] },
-            'G': { 1: ['GANSO', 'GOSMA', 'GAMBÁ', 'GARAGEM'], 2: ['GENTE', 'GIGANTE', 'GENGIVA', 'GÔNDOLA'] },
-            'V': { 1: ['VASSOURA', 'VENTO', 'VESTIDO', 'VAMPIRO'], 2: ['VENTOSA', 'VAGEM', 'VESPA', 'VISTA'] },
-            'R': { 1: ['RAMPA', 'ROSTO', 'ROSCA', 'RASTELO'], 2: ['RONCO', 'RENDA', 'RISCO', 'ROMBO'] },
-            'J': { 1: ['JANTAR', 'JANGADA', 'JUMENTO', 'JASMIM'], 2: ['JANTAR', 'JANGADA', 'JUMENTO', 'JASMIM'] },
-            'S': { 1: ['PASTA', 'ESCOVA', 'ESCADA', 'OSSO', 'LÁPIS'], 2: ['VASSOURA', 'ESPONJA', 'ESQUILO', 'ESTOJO', 'TÊNIS'] }
-        }
-    },
-    GEAR_4: {
-        id: 'GEAR_4',
-        shortLabel: 'Gear 4',
-        shortTag: 'CCV • CCVC',
-        title: 'Gear 4 — Encontros Inseparáveis',
-        desc: 'Grupos consonantais CCV e CCVC com R e L.',
-        order: ['T', 'P', 'B', 'R', 'F', 'C', 'G', 'D', 'V', 'L'],
-        pivots: ['R', 'L'],
-        initialUnlocked: ['T'],
-        words: {
-            'T': { 1: ['TREM', 'TRATOR', 'TRIÂNGULO', 'TRILHO', 'TRUTA', 'TRABALHAR'], 2: ['TROFÉU', 'TRAVESSEIRO', 'TRINCA', 'TRONCO', 'TRICICLO', 'TRUQUE'] },
-            'P': { 1: ['PRATO', 'PLANTA', 'PLACA', 'PRESENTE', 'PREGO', 'PLANETA'], 2: ['PRINCESA', 'PRATELEIRA', 'PROVA', 'PLÁSTICO', 'PLANTAR', 'PRÁTICA'] },
-            'B': { 1: ['BRUXA', 'BLUSA', 'BRÓCOLIS', 'BRINQUEDO', 'BRINCO', 'BLOCO'], 2: ['BRANCO', 'BRIGADEIRO', 'BRONZE', 'BRINCAR', 'BLINDADO', 'BRILHO'] },
-            'R': { 1: ['TREM', 'PRATO', 'BRUXA', 'FRUTA', 'CROCODILO', 'GRAVATA'], 2: ['TRATOR', 'PRESENTE', 'BRINQUEDO', 'FRANGO', 'DRAGÃO', 'GRILO'] },
-            'F': { 1: ['FLOR', 'FLAUTA', 'FLAMINGO', 'FRUTA', 'FRANGO', 'FRIGIDEIRA'], 2: ['FLECHA', 'FLORESCER', 'FRESCA', 'FRITAR', 'FRONTAL', 'FLUTUAR'] },
-            'C': { 1: ['COBRA', 'CROCODILO', 'CLAVÍCULA', 'CRIANÇA', 'CRUZ', 'CLIMA'], 2: ['CRISTAL', 'CREME', 'CLUBE', 'CLASSE', 'CRIAR', 'CROSTA'] },
-            'G': { 1: ['GRAVATA', 'GLOBO', 'GRILO', 'GRANDE', 'GRADE', 'GLADIADOR'], 2: ['GROSSO', 'GRAVAR', 'GRUPO', 'GLICINA', 'GRAU', 'GRUTA'] },
-            'D': { 1: ['DRAGÃO', 'DROGARIA', 'DRENAGEM'], 2: ['DRAGÃO', 'DROGARIA', 'DRENAGEM'] },
-            'V': { 1: ['LIVRO', 'VIDRO'], 2: ['LIVRO', 'VIDRO'] },
-            'L': { 1: ['PLANTA', 'BLUSA', 'FLOR', 'FLAUTA', 'GLOBO', 'CLUBE'], 2: ['PLACA', 'BLOCO', 'FLAMINGO', 'FLECHA', 'CRISTAL'] }
-        }
-    }
-};
 
 function getEffectiveSyllabaryGears() {
     if (typeof SYLLABARY_GEARS !== 'undefined' && SYLLABARY_GEARS && SYLLABARY_GEARS.GEAR_1) {
         return SYLLABARY_GEARS;
     }
-    return DEFAULT_SYLLABARY_GEARS;
+    return {
+        GEAR_1: { id: 'GEAR_1', shortLabel: 'Gear 1', shortTag: 'CV • CVV', title: 'Gear 1 — Base', order: ['VOGAIS', 'ENCONTROS', 'T'], pivots: [], initialUnlocked: ['VOGAIS', 'ENCONTROS', 'T'], words: null }
+    };
 }
 
 function getActiveSyllabaryGearId() {
@@ -603,8 +519,18 @@ function getEffectiveSyllabaryOrder() {
 
 function getCumulativeWordsForSyllableFamily(cons, specificVarKey = null) {
     const k = String(cons || '').toUpperCase().trim();
-    const gearObj = getActiveSyllabaryGearObj();
+    const pivotObj = getEffectiveSyllabaryPivots()[k];
+    if (pivotObj && Array.isArray(pivotObj.members)) {
+        const merged = [];
+        pivotObj.members.forEach(mKey => {
+            getCumulativeWordsForSyllableFamily(mKey, specificVarKey).forEach(w => {
+                if (!merged.includes(w)) merged.push(w);
+            });
+        });
+        return merged.length > 0 ? merged : ['BOLA', 'MALA', 'PATO', 'GATO', 'SAPO', 'TATU'];
+    }
 
+    const gearObj = getActiveSyllabaryGearObj();
     if (gearObj && gearObj.words && gearObj.words[k]) {
         const entry = gearObj.words[k];
         if (Array.isArray(entry)) return [...entry];
@@ -616,100 +542,187 @@ function getCumulativeWordsForSyllableFamily(cons, specificVarKey = null) {
     if (typeof SYLLABARY_CUMULATIVE_WORDS !== 'undefined' && SYLLABARY_CUMULATIVE_WORDS[k]) {
         return [...SYLLABARY_CUMULATIVE_WORDS[k]];
     }
-    if (FALLBACK_CUMULATIVE_SYL_WORDS[k]) {
-        return FALLBACK_CUMULATIVE_SYL_WORDS[k].map(w => w.trim().toUpperCase());
-    }
     return ['BOLA', 'MALA', 'PATO', 'GATO', 'SAPO', 'TATU'];
 }
 
-const DEFAULT_PHONEME_SETS = [
-    { setNum: 1, id: 'FA_CHK_1', title: '★ Check-point Conjunto 1 (Vogais Orais)', members: ['FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1'] },
-    { setNum: 2, id: 'FA_CHK_2', title: '★ Check-point Conjunto 2 (Fechadas e Nasais)', members: ['FA_A_2', 'FA_E_2', 'FA_O_2'] },
-    { setNum: 3, id: 'FA_CHK_3', title: '★ Check-point Conjunto 3 (D, T, Z, M, N)', members: ['FA_D_1', 'FA_T_1', 'FA_Z_1', 'FA_M_1', 'FA_N_1'] },
-    { setNum: 4, id: 'FA_CHK_4', title: '★ Check-point Conjunto 4 (P, B, K)', members: ['FA_P_1', 'FA_B_1', 'FA_K_1'] },
-    { setNum: 5, id: 'FA_CHK_5', title: '★ Check-point Conjunto 5 (L, V, X)', members: ['FA_L_1', 'FA_L_2', 'FA_V_1', 'FA_X_1'] },
-    { setNum: 6, id: 'FA_CHK_6', title: '★ Check-point Conjunto 6 (C, G, F, J)', members: ['FA_C_1', 'FA_C_2', 'FA_G_1', 'FA_G_2', 'FA_F_1', 'FA_J_1'] },
-    { setNum: 7, id: 'FA_CHK_7', title: '★ Check-point Conjunto 7 (R, S, Q, W)', members: ['FA_R_1', 'FA_R_2', 'FA_S_1', 'FA_S_2', 'FA_Q_1', 'FA_W_1'] }
-];
-
 function getPhonemeSetsCatalog() {
     if (typeof PHONEME_SETS !== 'undefined' && Array.isArray(PHONEME_SETS)) return PHONEME_SETS;
-    return DEFAULT_PHONEME_SETS;
+    return [];
 }
-
-const DEFAULT_PHONEME_SETS_MODULES = [
-    { id: 'FA_A_1', setNum: 1, letter: 'A', varIdx: '1', title: 'A (Oral /a/)', desc: 'Conjunto 1 • Vogal oral aberta /a/.' },
-    { id: 'FA_I_1', setNum: 1, letter: 'I', varIdx: '1', title: 'I (Oral /i/)', desc: 'Conjunto 1 • Vogal oral anterior /i/.' },
-    { id: 'FA_O_1', setNum: 1, letter: 'O', varIdx: '1', title: 'O (Aberto /ɔ/)', desc: 'Conjunto 1 • Vogal oral aberta /ɔ/.' },
-    { id: 'FA_E_1', setNum: 1, letter: 'E', varIdx: '1', title: 'E (Aberto /ɛ/)', desc: 'Conjunto 1 • Vogal oral aberta /ɛ/.' },
-    { id: 'FA_U_1', setNum: 1, letter: 'U', varIdx: '1', title: 'U (Oral /u/)', desc: 'Conjunto 1 • Vogal oral posterior /u/.' },
-    { id: 'FA_CHK_1', setNum: 1, letter: 'A', varIdx: '1', isCheckpoint: true, title: '★ Avaliar Conjunto 1 (Vogais)', desc: 'Sondagem mista sem modelo das Vogais Orais.' },
-
-    { id: 'FA_A_2', setNum: 2, letter: 'A', varIdx: '2', title: 'A (Nasal /ã/)', desc: 'Conjunto 2 • Vogal nasalizada /ã/.' },
-    { id: 'FA_E_2', setNum: 2, letter: 'E', varIdx: '2', title: 'E (Fechado /e/)', desc: 'Conjunto 2 • Vogal fechada /e/.' },
-    { id: 'FA_O_2', setNum: 2, letter: 'O', varIdx: '2', title: 'O (Fechado /o/)', desc: 'Conjunto 2 • Vogal fechada /o/.' },
-    { id: 'FA_CHK_2', setNum: 2, letter: 'E', varIdx: '2', isCheckpoint: true, title: '★ Avaliar Conjunto 2 (Variações)', desc: 'Sondagem cumulativa dos Conjuntos 1 e 2.' },
-
-    { id: 'FA_D_1', setNum: 3, letter: 'D', varIdx: '1', title: 'D (/d/)', desc: 'Conjunto 3 • Oclusiva dental sonora /d/.' },
-    { id: 'FA_T_1', setNum: 3, letter: 'T', varIdx: '1', title: 'T (/t/)', desc: 'Conjunto 3 • Oclusiva dental surda /t/.' },
-    { id: 'FA_Z_1', setNum: 3, letter: 'Z', varIdx: '1', title: 'Z (/z/)', desc: 'Conjunto 3 • Fricativa alveolar sonora /z/.' },
-    { id: 'FA_M_1', setNum: 3, letter: 'M', varIdx: '1', title: 'M (/m/)', desc: 'Conjunto 3 • Nasal bilabial /m/.' },
-    { id: 'FA_N_1', setNum: 3, letter: 'N', varIdx: '1', title: 'N (/n/)', desc: 'Conjunto 3 • Nasal alveolar /n/.' },
-    { id: 'FA_CHK_3', setNum: 3, letter: 'D', varIdx: '1', isCheckpoint: true, title: '★ Avaliar Conjunto 3 (D, T, Z, M, N)', desc: 'Sondagem mista e retenção cumulativa até o Conjunto 3.' },
-
-    { id: 'FA_P_1', setNum: 4, letter: 'P', varIdx: '1', title: 'P (/p/)', desc: 'Conjunto 4 • Oclusiva bilabial surda /p/.' },
-    { id: 'FA_B_1', setNum: 4, letter: 'B', varIdx: '1', title: 'B (/b/)', desc: 'Conjunto 4 • Oclusiva bilabial sonora /b/.' },
-    { id: 'FA_K_1', setNum: 4, letter: 'K', varIdx: '1', title: 'K (/k/)', desc: 'Conjunto 4 • Oclusiva velar surda /k/.' },
-    { id: 'FA_CHK_4', setNum: 4, letter: 'P', varIdx: '1', isCheckpoint: true, title: '★ Avaliar Conjunto 4 (P, B, K)', desc: 'Sondagem mista e retenção cumulativa até o Conjunto 4.' },
-
-    { id: 'FA_L_1', setNum: 5, letter: 'L', varIdx: '1', title: 'L (Inicial /l/)', desc: 'Conjunto 5 • Lateral alveolar /l/.' },
-    { id: 'FA_L_2', setNum: 5, letter: 'L', varIdx: '2', title: 'L (Final /w/)', desc: 'Conjunto 5 • L em coda silábica /w/.' },
-    { id: 'FA_V_1', setNum: 5, letter: 'V', varIdx: '1', title: 'V (/v/)', desc: 'Conjunto 5 • Fricativa labiodental sonora /v/.' },
-    { id: 'FA_X_1', setNum: 5, letter: 'X', varIdx: '1', title: 'X (/ʃ/)', desc: 'Conjunto 5 • Fricativa pós-alveolar surda /ʃ/.' },
-    { id: 'FA_CHK_5', setNum: 5, letter: 'L', varIdx: '1', isCheckpoint: true, title: '★ Avaliar Conjunto 5 (L, V, X)', desc: 'Sondagem mista e retenção cumulativa até o Conjunto 5.' },
-
-    { id: 'FA_C_1', setNum: 6, letter: 'C', varIdx: '1', title: 'C (Forte /k/)', desc: 'Conjunto 6 • Oclusiva velar surda /k/.' },
-    { id: 'FA_C_2', setNum: 6, letter: 'C', varIdx: '2', title: 'C (Brando /s/)', desc: 'Conjunto 6 • Fricativa surda /s/ antes de E, I.' },
-    { id: 'FA_G_1', setNum: 6, letter: 'G', varIdx: '1', title: 'G (Forte /g/)', desc: 'Conjunto 6 • Oclusiva velar sonora /g/.' },
-    { id: 'FA_G_2', setNum: 6, letter: 'G', varIdx: '2', title: 'G (Brando /ʒ/)', desc: 'Conjunto 6 • Fricativa sonora /ʒ/ antes de E, I.' },
-    { id: 'FA_F_1', setNum: 6, letter: 'F', varIdx: '1', title: 'F (/f/)', desc: 'Conjunto 6 • Fricativa labiodental surda /f/.' },
-    { id: 'FA_J_1', setNum: 6, letter: 'J', varIdx: '1', title: 'J (/ʒ/)', desc: 'Conjunto 6 • Fricativa pós-alveolar sonora /ʒ/.' },
-    { id: 'FA_CHK_6', setNum: 6, letter: 'C', varIdx: '1', isCheckpoint: true, title: '★ Avaliar Conjunto 6 (C, G, F, J)', desc: 'Sondagem mista e retenção cumulativa até o Conjunto 6.' },
-
-    { id: 'FA_R_1', setNum: 7, letter: 'R', varIdx: '1', title: 'R (Forte /x/)', desc: 'Conjunto 7 • R inicial ou duplo forte /x/.' },
-    { id: 'FA_R_2', setNum: 7, letter: 'R', varIdx: '2', title: 'R (Brando /ɾ/)', desc: 'Conjunto 7 • Tepe alveolar intervocálico /ɾ/.' },
-    { id: 'FA_S_1', setNum: 7, letter: 'S', varIdx: '1', title: 'S (Surdo /s/)', desc: 'Conjunto 7 • Fricativa alveolar surda /s/.' },
-    { id: 'FA_S_2', setNum: 7, letter: 'S', varIdx: '2', title: 'S (Intervocálico /z/)', desc: 'Conjunto 7 • S intervocálico sonoro /z/.' },
-    { id: 'FA_Q_1', setNum: 7, letter: 'Q', varIdx: '1', title: 'Q (/k/)', desc: 'Conjunto 7 • Oclusiva velar /k/.' },
-    { id: 'FA_W_1', setNum: 7, letter: 'W', varIdx: '1', title: 'W (/w/)', desc: 'Conjunto 7 • Aproximante labiovelar /w/.' },
-    { id: 'FA_CHK_7', setNum: 7, letter: 'R', varIdx: '1', isCheckpoint: true, title: '★ Avaliar Conjunto 7 (Domínio Total)', desc: 'Sondagem final de todos os 7 Conjuntos Fonêmicos.' }
-];
 
 function getEffectivePhonologicalModules() {
-    if (typeof PHONOLOGICAL_ALPHABET_MODULES !== 'undefined' &&
-        Array.isArray(PHONOLOGICAL_ALPHABET_MODULES) &&
-        PHONOLOGICAL_ALPHABET_MODULES.some(m => m.isCheckpoint)) {
+    if (typeof PHONOLOGICAL_ALPHABET_MODULES !== 'undefined' && Array.isArray(PHONOLOGICAL_ALPHABET_MODULES)) {
         return PHONOLOGICAL_ALPHABET_MODULES;
     }
-    return DEFAULT_PHONEME_SETS_MODULES;
+    return [];
 }
-
-const DEFAULT_PALAVRARIO_DRAWERS = [
-    { id: 'PAL_1', code: 'GAVETA 1', title: 'Dissílabas CV (Conj. 1 e 2)', desc: 'Palavras dissílabas formadas por T, L, M, F, B, R.', variations: { 1: ['TATU', 'LATA', 'MALA', 'FACA', 'BOLA', 'RATO'], 2: ['TELA', 'MOLA', 'FOCA', 'BOLO', 'BOTA', 'RODA'] } },
-    { id: 'PAL_2', code: 'GAVETA 2', title: 'Dissílabas CV (Conj. 3 a 6)', desc: 'Palavras dissílabas com P, N, V, S, D, J, X, Z, C, G.', variations: { 1: ['PATO', 'VACA', 'SAPO', 'DADO', 'CASA', 'GATO'], 2: ['PIPA', 'LUVA', 'SUCO', 'DEDO', 'CAMA', 'GALO'] } },
-    { id: 'PAL_3', code: 'GAVETA 3', title: 'Trissílabas Simples', desc: 'Palavras de 3 sílabas abertas controladas por extensão.', variations: { 1: ['TOMATE', 'PANELA', 'CAVALO', 'MACACO', 'SAPATO', 'BONECA'], 2: ['JANELA', 'TAPETE', 'BATATA', 'SALADA', 'CANECA', 'TUCANO'] } },
-    { id: 'PAL_4', code: 'GAVETA 4', title: 'Encontros Vocálicos e Nasais', desc: 'Vocábulos com ditongos orais e vogais ou ditongos nasais.', variations: { 1: ['MÃO', 'PÃO', 'LEÃO', 'AVIÃO', 'VIOLÃO', 'LIMÃO'], 2: ['MEIA', 'TEIA', 'LEITE', 'CAIXA', 'PEIXE', 'MELÃO'] } },
-    { id: 'PAL_5', code: 'GAVETA 5', title: 'Sílabas Travadas (CVC)', desc: 'Palavras com coda silábica em R, S, L, M, N.', variations: { 1: ['PORTA', 'BARCO', 'GARFO', 'URSO', 'SOL', 'PASTA'], 2: ['ESCOVA', 'FORMIGA', 'TAMBOR', 'PENTE', 'PONTE', 'NUVEM'] } },
-    { id: 'PAL_6', code: 'GAVETA 6', title: 'Encontros Consonantais (CCV)', desc: 'Sílabas complexas com grupos consonantais em R e L.', variations: { 1: ['PRATO', 'BRUXA', 'LIVRO', 'PLANTA', 'BLUSA', 'ZEBRA'], 2: ['TREM', 'TRATOR', 'TIGRE', 'COBRA', 'FLOR', 'FLAUTA'] } },
-    { id: 'PAL_7', code: 'GAVETA 7', title: 'Dígrafos', desc: 'Palavras com CH, LH, NH, RR, SS, QU e GU.', variations: { 1: ['CHAVE', 'ABELHA', 'NINHO', 'CARRO', 'OSSO', 'QUEIJO'], 2: ['CHUVA', 'MILHO', 'GALINHA', 'VASSOURA', 'PÁSSARO', 'FOGUETE'] } },
-    { id: 'PAL_8', code: 'GAVETA 8', title: 'Irregulares e Contextuais', desc: 'Casos de CE/CI, GE/GI, Ç, S com som de Z e valores do X.', variations: { 1: ['MAÇÃ', 'LAÇO', 'GELO', 'GIRAFA', 'XÍCARA', 'CASA'], 2: ['DOCE', 'CEBOLA', 'RELÓGIO', 'PEIXE', 'TÁXI', 'ROSA'] } }
-];
 
 function getEffectivePalavrarioDrawers() {
     if (typeof PALAVRARIO_DRAWERS !== 'undefined' && Array.isArray(PALAVRARIO_DRAWERS) && PALAVRARIO_DRAWERS.length > 0) {
         return PALAVRARIO_DRAWERS;
     }
-    return DEFAULT_PALAVRARIO_DRAWERS;
+    return [];
+}
+
+function getAllUnlockableModuleIds() {
+    const ids = new Set();
+    getEffectiveEidosModules().forEach(m => ids.add(m.id));
+    getEffectivePhonologicalModules().forEach(m => ids.add(m.id));
+    getEffectivePalavrarioDrawers().forEach(d => ids.add(d.id));
+    ALL_SYLLABARY_KEYS.forEach(k => ids.add(k));
+    extraModules.forEach(e => ids.add(e));
+    getEffectiveThematicUnits().forEach(t => ids.add(t.id));
+    return Array.from(ids);
+}
+
+/* METADADOS UNIFICADOS DE QUALQUER MÓDULO (PARA FILA PEI, PRÉ-REQUISITOS E EIXOS) */
+function getModuleDescriptorById(modId) {
+    const id = String(modId || '');
+    const eMod = getEffectiveEidosModules().find(m => m.id === id);
+    if (eMod) {
+        return {
+            id: eMod.id,
+            title: eMod.title,
+            desc: eMod.desc || '',
+            axis: eMod.axis || 'EIXO_BASE',
+            prereqs: Array.isArray(eMod.prereqs) ? eMod.prereqs : [],
+            repertoireType: eMod.repertoireType || 'VISUAL_REC',
+            engine: eMod.engine || 'MTS',
+            code: eMod.code || '',
+            isEidos: true
+        };
+    }
+
+    const pMod = getEffectivePhonologicalModules().find(m => m.id === id);
+    if (pMod) {
+        return {
+            id: pMod.id,
+            title: pMod.title,
+            displayTitle: formatPhonologicalCardTitle(pMod),
+            desc: pMod.desc || '',
+            axis: 'EIXO_FONEMAS',
+            prereqs: Array.isArray(pMod.prereqs) ? pMod.prereqs : [],
+            repertoireType: pMod.repertoireType || 'PHONEMIC',
+            engine: pMod.isCheckpoint ? 'PHON_CHECKPOINT' : 'PHON_MODEL',
+            code: `CONJ ${pMod.setNum || 1}`,
+            isEidos: false
+        };
+    }
+
+    const pal = getEffectivePalavrarioDrawers().find(d => d.id === id);
+    if (pal) {
+        return {
+            id: pal.id,
+            title: pal.title,
+            desc: pal.desc || '',
+            axis: 'EIXO_PALAVRAS',
+            prereqs: Array.isArray(pal.prereqs) ? pal.prereqs : [],
+            repertoireType: pal.repertoireType || 'COMPREHENSION',
+            engine: 'PALAVRARIO_ENGINE',
+            code: pal.code || 'PAL',
+            isEidos: false
+        };
+    }
+
+    const piv = getEffectiveSyllabaryPivots()[id];
+    if (piv) {
+        return {
+            id: piv.id,
+            title: piv.title,
+            desc: piv.desc || '',
+            axis: 'EIXO_SILABAS',
+            prereqs: Array.isArray(piv.prereqs) ? piv.prereqs : [],
+            repertoireType: piv.repertoireType || 'RECOMBINATIVE',
+            engine: 'SYL_PIVOT',
+            code: 'PIVÔ',
+            isPivot: true,
+            isEidos: false
+        };
+    }
+
+    if (ALL_SYLLABARY_KEYS.includes(id)) {
+        return {
+            id,
+            title: ['VOGAIS', 'ENCONTROS'].includes(id) ? id : `Família ${id}`,
+            displayTitle: id,
+            desc: getSyllableSetLabel(id),
+            axis: 'EIXO_SILABAS',
+            prereqs: id === 'VOGAIS' ? [] : (id === 'ENCONTROS' ? ['VOGAIS'] : ['E2_2']),
+            repertoireType: 'DECODING',
+            engine: 'MTS',
+            code: 'SIL',
+            isEidos: false
+        };
+    }
+
+    if (id === 'PSEUDOPALAVRAS') {
+        return {
+            id,
+            title: 'Pseudopalavras',
+            desc: 'Decodificação fonológica de pseudopalavras por Gear.',
+            axis: 'EIXO_SILABAS',
+            prereqs: ['E2_4'],
+            repertoireType: 'RECOMBINATIVE',
+            engine: 'MTS',
+            code: 'RECOMB',
+            isEidos: false
+        };
+    }
+
+    if (id === 'PALAVRAS') {
+        return {
+            id,
+            title: 'Palavras Livres',
+            desc: 'Treino customizado com lista aberta de palavras.',
+            axis: 'EIXO_OFICINA',
+            prereqs: [],
+            repertoireType: 'DECODING',
+            engine: 'MTS',
+            code: 'LIVRE',
+            isEidos: false
+        };
+    }
+
+    const cust = (state && Array.isArray(state.customModules)) ? state.customModules.find(m => m.id === id) : null;
+    if (cust) {
+        return {
+            id: cust.id,
+            title: cust.title,
+            desc: cust.desc || 'Tarefa personalizada.',
+            axis: 'EIXO_OFICINA',
+            prereqs: [],
+            repertoireType: 'DECODING',
+            engine: 'CUSTOM_STUDIO',
+            code: 'PERS',
+            isEidos: true
+        };
+    }
+
+    const tu = getEffectiveThematicUnits().find(t => t.id === id);
+    if (tu) {
+        return {
+            id: tu.id,
+            title: tu.title,
+            desc: tu.desc || 'Unidade temática escolar.',
+            axis: 'EIXO_OFICINA',
+            prereqs: [],
+            repertoireType: tu.repertoireType || 'VOCAB_SEMANTIC',
+            engine: 'THEMATIC_UNIT',
+            code: tu.code || 'TEMA',
+            isEidos: false
+        };
+    }
+
+    return null;
+}
+
+function getMissingPrereqsForModule(modId) {
+    const desc = getModuleDescriptorById(modId);
+    if (!desc || !Array.isArray(desc.prereqs) || desc.prereqs.length === 0) return [];
+    return desc.prereqs.filter(reqId => {
+        const p = getModuleProgress(reqId);
+        return !isModuleMasteredStatus(p.status);
+    });
 }
 
 function getDefaultAvatarClone() {
@@ -717,23 +730,11 @@ function getDefaultAvatarClone() {
         return { ...window.AlfaAvatarParts.DEFAULT_AVATAR };
     }
     return {
-        skin: '#eab890',
-        hairColor: '#533629',
-        hatColor: '#4a6fa5',
-        shirtColor: '#228be6',
-        jacketColor: '#3b5b8c',
-        pantsColor: '#2f4160',
-        shoesColor: '#343a40',
-        bg: '#b6e3f4',
-        eyes: 'open',
-        eyebrows: 'flat',
-        mouth: 'smile',
-        cheeks: 'blush',
-        nose: 'small',
-        glasses: 'none',
-        outfit: 'hoodie',
-        hair: 'short',
-        headgear: 'none'
+        skin: '#eab890', hairColor: '#533629', hatColor: '#4a6fa5',
+        shirtColor: '#228be6', jacketColor: '#3b5b8c', pantsColor: '#2f4160',
+        shoesColor: '#343a40', bg: '#b6e3f4', eyes: 'open', eyebrows: 'flat',
+        mouth: 'smile', cheeks: 'blush', nose: 'small', glasses: 'none',
+        outfit: 'hoodie', hair: 'short', headgear: 'none'
     };
 }
 
@@ -746,6 +747,9 @@ function getDefaultTokensClone() {
         totalEarned: 0,
         rules: {
             enabled: true,
+            schedule: 'AUTO',
+            frRatio: 3,
+            vrRange: [2, 4],
             pointsPerMasteryBlock: 2,
             bonusConsecutiveStreak: 5,
             enableImmediateMiniReward: false,
@@ -760,26 +764,22 @@ function getDefaultTokensClone() {
     };
 }
 
-function createFreshStudentState(firstName = 'ALUNO') {
+function createFreshStudentState(firstName = 'ALUNO', entryRoute = 'FONICA') {
     const cleanFirst = String(firstName || 'ALUNO').trim().split(/\s+/)[0].toUpperCase() || 'ALUNO';
-    const unlockedInit = [
-        'VOGAIS', 'ENCONTROS', 'T',
-        'PAL_1', 'PAL_2',
-        'E1_1', 'E1_2', 'E1_3', 'E1_4', 'E1_5', 'E1_6', 'R_N1_EXTRA',
-        'FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1', 'FA_CHK_1',
-        'EX_TYPO_GEN'
-    ];
-    getEffectiveEidosModules().filter(m => m.level === 'N1').forEach(m => {
-        if (!unlockedInit.includes(m.id)) unlockedInit.push(m.id);
-    });
+    const routes = getEffectiveEntryRoutes();
+    const safeRoute = (entryRoute === 'EQUIVALENCIA') ? 'EQUIVALENCIA' : 'FONICA';
+    const defaultQueue = [...(routes[safeRoute].defaultQueue || ['FA_A_1', 'E2_2', 'T'])];
+
     return {
         setupDone: true,
         student: cleanFirst,
+        entryRoute: safeRoute,
+        dailyQueue: defaultQueue,
         avatar: getDefaultAvatarClone(),
         manualProgressionOverride: false,
         activeSyllabaryGear: 'GEAR_1',
         gearSnapshots: {},
-        unlocked: unlockedInit,
+        unlocked: getAllUnlockableModuleIds(),
         moduleProgress: {},
         phonemeMastery: {},
         customCurriculum: {},
@@ -792,6 +792,7 @@ function createFreshStudentState(firstName = 'ALUNO') {
         settings: {
             clinicalPreset: 'REGULAR',
             autoEntryProbe: false,
+            warmupEnabled: true,
             crit: 90,
             consecDays: 2,
             maintenanceDays: 14,
@@ -830,7 +831,7 @@ function initTenantsAndActiveStudent() {
         if (legacyRaw) {
             try { initialState = JSON.parse(legacyRaw); } catch (e) {}
         }
-        if (!initialState) initialState = createFreshStudentState('MIGUEL');
+        if (!initialState) initialState = createFreshStudentState('MIGUEL', 'FONICA');
         const firstName = String(initialState.student || 'MIGUEL').trim().split(/\s+/)[0].toUpperCase() || 'MIGUEL';
         initialState.student = firstName;
         const firstId = 'stu_' + Date.now();
@@ -853,7 +854,7 @@ function initTenantsAndActiveStudent() {
     }
     if (!loaded) {
         const meta = tenantsIndex.students.find(s => s.id === activeId) || { firstName: 'ALUNO' };
-        loaded = createFreshStudentState(meta.firstName);
+        loaded = createFreshStudentState(meta.firstName, 'FONICA');
     }
     normalizeStudentState(loaded);
     return loaded;
@@ -865,6 +866,16 @@ function normalizeStudentState(st) {
     } else {
         st.avatar = { ...getDefaultAvatarClone(), ...st.avatar };
     }
+    if (st.entryRoute !== 'EQUIVALENCIA' && st.entryRoute !== 'FONICA') {
+        st.entryRoute = 'FONICA';
+    }
+    if (!Array.isArray(st.dailyQueue)) {
+        const routes = getEffectiveEntryRoutes();
+        st.dailyQueue = [...(routes[st.entryRoute].defaultQueue || ['FA_A_1', 'E2_2', 'T'])];
+    } else {
+        st.dailyQueue = st.dailyQueue.filter(id => id && !String(id).startsWith('R_')).slice(0, 5);
+    }
+
     if (!st.activeSyllabaryGear || !getEffectiveSyllabaryGears()[st.activeSyllabaryGear]) {
         st.activeSyllabaryGear = 'GEAR_1';
     }
@@ -877,6 +888,7 @@ function normalizeStudentState(st) {
     if (!st.customSyllablesMap) st.customSyllablesMap = {};
     if (!st.customWordMedia) st.customWordMedia = {};
     if (!Array.isArray(st.customModules)) st.customModules = [];
+
     if (!st.tokens || typeof st.tokens !== 'object') {
         st.tokens = getDefaultTokensClone();
     } else {
@@ -884,14 +896,19 @@ function normalizeStudentState(st) {
         if (typeof st.tokens.balance !== 'number') st.tokens.balance = 0;
         if (typeof st.tokens.totalEarned !== 'number') st.tokens.totalEarned = 0;
         if (!st.tokens.rules) st.tokens.rules = defTok.rules;
+        if (!st.tokens.rules.schedule) st.tokens.rules.schedule = 'AUTO';
+        if (typeof st.tokens.rules.frRatio !== 'number' || st.tokens.rules.frRatio < 2) st.tokens.rules.frRatio = 3;
+        if (!Array.isArray(st.tokens.rules.vrRange)) st.tokens.rules.vrRange = [2, 4];
         if (!Array.isArray(st.tokens.catalog)) st.tokens.catalog = defTok.catalog;
         if (!Array.isArray(st.tokens.ledger)) st.tokens.ledger = [];
     }
+
     if (!st.taskSettings) st.taskSettings = {};
     if (!st.minimalPairSwaps) st.minimalPairSwaps = { 'F/V': 0, 'P/B': 0, 'T/D': 0, 'C/G': 0 };
-    if (!st.settings) st.settings = createFreshStudentState(st.student).settings;
+    if (!st.settings) st.settings = createFreshStudentState(st.student, st.entryRoute).settings;
     if (!st.settings.clinicalPreset) st.settings.clinicalPreset = 'REGULAR';
     if (typeof st.settings.autoEntryProbe !== 'boolean') st.settings.autoEntryProbe = false;
+    if (typeof st.settings.warmupEnabled !== 'boolean') st.settings.warmupEnabled = true;
     if (typeof st.settings.dragToModelMTS !== 'boolean') st.settings.dragToModelMTS = false;
     if (typeof st.settings.dragToModelMultiMTS !== 'boolean') st.settings.dragToModelMultiMTS = false;
     if (typeof st.settings.dragToModelCRMTS !== 'boolean') st.settings.dragToModelCRMTS = false;
@@ -912,7 +929,7 @@ function normalizeStudentState(st) {
     if (!st.session) st.session = { expired: false, endTime: null, configuredMin: st.settings.timer ? st.settings.timer.min : 30 };
     if (!Array.isArray(st.unlocked)) st.unlocked = [];
 
-    // Migração automática v3.3.0: status legado 'mastered' -> 'mastered_trained' + indicadores autônomos
+    // Migração automática v3.3.0+: status legado 'mastered' -> 'mastered_trained'
     Object.keys(st.moduleProgress || {}).forEach(modKey => {
         const p = st.moduleProgress[modKey];
         if (!p || typeof p !== 'object') return;
@@ -930,19 +947,12 @@ function normalizeStudentState(st) {
         if (typeof p.maintenanceDue !== 'boolean') p.maintenanceDue = false;
     });
 
-    const activeGear = getEffectiveSyllabaryGears()[st.activeSyllabaryGear] || getEffectiveSyllabaryGears().GEAR_1;
-    const baseUnlocks = [
-        ...(activeGear.initialUnlocked || ['T']),
-        'PAL_1', 'PAL_2',
-        'FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1', 'FA_CHK_1',
-        'EX_TYPO_GEN'
-    ];
-    baseUnlocks.forEach(baseId => {
-        if (!st.unlocked.includes(baseId)) st.unlocked.push(baseId);
-    });
-    getEffectiveEidosModules().filter(m => m.level === 'N1').forEach(m => {
-        if (!st.unlocked.includes(m.id)) st.unlocked.push(m.id);
-    });
+    // Fim da escada linear N1–N5: libera todos os 6 Eixos quando não houver trava manual do analista
+    if (!st.manualProgressionOverride) {
+        getAllUnlockableModuleIds().forEach(id => {
+            if (!st.unlocked.includes(id)) st.unlocked.push(id);
+        });
+    }
     st.customModules.forEach(cm => {
         if (cm && cm.id && !st.unlocked.includes(cm.id)) st.unlocked.push(cm.id);
     });
@@ -952,7 +962,6 @@ function normalizeStudentState(st) {
 let state = initTenantsAndActiveStudent();
 window.state = state;
 
-/* PONTES GLOBAIS SEGURAS PARA O ESTÚDIO DE AVATAR */
 window.getActiveStudentAvatar = function () {
     return (state && state.avatar) ? state.avatar : getDefaultAvatarClone();
 };
@@ -965,7 +974,7 @@ window.setActiveStudentAvatar = function (avatarObj) {
     applyTheme();
 };
 
-/* TROCA DISJUNTA DE GEAR DO SILABÁRIO COM SNAPSHOTS + BOTTOM SHEET MINIMALISTA */
+/* TROCA DISJUNTA DE GEAR DO SILABÁRIO COM SNAPSHOTS */
 function switchSyllabaryGear(newGearId) {
     const gears = getEffectiveSyllabaryGears();
     if (!gears[newGearId]) return;
@@ -1013,10 +1022,16 @@ function switchSyllabaryGear(newGearId) {
         });
     }
 
-    const mustUnlock = targetGear.initialUnlocked || [targetGear.order[0]];
-    mustUnlock.forEach(k => {
-        if (k && !state.unlocked.includes(k)) state.unlocked.push(k);
-    });
+    const gearOrder = targetGear.order || [];
+    if (!state.manualProgressionOverride) {
+        gearOrder.forEach(k => {
+            if (k && !state.unlocked.includes(k)) state.unlocked.push(k);
+        });
+    } else {
+        (targetGear.initialUnlocked || [gearOrder[0]]).forEach(k => {
+            if (k && !state.unlocked.includes(k)) state.unlocked.push(k);
+        });
+    }
 
     saveState();
     playSound('win');
@@ -1026,12 +1041,7 @@ function switchSyllabaryGear(newGearId) {
 
 function getGearShortTag(gearObj) {
     if (gearObj && gearObj.shortTag) return gearObj.shortTag;
-    const map = {
-        GEAR_1: 'CV • CVV',
-        GEAR_2: 'CVC • R / L',
-        GEAR_3: 'CVC • M/N / S',
-        GEAR_4: 'CCV • CCVC'
-    };
+    const map = { GEAR_1: 'CV • CVV', GEAR_2: 'CVC • R / L', GEAR_3: 'CVC • M/N / S', GEAR_4: 'CCV • CCVC' };
     return map[gearObj.id] || '';
 }
 
@@ -1127,7 +1137,7 @@ function closeSyllabaryGearSheet() {
     }
 }
 
-let currentLevelTab = 'N1';
+let currentLevelTab = 'DAILY_QUEUE';
 let isReviewMode = false;
 let isConfigMode = false;
 let blockClicks = false;
@@ -1174,7 +1184,7 @@ function switchActiveStudent(studentId) {
     if (raw) {
         try { loaded = JSON.parse(raw); } catch (e) {}
     }
-    if (!loaded) loaded = createFreshStudentState(targetMeta.firstName);
+    if (!loaded) loaded = createFreshStudentState(targetMeta.firstName, 'FONICA');
     normalizeStudentState(loaded);
     state = loaded;
     window.state = state;
@@ -1192,13 +1202,23 @@ function switchActiveStudent(studentId) {
     }
 }
 
-function createNewStudentTenant(rawName) {
+function selectNewStudentRoute(routeId) {
+    playSound('click');
+    const inp = document.getElementById('new-tenant-route-input');
+    if (inp) inp.value = routeId;
+    const bEq = document.getElementById('new-stu-route-equiv');
+    const bFn = document.getElementById('new-stu-route-fonica');
+    if (bEq) bEq.classList.toggle('active', routeId === 'EQUIVALENCIA');
+    if (bFn) bFn.classList.toggle('active', routeId === 'FONICA');
+}
+
+function createNewStudentTenant(rawName, entryRoute = 'FONICA') {
     const firstName = String(rawName || '').trim().split(/\s+/)[0].toUpperCase();
     if (!firstName) return false;
     const newId = 'stu_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
-    const fresh = createFreshStudentState(firstName);
+    const fresh = createFreshStudentState(firstName, entryRoute);
     fresh.settings.themeColor = state.settings.themeColor || '#1CB0F6';
-    tenantsIndex.students.push({ id: newId, firstName, createdAt: new Date().toLocaleDateString('pt-BR') });
+    tenantsIndex.students.push({ id: newId, firstName, entryRoute: fresh.entryRoute, createdAt: new Date().toLocaleDateString('pt-BR') });
     localStorage.setItem('alfamts_student_' + newId, JSON.stringify(fresh));
     switchActiveStudent(newId);
     return true;
@@ -1243,14 +1263,15 @@ function getTaskConfig(modId) {
     return cfg;
 }
 
-/* MATRIZ DE CAPACIDADES DINÂMICAS DO MODAL DE CADA TAREFA */
 function getTaskCapabilities(modId) {
     const idStr = String(modId || '');
     const eMod = getEffectiveEidosModules().find(m => m.id === idStr) || null;
-    const isSyl = ALL_SYLLABARY_KEYS.includes(idStr) && !['VOGAIS', 'ENCONTROS'].includes(idStr);
+    const isPivot = isSyllabaryPivotId(idStr);
+    const isSyl = ALL_SYLLABARY_KEYS.includes(idStr) && !['VOGAIS', 'ENCONTROS'].includes(idStr) && !isPivot;
     const isPal = idStr.startsWith('PAL_');
     const isPhon = idStr.startsWith('FA_');
     const isCustom = idStr.startsWith('CUST_');
+    const isThematic = getEffectiveThematicUnits().some(t => t.id === idStr);
     const isTypoGen = (idStr === 'EX_TYPO_GEN');
     const hasVar = !!(typeof DEFAULT_MODULE_VARIATIONS !== 'undefined' && DEFAULT_MODULE_VARIATIONS[idStr] && DEFAULT_MODULE_VARIATIONS[idStr].editable) || isPal || isCustom || isTypoGen;
 
@@ -1268,6 +1289,18 @@ function getTaskCapabilities(modId) {
             { key: 'c3', label: 'Ciclo 3: Leitura Oral (C → D)' }
         ]
     };
+
+    if (isPivot || isThematic) {
+        cap.canEditStimuli = false;
+        cap.canColorCV = false;
+        cap.canSylBox = false;
+        cap.canUseDMTS = false;
+        cap.cyclesLabels = [
+            { key: 'c1', label: 'Ciclo 1: Desmame / Categorização' },
+            { key: 'c2', label: 'Ciclo 2: Sondagem Limpa' }
+        ];
+        return cap;
+    }
 
     if (isPhon) {
         cap.canEditStimuli = false;
@@ -1442,7 +1475,7 @@ function getModuleVariationsMap(modId) {
     if (modId === 'EX_TYPO_GEN') {
         return {
             1: ['BOLA', 'GATO', 'MALA', 'SAPO', 'FACA', 'BOLO'],
-            2: ['CASA', 'PATO', 'VACA', 'DADO', 'RATO', 'VELA']
+            2: ['CAMA', 'PATO', 'VACA', 'DADO', 'RATO', 'VELA']
         };
     }
     return null;
@@ -1564,6 +1597,7 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
     const isPreTestNow = !!(session && (session.isPreTestChain || session.isFastTrackEntryProbe));
     const isGeneralizationTask = !!(
         modId === 'PSEUDOPALAVRAS' ||
+        isSyllabaryPivotId(modId) ||
         (session && session.eidosMod && ['RECOMB_STT', 'CASE_GEN_MM', 'TYPO_GEN_MM'].includes(session.eidosMod.subType))
     );
     const todayStr = new Date().toLocaleDateString('pt-BR');
@@ -1575,15 +1609,9 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
     if (roundedAcc > prog.bestAcc) prog.bestAcc = roundedAcc;
     if (avgLatencySec > 0) prog.avgLatency = avgLatencySec;
 
-    if (isPreTestNow && prog.baselineAcc === null) {
-        prog.baselineAcc = roundedAcc;
-    }
-    if (!isPreTestNow && !wasInProbe) {
-        prog.acquisitionSessions = (prog.acquisitionSessions || 0) + 1;
-    }
-    if (isGeneralizationTask) {
-        prog.generalizationAcc = roundedAcc;
-    }
+    if (isPreTestNow && prog.baselineAcc === null) prog.baselineAcc = roundedAcc;
+    if (!isPreTestNow && !wasInProbe) prog.acquisitionSessions = (prog.acquisitionSessions || 0) + 1;
+    if (isGeneralizationTask) prog.generalizationAcc = roundedAcc;
 
     let earnedTokensNow = 0;
     prog.revertedToTrain = false;
@@ -1614,7 +1642,6 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
                 prog.status = 'mastered_pretest';
                 prog.masteryOrigin = 'mastered_pretest';
                 prog.maintenanceDue = false;
-                if (!state.manualProgressionOverride) unlockNextInSequence(modId);
             }
         } else if (wasMaintenanceDue) {
             prog.maintenanceCheck = { date: todayStr, acc: roundedAcc, passed: true };
@@ -1648,24 +1675,25 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
                 prog.status = 'mastered_trained';
                 prog.masteryOrigin = 'mastered_trained';
                 prog.maintenanceDue = false;
-                if (!state.manualProgressionOverride) {
-                    unlockNextInSequence(modId);
-                }
             }
         }
 
-        if (state.tokens && state.tokens.rules && state.tokens.rules.enabled) {
-            const tCfg = getTaskConfig(modId);
-            const customMod = (state.customModules || []).find(m => m.id === modId);
-            let blockReward = state.tokens.rules.pointsPerMasteryBlock;
-            if (tCfg && typeof tCfg.rewardTokens === 'number' && tCfg.rewardTokens >= 0) {
-                blockReward = tCfg.rewardTokens;
-            } else if (customMod && typeof customMod.rewardTokens === 'number' && customMod.rewardTokens >= 0) {
-                blockReward = customMod.rewardTokens;
+        const rules = state.tokens && state.tokens.rules;
+        if (rules && rules.enabled) {
+            const usesPerTrialSchedule = (session && session.activeReinforcementSchedule && session.activeReinforcementSchedule !== 'BLOCK');
+            if (!usesPerTrialSchedule) {
+                const tCfg = getTaskConfig(modId);
+                const customMod = (state.customModules || []).find(m => m.id === modId);
+                let blockReward = rules.pointsPerMasteryBlock;
+                if (tCfg && typeof tCfg.rewardTokens === 'number' && tCfg.rewardTokens >= 0) {
+                    blockReward = tCfg.rewardTokens;
+                } else if (customMod && typeof customMod.rewardTokens === 'number' && customMod.rewardTokens >= 0) {
+                    blockReward = customMod.rewardTokens;
+                }
+                earnedTokensNow += blockReward;
             }
-            earnedTokensNow += blockReward;
             if (!wasMastered && isModuleMasteredStatus(prog.status)) {
-                earnedTokensNow += (state.tokens.rules.bonusConsecutiveStreak || 0);
+                earnedTokensNow += (rules.bonusConsecutiveStreak || 0);
             }
         }
 
@@ -1676,56 +1704,19 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
         prog.streak = 0;
     }
 
-    prog.lastEarnedTokens = earnedTokensNow;
+    prog.lastEarnedTokens = earnedTokensNow + ((session && session.scheduleTokensEarned) ? session.scheduleTokensEarned : 0);
     saveState();
     return prog;
 }
 
 function unlockNextInSequence(modId) {
-    const allEidos = getEffectiveEidosModules();
-    const modObj = allEidos.find(m => m.id === modId);
-    if (modObj && Array.isArray(modObj.unlockSyl)) {
-        modObj.unlockSyl.forEach(s => {
-            if (!state.unlocked.includes(s)) state.unlocked.push(s);
-        });
-    }
-    if (modObj && Array.isArray(modObj.alsoUnlock)) {
-        modObj.alsoUnlock.forEach(id => {
-            if (!state.unlocked.includes(id)) state.unlocked.push(id);
-        });
-    }
-
-    const eIdx = allEidos.findIndex(m => m.id === modId);
-    if (eIdx >= 0) {
-        let cursor = eIdx + 1;
-        while (cursor < allEidos.length) {
-            const candidate = allEidos[cursor];
-            if (!state.unlocked.includes(candidate.id)) state.unlocked.push(candidate.id);
-            if (candidate.alsoUnlock && Array.isArray(candidate.alsoUnlock)) {
-                candidate.alsoUnlock.forEach(sibId => {
-                    if (!state.unlocked.includes(sibId)) state.unlocked.push(sibId);
-                });
-            }
-            if (candidate.engine === 'REWARD_PORTAL') {
-                if (Array.isArray(candidate.unlockTargets)) {
-                    candidate.unlockTargets.forEach(t => {
-                        if (!state.unlocked.includes(t)) state.unlocked.push(t);
-                    });
-                }
-                cursor++;
-            } else {
-                break;
-            }
-        }
-    }
-
+    if (!state.manualProgressionOverride) return;
     const sylList = getEffectiveSyllabaryOrder();
     const sIdx = sylList.indexOf(modId);
     if (sIdx >= 0 && sIdx < sylList.length - 1) {
         const nextSyl = sylList[sIdx + 1];
         if (!state.unlocked.includes(nextSyl)) state.unlocked.push(nextSyl);
     }
-
     const palList = getEffectivePalavrarioDrawers().map(d => d.id);
     const pIdx = palList.indexOf(modId);
     if (pIdx >= 0 && pIdx < palList.length - 1) {
@@ -1748,6 +1739,13 @@ let session = {
     isStructuredSyllabary: false,
     isPalavrarioDrawer: false,
     isPhonemeCheckpoint: false,
+    inWarmup: false,
+    warmupQueue: [],
+    warmupIdx: 0,
+    activeReinforcementSchedule: 'BLOCK',
+    consecIndepForToken: 0,
+    nextVrTarget: 3,
+    scheduleTokensEarned: 0,
     sylData: null,
     phonData: null,
     pool: [],
@@ -1774,7 +1772,6 @@ let session = {
         c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
     }
 };
-
 
 /* ============================================================================
    6. ÁUDIO SINTÉTICO, TTS COM ONDA SONORA, AVATARES, MOEDA 3D E HOLD-TO-SELECT
@@ -2190,10 +2187,12 @@ function selectRoleProfile(role) {
 function syncRoleUIElements() {
     const isAnalyst = (activeRole === 'ANALYST');
     const mgrBtn = document.getElementById('btn-modules-mgr');
+    const dqBtn = document.getElementById('btn-daily-queue-mgr');
     const homeSwitcher = document.getElementById('analyst-home-switcher');
     const gridSwitcher = document.getElementById('applicator-grid-switcher');
 
     if (mgrBtn) mgrBtn.style.display = isAnalyst ? 'inline-flex' : 'none';
+    if (dqBtn) dqBtn.style.display = isAnalyst ? 'inline-flex' : 'none';
     if (homeSwitcher) homeSwitcher.style.display = isAnalyst ? 'inline-flex' : 'none';
     if (gridSwitcher) gridSwitcher.style.display = isAnalyst ? 'none' : 'inline-flex';
     updateTokenBalanceUI();
@@ -2244,6 +2243,9 @@ function openDashboard() {
 function openGame() {
     hideAllScreens();
     document.getElementById('screen-game').classList.add('active');
+    if (typeof prepareSessionWarmupAndReinforcement === 'function') {
+        prepareSessionWarmupAndReinforcement();
+    }
     renderActiveStudentAvatars();
     updateTokenBalanceUI();
 }
@@ -2867,6 +2869,11 @@ function renderTokensManagementUI() {
     const inpImmS = document.getElementById('tok-rule-imm-sec');
 
     if (chkEn) chkEn.checked = r.enabled !== false;
+const selSched = document.getElementById('tok-rule-schedule');
+    const inpFr = document.getElementById('tok-rule-fr-ratio');
+    if (selSched) selSched.value = r.schedule || 'AUTO';
+    if (inpFr) inpFr.value = r.frRatio || 3;
+    syncTokenScheduleUI();
     if (inpBlk) inpBlk.value = r.pointsPerMasteryBlock ?? 2;
     if (inpBon) inpBon.value = r.bonusConsecutiveStreak ?? 5;
     if (chkPin) chkPin.checked = r.requirePinOnRocket !== false;
@@ -2895,10 +2902,22 @@ function renderTokensManagementUI() {
     }
 }
 
+function syncTokenScheduleUI() {
+    const sel = document.getElementById('tok-rule-schedule');
+    const frRow = document.getElementById('tok-rule-fr-row');
+    if (!sel || !frRow) return;
+    frRow.style.display = (sel.value === 'AUTO' || sel.value === 'FR') ? 'flex' : 'none';
+}
+
 function saveTokenRulesFromUI() {
     if (!state.tokens) state.tokens = getDefaultTokensClone();
+    const selSched = document.getElementById('tok-rule-schedule');
+    const inpFr = document.getElementById('tok-rule-fr-ratio');
     state.tokens.rules = {
         enabled: document.getElementById('tok-rule-enabled').checked,
+        schedule: selSched ? selSched.value : 'AUTO',
+        frRatio: Math.max(2, Math.min(10, parseInt(inpFr ? inpFr.value : 3, 10) || 3)),
+        vrRange: [2, 4],
         pointsPerMasteryBlock: Math.max(0, parseInt(document.getElementById('tok-rule-per-block').value) || 0),
         bonusConsecutiveStreak: Math.max(0, parseInt(document.getElementById('tok-rule-bonus-mastery').value) || 0),
         requirePinOnRocket: document.getElementById('tok-rule-pin-rocket').checked,
@@ -3228,6 +3247,12 @@ function openStudentSwitcherModal() {
     renderStudentSwitcherModalList();
     const inp = document.getElementById('new-tenant-name-input');
     if (inp) inp.value = '';
+    const rInp = document.getElementById('new-tenant-route-input');
+    if (rInp) rInp.value = '';
+    const bEq = document.getElementById('new-stu-route-equiv');
+    const bFn = document.getElementById('new-stu-route-fonica');
+    if (bEq) bEq.classList.remove('active');
+    if (bFn) bFn.classList.remove('active');
     const modal = document.getElementById('modal-student-switcher');
     if (modal) modal.style.display = 'flex';
 }
@@ -3314,8 +3339,14 @@ function renderStudentSwitcherModalList() {
 
 function handleAddStudentFromModal() {
     const inp = document.getElementById('new-tenant-name-input');
+    const routeInp = document.getElementById('new-tenant-route-input');
     if (!inp || !inp.value.trim()) return;
-    if (createNewStudentTenant(inp.value.trim())) {
+    const chosenRoute = routeInp ? routeInp.value : '';
+    if (chosenRoute !== 'EQUIVALENCIA' && chosenRoute !== 'FONICA') {
+        customAlert("Rota Obrigatória", "Selecione a Rota de Entrada (Equivalência ou Fônica Sistemática) antes de criar o perfil.");
+        return;
+    }
+    if (createNewStudentTenant(inp.value.trim(), chosenRoute)) {
         playSound('win');
         inp.value = '';
         closeModals();
@@ -3405,24 +3436,22 @@ function handleImportStudentProfileFile(fileList) {
 }
 
 /* ============================================================================
-   8. CARROSSEL, CARDS LIMPOS/ILUSTRADOS, BARRA INFERIOR E TRILHA VIVA (v3.3.0)
+   8. CARROSSEL (FILA PEI + 6 EIXOS FUNCIONAIS), GERENCIADOR PEI E CARDS (v3.5.0)
    ============================================================================ */
 const CAROUSEL_LEVELS = [
-    { key: 'N1', title: 'Nível 1' },
-    { key: 'N2', title: 'Nível 2' },
-    { key: 'N3', title: 'Nível 3' },
-    { key: 'N4', title: 'Nível 4' },
-    { key: 'N5', title: 'Nível 5' },
-    { key: 'FONOLOGICO', title: 'Alfabeto Fonológico' },
-    { key: 'SILABARIO', title: 'Silabário' },
-    { key: 'PALAVRARIO', title: 'Palavrário' },
-    { key: 'EXTRAS', title: 'Extras' },
-    { key: 'PERSONALIZADOS', title: 'Personalizados' }
+    { key: 'DAILY_QUEUE',   title: 'Fila do Dia (PEI)' },
+    { key: 'EIXO_BASE',     title: 'Base & Requisitos' },
+    { key: 'EIXO_FONEMAS',  title: 'Sons & Fonemas' },
+    { key: 'EIXO_SILABAS',  title: 'Sílabas (4 Gears)' },
+    { key: 'EIXO_PALAVRAS', title: 'Palavras & Equivalência' },
+    { key: 'EIXO_FRASES',   title: 'Frases, Fluência & Sentido' },
+    { key: 'EIXO_OFICINA',  title: 'Oficina & Livres' }
 ];
 
 let lastCarouselPageIdx = -1;
 let pushHoldTimer = null;
 let pointerDownCoords = { x: 0, y: 0 };
+let dailyQueueDraft = [];
 
 function selectLevelTab(lvl) {
     playSound('click');
@@ -3444,11 +3473,15 @@ function ensureHeaderConfigModeBtn() {}
 
 function syncBottomNavActiveState(lvlKey) {
     const mapId = {
-        'FONOLOGICO': 'nav-btn-fonologico',
-        'SILABARIO':  'nav-btn-silabario',
-        'PALAVRARIO': 'nav-btn-palavrario'
+        'DAILY_QUEUE':   'nav-btn-pei',
+        'EIXO_BASE':     'nav-btn-base',
+        'EIXO_FONEMAS':  'nav-btn-fonemas',
+        'EIXO_SILABAS':  'nav-btn-silabas',
+        'EIXO_PALAVRAS': 'nav-btn-palavras',
+        'EIXO_FRASES':   'nav-btn-frases',
+        'EIXO_OFICINA':  'nav-btn-oficina'
     };
-    const activeBtnId = mapId[lvlKey] || 'nav-btn-home';
+    const activeBtnId = mapId[lvlKey] || 'nav-btn-pei';
     document.querySelectorAll('.home-bottom-nav .bottom-nav-btn[data-nav-tab]').forEach(btn => {
         btn.classList.toggle('active', btn.id === activeBtnId);
     });
@@ -3501,7 +3534,6 @@ function getSpecialCardArtHTML(modId, fallbackSvg = UI_SVGS.starCard, isPivot = 
 }
 
 function renderDotsHTML(modId, hasVariations = false, overrideStreak = null, overrideMastered = null) {
-    if (String(modId).startsWith('R_')) return '';
     const prog = getModuleProgress(modId);
     const target = state.settings.consecDays || 2;
     const activeV = getActiveVariationForModule(modId);
@@ -3527,15 +3559,9 @@ function renderDotsHTML(modId, hasVariations = false, overrideStreak = null, ove
         leftIndicator = `<div class="days-dots">${dots}</div>`;
     }
 
-    const maintBadge = isMaintDue
-        ? `<span class="status-badge-maintenance" title="Sonda de retenção recomendada">Revisão</span>`
-        : '';
-    const probeBadge = inProbe
-        ? `<span class="var-pill-tag" style="background:#EDE9FE; color:#6D28D9;">SONDA</span>`
-        : '';
-    const dmtsBadge = (tCfg.dmtsDelay > 0 && getTaskCapabilities(modId).canUseDMTS)
-        ? `<span class="var-pill-tag" style="background:#FEF3C7; color:#92400E;">${tCfg.dmtsDelay}s</span>`
-        : '';
+    const maintBadge = isMaintDue ? `<span class="status-badge-maintenance" title="Sonda de retenção recomendada">Revisão</span>` : '';
+    const probeBadge = inProbe ? `<span class="var-pill-tag" style="background:#EDE9FE; color:#6D28D9;">SONDA</span>` : '';
+    const dmtsBadge = (tCfg.dmtsDelay > 0 && getTaskCapabilities(modId).canUseDMTS) ? `<span class="var-pill-tag" style="background:#FEF3C7; color:#92400E;">${tCfg.dmtsDelay}s</span>` : '';
     const varBadge = hasVariations ? `<span class="var-pill-tag">Var ${activeV}</span>` : '';
     const statusText = effTrained
         ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
@@ -3566,7 +3592,7 @@ function onCarouselScroll() {
     const titleEl = document.getElementById('carousel-level-title');
     if (titleEl) {
         const pageNumChip = `<span class="level-page-indicator">${pageIdx + 1}/${CAROUSEL_LEVELS.length}</span>`;
-        if (lvlObj.key === 'SILABARIO') {
+        if (lvlObj.key === 'EIXO_SILABAS') {
             const gear = getActiveSyllabaryGearObj();
             const isAnalyst = (activeRole === 'ANALYST');
             if (isAnalyst) {
@@ -3574,14 +3600,14 @@ function onCarouselScroll() {
                 titleEl.style.pointerEvents = 'auto';
                 titleEl.style.cursor = 'pointer';
                 titleEl.title = 'Toque para trocar a Gear do Silabário';
-                titleEl.innerHTML = `<span>Silabário</span> <span class="gear-header-chip">${gear.shortLabel} ${UI_SVGS.chevronDown}</span>`;
+                titleEl.innerHTML = `<span>Sílabas</span> <span class="gear-header-chip">${gear.shortLabel} ${UI_SVGS.chevronDown}</span>`;
                 titleEl.onclick = () => openSyllabaryGearSheet();
             } else {
                 titleEl.classList.remove('gear-trigger-title');
                 titleEl.style.pointerEvents = 'none';
                 titleEl.style.cursor = 'default';
                 titleEl.title = '';
-                titleEl.innerHTML = `<span>Silabário • ${gear.shortLabel}</span>`;
+                titleEl.innerHTML = `<span>Sílabas • ${gear.shortLabel}</span>`;
                 titleEl.onclick = null;
             }
         } else {
@@ -3597,17 +3623,176 @@ function onCarouselScroll() {
         }
     }
 
-    document.querySelectorAll('#carousel-dots .page-dot').forEach((d, i) => {
-        d.classList.toggle('active', i === pageIdx);
-    });
-
     const leftArrow = document.getElementById('carousel-arrow-left');
     const rightArrow = document.getElementById('carousel-arrow-right');
     if (leftArrow) leftArrow.style.opacity = pageIdx <= 0 ? '0.25' : '1';
     if (rightArrow) rightArrow.style.opacity = pageIdx >= CAROUSEL_LEVELS.length - 1 ? '0.25' : '1';
 }
 
-/* SONDAGEM AVULSA (SEM PRENDER A TAREFA EM MODO SONDA NOS PRÓXIMOS DIAS) */
+/* ============================================================================
+   GERENCIADOR DA FILA DO DIA (PEI ATIVO • 3 A 5 MÓDULOS DE QUAISQUER EIXOS)
+   ============================================================================ */
+function toggleModuleInDailyQueue(modId) {
+    if (!Array.isArray(state.dailyQueue)) state.dailyQueue = [];
+    const idx = state.dailyQueue.indexOf(modId);
+    if (idx >= 0) {
+        state.dailyQueue.splice(idx, 1);
+        saveState();
+        playSound('click');
+        renderGrid();
+        return false;
+    }
+    if (state.dailyQueue.length >= 5) {
+        customAlert("Fila Cheia", "A Fila do Dia (PEI) comporta até 5 alvos. Remova um item antes de adicionar outro.");
+        return false;
+    }
+    state.dailyQueue.push(modId);
+    saveState();
+    playSound('win');
+    renderGrid();
+    return true;
+}
+
+function openDailyQueueModal() {
+    playSound('click');
+    dailyQueueDraft = Array.isArray(state.dailyQueue) ? [...state.dailyQueue] : [];
+    const axisSel = document.getElementById('dq-axis-select');
+    if (axisSel && !axisSel.value) axisSel.value = 'EIXO_BASE';
+    onDailyQueueAxisChange();
+    renderDailyQueueDraftList();
+    const modal = document.getElementById('modal-daily-queue');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeDailyQueueModal() {
+    const modal = document.getElementById('modal-daily-queue');
+    if (modal) modal.style.display = 'none';
+}
+
+function getModulesListForAxis(axisId) {
+    const list = [];
+    if (axisId === 'EIXO_BASE' || axisId === 'EIXO_FRASES') {
+        getEffectiveEidosModules().filter(m => m.axis === axisId).forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
+    } else if (axisId === 'EIXO_FONEMAS') {
+        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_FONEMAS').forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
+        getEffectivePhonologicalModules().forEach(pm => list.push({ id: pm.id, label: `Fonológico: ${pm.title}` }));
+    } else if (axisId === 'EIXO_SILABAS') {
+        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_SILABAS').forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
+        const gShort = getActiveSyllabaryGearObj().shortLabel;
+        getEffectiveSyllabaryOrder().forEach(k => {
+            const p = getEffectiveSyllabaryPivots()[k];
+            list.push({ id: k, label: p ? `Silabário (${gShort}): ${p.title}` : `Silabário (${gShort}): ${k}` });
+        });
+        list.push({ id: 'PSEUDOPALAVRAS', label: 'Pseudopalavras (por Gear)' });
+    } else if (axisId === 'EIXO_PALAVRAS') {
+        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_PALAVRAS').forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
+        getEffectivePalavrarioDrawers().forEach(d => list.push({ id: d.id, label: `${d.code} — ${d.title}` }));
+    } else if (axisId === 'EIXO_OFICINA') {
+        (state.customModules || []).forEach(cm => list.push({ id: cm.id, label: `Oficina: ${cm.title}` }));
+        list.push({ id: 'PALAVRAS', label: 'Palavras Livres' });
+        getEffectiveThematicUnits().forEach(tu => list.push({ id: tu.id, label: `Tema: ${tu.title}` }));
+    }
+    return list;
+}
+
+function onDailyQueueAxisChange() {
+    const axisSel = document.getElementById('dq-axis-select');
+    const modSel = document.getElementById('dq-module-select');
+    if (!axisSel || !modSel) return;
+    const items = getModulesListForAxis(axisSel.value);
+    modSel.innerHTML = items.map(it => `<option value="${it.id}">${it.label}</option>`).join('');
+}
+
+function renderDailyQueueDraftList() {
+    const listEl = document.getElementById('dq-current-list');
+    const badgeEl = document.getElementById('dq-count-badge');
+    const addBtn = document.getElementById('btn-dq-add');
+    if (badgeEl) badgeEl.innerText = `${dailyQueueDraft.length} / 5`;
+    if (addBtn) addBtn.disabled = dailyQueueDraft.length >= 5;
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+    if (dailyQueueDraft.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center; padding:18px; color:var(--text-light); font-size:0.86rem; font-weight:700;">Nenhum alvo na Fila do Dia. Selecione de 3 a 5 módulos abaixo.</div>`;
+        return;
+    }
+
+    const axes = getEffectiveFunctionalAxes();
+    dailyQueueDraft.forEach((modId, idx) => {
+        const desc = getModuleDescriptorById(modId) || { title: modId, axis: 'EIXO_BASE' };
+        const ax = axes.find(a => a.id === desc.axis);
+        const axLabel = ax ? `Eixo ${ax.num} • ${ax.shortTitle}` : 'Módulo';
+
+        const row = document.createElement('div');
+        row.className = 'dq-item-row';
+        row.innerHTML = `
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <span class="dq-item-order">${idx + 1}</span>
+                <div style="min-width:0;">
+                    <strong style="display:block; font-size:0.9rem; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${desc.title}</strong>
+                    <span style="font-size:0.72rem; font-weight:800; color:var(--text-light);">${axLabel}</span>
+                </div>
+            </div>
+            <div class="dq-row-actions">
+                <button type="button" class="dq-mini-btn" ${idx === 0 ? 'disabled' : ''} onclick="moveDailyQueueDraft(${idx}, -1)" title="Subir">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="18 15 12 9 6 15"/></svg>
+                </button>
+                <button type="button" class="dq-mini-btn" ${idx === dailyQueueDraft.length - 1 ? 'disabled' : ''} onclick="moveDailyQueueDraft(${idx}, 1)" title="Descer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <button type="button" class="dq-mini-btn danger" onclick="removeDailyQueueDraft(${idx})" title="Remover">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+        `;
+        listEl.appendChild(row);
+    });
+}
+
+function addSelectedModuleToDailyQueueDraft() {
+    const modSel = document.getElementById('dq-module-select');
+    if (!modSel || !modSel.value) return;
+    if (dailyQueueDraft.length >= 5) return;
+    if (dailyQueueDraft.includes(modSel.value)) {
+        playSound('click');
+        return;
+    }
+    playSound('click');
+    dailyQueueDraft.push(modSel.value);
+    renderDailyQueueDraftList();
+}
+
+function moveDailyQueueDraft(idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= dailyQueueDraft.length) return;
+    playSound('click');
+    [dailyQueueDraft[idx], dailyQueueDraft[target]] = [dailyQueueDraft[target], dailyQueueDraft[idx]];
+    renderDailyQueueDraftList();
+}
+
+function removeDailyQueueDraft(idx) {
+    playSound('click');
+    dailyQueueDraft.splice(idx, 1);
+    renderDailyQueueDraftList();
+}
+
+function suggestDailyQueueByRoute() {
+    playSound('click');
+    const routes = getEffectiveEntryRoutes();
+    const r = routes[state.entryRoute || 'FONICA'] || routes.FONICA;
+    dailyQueueDraft = [...(r.defaultQueue || ['FA_A_1', 'E2_2', 'T'])];
+    renderDailyQueueDraftList();
+}
+
+function saveDailyQueueChanges() {
+    state.dailyQueue = [...dailyQueueDraft].slice(0, 5);
+    saveState();
+    playSound('win');
+    closeDailyQueueModal();
+    renderGrid();
+}
+
+/* SONDAGEM AVULSA */
 function runOneShotProbe(modId, isEidos) {
     closeTaskActionSheet();
     const tCfg = getTaskConfig(modId);
@@ -3620,6 +3805,8 @@ function runOneShotProbe(modId, isEidos) {
         startCustomStudioModule(modId);
     } else if (String(modId).startsWith('PAL_')) {
         startPalavrarioDrawer(modId, true);
+    } else if (isSyllabaryPivotId(modId)) {
+        startSyllabaryPivot(modId, true);
     } else if (isEidos || getEffectiveEidosModules().some(m => m.id === modId)) {
         startEidosModule(modId, true);
     } else {
@@ -3630,7 +3817,7 @@ function runOneShotProbe(modId, isEidos) {
     tCfg.forceProbeMode = prevForce;
 }
 
-/* BOTTOM SHEET CONTEXTUAL DA TAREFA (GATILHO PRESS 300ms NO CARD) */
+/* BOTTOM SHEET CONTEXTUAL DA TAREFA (PRESS 300ms NO CARD) */
 function openTaskActionSheet(itemData) {
     const modal = document.getElementById('modal-task-actions');
     if (!modal || !itemData) return;
@@ -3641,6 +3828,7 @@ function openTaskActionSheet(itemData) {
     const infoBox = document.getElementById('task-sheet-info-box');
     const infoDesc = document.getElementById('task-sheet-info-desc');
     const infoMethod = document.getElementById('task-sheet-info-method');
+    const infoMeta = document.getElementById('task-sheet-info-meta');
     const listEl = document.getElementById('task-sheet-actions-list');
 
     if (codeEl) codeEl.innerText = itemData.codeBadge || '';
@@ -3648,12 +3836,26 @@ function openTaskActionSheet(itemData) {
     if (infoBox) infoBox.style.display = 'none';
     if (infoDesc) infoDesc.innerText = itemData.desc || '';
     if (infoMethod) infoMethod.innerText = itemData.methodText || '';
+    if (infoMeta) {
+        const desc = getModuleDescriptorById(itemData.id);
+        const ax = desc ? getEffectiveFunctionalAxes().find(a => a.id === desc.axis) : null;
+        const prereqList = (desc && Array.isArray(desc.prereqs) && desc.prereqs.length > 0)
+            ? desc.prereqs.map(pid => {
+                const ok = isModuleMasteredStatus(getModuleProgress(pid).status);
+                const pDesc = getModuleDescriptorById(pid);
+                return `${ok ? '✓' : '○'} ${pDesc ? pDesc.title : pid}`;
+            }).join(' • ')
+            : 'Nenhum';
+        infoMeta.innerHTML = `
+            <div>Eixo: <strong>${ax ? `${ax.num}. ${ax.title}` : '-'}</strong> • Repertório: <strong>${desc ? desc.repertoireType : '-'}</strong></div>
+            <div style="margin-top:4px;">Pré-requisitos: ${prereqList}</div>
+        `;
+    }
     if (!listEl) return;
 
     listEl.innerHTML = '';
 
     const cap = getTaskCapabilities(itemData.id);
-    const isPortal = (itemData.engine === 'REWARD_PORTAL');
     const isCheckpoint = (itemData.engine === 'PHON_CHECKPOINT');
     const isAnalyst = (activeRole === 'ANALYST');
     const availVars = itemData.hasVar ? getAvailableVariationKeys(itemData.id) : [];
@@ -3676,48 +3878,57 @@ function openTaskActionSheet(itemData) {
     const svgSwap = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
     const svgEdit = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
     const svgSliders = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`;
+    const svgClip = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>`;
 
     if (itemData.isUnlocked) {
-        if (isPortal) {
-            addBtn('Abrir Portal', svgPlay, 'primary-action', () => {
-                closeTaskActionSheet();
-                executeRewardPortalAction(itemData.id);
-            });
-        } else {
-            addBtn('Iniciar Atividade', svgPlay, 'primary-action', () => {
-                closeTaskActionSheet();
-                triggerCardPlay(itemData.id, itemData.isEidos, true);
-            });
+        addBtn('Iniciar Atividade', svgPlay, 'primary-action', () => {
+            closeTaskActionSheet();
+            triggerCardPlay(itemData.id, itemData.isEidos, true);
+        });
 
-            if (cap.canUseProbeMode && !isCheckpoint) {
-                addBtn('Executar Sondagem', UI_SVGS.zap, 'probe-action', () => {
-                    runOneShotProbe(itemData.id, itemData.isEidos);
-                }, 'Avulsa');
-            }
+        if (cap.canUseProbeMode && !isCheckpoint) {
+            addBtn('Executar Sondagem', UI_SVGS.zap, 'probe-action', () => {
+                runOneShotProbe(itemData.id, itemData.isEidos);
+            }, 'Avulsa');
+        }
 
-            if (availVars.length > 1) {
-                const curV = getActiveVariationForModule(itemData.id);
-                const nextV = availVars[(availVars.indexOf(curV) + 1) % availVars.length];
-                addBtn(`Alternar Variação`, svgSwap, '', (btn) => {
-                    playSound('click');
-                    const prog = getModuleProgress(itemData.id);
-                    const c = getActiveVariationForModule(itemData.id);
-                    const n = availVars[(availVars.indexOf(c) + 1) % availVars.length];
-                    prog.activeVar = n;
-                    prog.pendingVar = null;
-                    saveState();
-                    renderGrid();
-                    const chip = btn.querySelector('.meta-chip');
-                    if (chip) chip.innerText = `Var ${n}`;
-                }, `Var ${curV} → ${nextV}`);
-            }
-
-            if (!isCheckpoint) {
-                addBtn('Revisar Estímulos', UI_SVGS.eye, '', () => {
+        if (isAnalyst) {
+            const inQueue = Array.isArray(state.dailyQueue) && state.dailyQueue.includes(itemData.id);
+            const qCount = Array.isArray(state.dailyQueue) ? state.dailyQueue.length : 0;
+            addBtn(
+                inQueue ? 'Remover da Fila do Dia (PEI)' : 'Adicionar à Fila do Dia (PEI)',
+                svgClip,
+                '',
+                () => {
                     closeTaskActionSheet();
-                    openReview(itemData.id);
-                });
-            }
+                    toggleModuleInDailyQueue(itemData.id);
+                },
+                `${qCount}/5`
+            );
+        }
+
+        if (availVars.length > 1) {
+            const curV = getActiveVariationForModule(itemData.id);
+            const nextV = availVars[(availVars.indexOf(curV) + 1) % availVars.length];
+            addBtn(`Alternar Variação`, svgSwap, '', (btn) => {
+                playSound('click');
+                const prog = getModuleProgress(itemData.id);
+                const c = getActiveVariationForModule(itemData.id);
+                const n = availVars[(availVars.indexOf(c) + 1) % availVars.length];
+                prog.activeVar = n;
+                prog.pendingVar = null;
+                saveState();
+                renderGrid();
+                const chip = btn.querySelector('.meta-chip');
+                if (chip) chip.innerText = `Var ${n}`;
+            }, `Var ${curV} → ${nextV}`);
+        }
+
+        if (!isCheckpoint) {
+            addBtn('Revisar Estímulos', UI_SVGS.eye, '', () => {
+                closeTaskActionSheet();
+                openReview(itemData.id);
+            });
         }
     }
 
@@ -3729,7 +3940,7 @@ function openTaskActionSheet(itemData) {
         btn.classList.toggle('active-info', willOpen);
     });
 
-    if (isAnalyst && itemData.isUnlocked && !isPortal && itemData.canConfigure) {
+    if (isAnalyst && itemData.isUnlocked && itemData.canConfigure) {
         if (cap.canEditStimuli) {
             addBtn('Estímulos e Figuras', svgEdit, '', () => {
                 closeTaskActionSheet();
@@ -3801,11 +4012,12 @@ function attachCardBottomSheetPressEvents(cardEl, itemData) {
 }
 
 function getMethodExplanation(engine) {
-    if (engine === 'PHON_CHECKPOINT') return 'Check-point de Conjunto: avalia a retenção mista sem dica de todos os fonemas do conjunto. 100% libera o próximo conjunto; falhas iniciam retreino misto.';
-    if (engine === 'PALAVRARIO_ENGINE') return 'Gaveta Lexical do Palavrário: integra Treino (Equivalência BC-C + Montagem Silábica + Desmame Tipográfico) e Sondagem Condicional (B-C → C-B → C-D → A-C).';
+    if (engine === 'PHON_CHECKPOINT') return 'Check-point de Conjunto: avalia a retenção mista sem dica de todos os fonemas do conjunto.';
+    if (engine === 'PALAVRARIO_ENGINE') return 'Gaveta Lexical do Palavrário: integra Treino (Equivalência BC→C + Montagem Silábica + Desmame) e Sondagem Condicional.';
+    if (engine === 'SYL_PIVOT') return 'Pivô de Revisão Cumulativa: mistura palavras do bloco em Desmame (Cor→Preto) e Sondagem limpa.';
+    if (engine === 'THEMATIC_UNIT') return 'Unidade Temática Escolar: adaptada automaticamente à Rota de Entrada (Equivalência ou Fônica).';
     if (engine === 'CUSTOM_STUDIO') return 'Tarefa personalizada configurada na Oficina de Tarefas.';
-    if (engine === 'REWARD_PORTAL') return 'Portal de acesso rápido para desbloquear e abrir módulos nos Hubs e Extras.';
-    if (engine === 'PHON_MODEL') return '5 Micro-Ciclos Fônicos: Sondagem a Frio → Boca+Slide → Discriminação Receptiva → Slide Autônomo → Revisão Cumulativa e Fusão CV.';
+    if (engine === 'PHON_MODEL') return '5 Micro-Ciclos Fônicos: Sondagem a Frio → Boca+Slide → Discriminação → Slide Autônomo → Revisão e Fusão CV.';
     if (engine === 'SYL_SLIDER') return 'Fusão silábica progressiva (Consoante + Vogal → Sílaba) seguida de seleção auditiva e leitura.';
     if (engine === 'MULTIMTS') return 'Ensino direto em linhas horizontais com transição automática para Sondagem de Equivalência.';
     if (engine === 'CRMTS') return 'Construção ativa de unidades (sílabas, letras ou palavras) a partir do modelo.';
@@ -3814,51 +4026,10 @@ function getMethodExplanation(engine) {
     return 'Ensino estruturado com suporte a aprendizagem sem erro e sondagem sem dica.';
 }
 
-function executeRewardPortalAction(modId) {
-    const mod = getEffectiveEidosModules().find(m => m.id === modId);
-    if (!mod) return;
-    playSound('win');
-
-    if (Array.isArray(mod.unlockTargets)) {
-        mod.unlockTargets.forEach(t => {
-            if (!state.unlocked.includes(t)) state.unlocked.push(t);
-        });
-    }
-    if (mod.targetTab === 'SILABARIO') {
-        getEffectiveSyllabaryOrder().slice(0, 5).forEach(s => {
-            if (!state.unlocked.includes(s)) state.unlocked.push(s);
-        });
-    }
-    if (mod.targetTab === 'PALAVRARIO') {
-        ['PAL_1', 'PAL_2', 'PAL_3'].forEach(p => {
-            if (!state.unlocked.includes(p)) state.unlocked.push(p);
-        });
-    }
-    if (mod.targetTab === 'FONOLOGICO') {
-        getEffectivePhonologicalModules().filter(pm => pm.setNum === 1).forEach(pm => {
-            if (!state.unlocked.includes(pm.id)) state.unlocked.push(pm.id);
-        });
-    }
-    const prog = getModuleProgress(mod.id);
-    prog.status = 'mastered_trained';
-    prog.masteryOrigin = 'mastered_trained';
-    saveState();
-
-    if (mod.targetTab) {
-        selectLevelTab(mod.targetTab);
-        setTimeout(() => {
-            if (mod.openModuleId) {
-                startEidosModule(mod.openModuleId);
-            }
-        }, 380);
-    }
-}
-
 function buildCleanCardElement(itemData, trailAnimDelta = null) {
-    const isPortal = (itemData.engine === 'REWARD_PORTAL');
     const isCheckpoint = (itemData.engine === 'PHON_CHECKPOINT');
-    const isPivot = !!itemData.isPivot;
-    const isSpecial = (isPortal || isCheckpoint || isPivot);
+    const isPivot = !!itemData.isPivot || itemData.engine === 'SYL_PIVOT';
+    const isSpecial = (isCheckpoint || isPivot);
 
     const isPendingUnlock = !!(trailAnimDelta && Array.isArray(trailAnimDelta.newlyUnlockedIds) && trailAnimDelta.newlyUnlockedIds.includes(itemData.id));
     const isPendingCompleted = !!(trailAnimDelta && trailAnimDelta.modId === itemData.id);
@@ -3872,35 +4043,38 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const cardProg = getModuleProgress(itemData.id);
     const cardIsPretest = (cardProg.status === 'mastered_pretest');
     const cardIsMaint = (cardProg.status === 'maintenance_due' || !!cardProg.maintenanceDue);
+    const inDailyQueue = Array.isArray(state.dailyQueue) && state.dailyQueue.includes(itemData.id);
+    const missingPrereqs = getMissingPrereqsForModule(itemData.id);
 
     const card = document.createElement('div');
     card.dataset.modId = itemData.id;
     card.className = `phase-card clean-card ${visualUnlocked ? '' : 'locked'} ${visualMastered && !cardIsPretest ? 'mastered' : ''} ${cardIsPretest ? 'mastered-pretest' : ''} ${cardIsMaint ? 'maintenance-due' : ''} ${visualCurrent ? 'is-current-card' : ''} ${isSpecial ? 'special-illustrated-card' : ''}`;
 
     const svgPlay = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
-
-    if (isPortal) {
-        const portalBtn = `<button type="button" class="card-play-btn" style="background:var(--warning); border-bottom-color:var(--warning-dark); color:#78350F; ${visualUnlocked ? '' : 'display:none;'}" title="Abrir Portal" onclick="event.stopPropagation(); executeRewardPortalAction('${itemData.id}')">${UI_SVGS.arrowRight}</button>`;
-        const lockEl = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
-        card.innerHTML = `
-            <div class="clean-card-body">
-                <h3 class="clean-card-title">${cardDisplayTitle}</h3>
-                <div style="display:flex; align-items:center; gap:8px;">
-                    ${getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard, false)}
-                    ${lockEl}
-                    ${portalBtn}
-                </div>
-            </div>
-        `;
-        attachCardBottomSheetPressEvents(card, itemData);
-        return card;
-    }
-
     const playBtnHTML = `<button type="button" class="card-play-btn" style="${isCheckpoint ? 'background:var(--warning); border-bottom-color:var(--warning-dark); color:#78350F;' : ''} ${visualUnlocked ? '' : 'display:none;'}" title="Iniciar Atividade" onclick="event.stopPropagation(); triggerCardPlay('${itemData.id}', ${itemData.isEidos}, true)">${svgPlay}</button>`;
     const lockBadgeHTML = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
     const artHTML = isSpecial ? getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard, isPivot) : '';
 
+    let topBadges = '';
+    const leftChips = [];
+    if (itemData.queueOrder) {
+        leftChips.push(`<span class="card-pei-chip">${itemData.queueOrder}º</span>`);
+    }
+    if (itemData.axisChipLabel) {
+        leftChips.push(`<span class="card-axis-chip">${itemData.axisChipLabel}</span>`);
+    } else if (inDailyQueue && !itemData.queueOrder) {
+        leftChips.push(`<span class="card-pei-chip">PEI</span>`);
+    }
+    const rightChips = [];
+    if (missingPrereqs.length > 0 && !visualMastered) {
+        rightChips.push(`<span class="card-prereq-chip" title="Pré-requisito recomendado pendente">Pré-req.</span>`);
+    }
+    if (leftChips.length > 0 || rightChips.length > 0) {
+        topBadges = `<div class="card-top-badges"><div style="display:flex; gap:5px; align-items:center;">${leftChips.join('')}</div><div>${rightChips.join('')}</div></div>`;
+    }
+
     card.innerHTML = `
+        ${topBadges}
         <div class="clean-card-body">
             <h3 class="clean-card-title">${cardDisplayTitle}</h3>
             <div style="display:flex; align-items:center; gap:8px;">
@@ -3924,6 +4098,10 @@ function triggerCardPlay(id, isEidos, forceDirectPlay = false) {
         startCustomStudioModule(id);
     } else if (String(id).startsWith('PAL_')) {
         startPalavrarioDrawer(id);
+    } else if (isSyllabaryPivotId(id)) {
+        if (typeof startSyllabaryPivot === 'function') startSyllabaryPivot(id);
+    } else if (getEffectiveThematicUnits().some(t => t.id === id)) {
+        if (typeof startThematicUnit === 'function') startThematicUnit(id);
     } else if (isEidos || getEffectiveEidosModules().some(m => m.id === id)) {
         startEidosModule(id);
     } else {
@@ -3932,41 +4110,63 @@ function triggerCardPlay(id, isEidos, forceDirectPlay = false) {
 }
 
 function getSyllableSetLabel(sylKey) {
+    const piv = getEffectiveSyllabaryPivots()[sylKey];
+    if (piv) return `${piv.title} • Revisão Cumulativa`;
     const activeGear = getActiveSyllabaryGearObj();
     if (activeGear && activeGear.id !== 'GEAR_1') {
         const isPivot = Array.isArray(activeGear.pivots) && activeGear.pivots.includes(sylKey);
-        return isPivot
-            ? `${activeGear.shortLabel} • Pivô de Revisão`
-            : `${activeGear.title}`;
+        return isPivot ? `${activeGear.shortLabel} • Pivô de Revisão` : `${activeGear.title}`;
     }
-    if (['T', 'L', 'M'].includes(sylKey)) return 'Conjunto 1 • Sílabas + Palavras Cumulativas';
-    if (['F', 'B', 'R'].includes(sylKey)) return 'Conjunto 2 • Sílabas + Palavras Cumulativas';
-    if (['P', 'N', 'V'].includes(sylKey)) return 'Conjunto 3 • Sílabas + Palavras Cumulativas';
-    if (['S', 'D', 'J'].includes(sylKey)) return 'Conjunto 4 • Sílabas + Palavras Cumulativas';
-    if (['X', 'Z'].includes(sylKey)) return 'Conjunto 5 • Sílabas + Palavras Cumulativas';
-    if (['C', 'G', 'Q'].includes(sylKey)) return 'Conjunto 6 • Sílabas Regulares + Cumulativas';
+    if (['T', 'L', 'M', 'F', 'B', 'R'].includes(sylKey)) return 'Gear 1 • Bloco 1A (CV)';
+    if (['P', 'N', 'V', 'S', 'D', 'J'].includes(sylKey)) return 'Gear 1 • Bloco 1B (CV)';
+    if (['X', 'Z', 'C', 'G', 'Q'].includes(sylKey)) return 'Gear 1 • Bloco 1C (CV)';
     return 'Base Vocal';
+}
+
+function appendSectionHeaderToPage(pageEl, labelText) {
+    const div = document.createElement('div');
+    div.className = 'axis-section-divider';
+    div.innerText = labelText;
+    pageEl.appendChild(div);
+}
+
+function buildItemDataFromEidosMod(mod) {
+    const isUnlocked = state.unlocked.includes(mod.id);
+    const prog = getModuleProgress(mod.id);
+    const isEditable = !!(typeof DEFAULT_MODULE_VARIATIONS !== 'undefined' && DEFAULT_MODULE_VARIATIONS[mod.id] && DEFAULT_MODULE_VARIATIONS[mod.id].editable) || mod.id === 'EX_TYPO_GEN';
+    return {
+        id: mod.id,
+        title: mod.title,
+        desc: mod.desc,
+        engine: mod.engine,
+        codeBadge: `${mod.code} • ${mod.engine}`,
+        methodText: getMethodExplanation(mod.engine),
+        isUnlocked,
+        isMastered: isModuleMasteredStatus(prog.status),
+        canConfigure: true,
+        hasVar: isEditable || ['E5_6', 'EX_RHYME', 'EX_ALLIT', 'EX_MIN_PAIRS'].includes(mod.id),
+        isEidos: true
+    };
 }
 
 function renderGrid() {
     ensureHeaderConfigModeBtn();
     syncRoleUIElements();
     const track = document.getElementById('carousel-track');
-    const dotsBox = document.getElementById('carousel-dots');
     if (!track) return;
 
     const animDelta = pendingTrailAnimation;
     pendingTrailAnimation = null;
 
     track.innerHTML = '';
-    if (dotsBox) dotsBox.innerHTML = '';
     const allEidos = getEffectiveEidosModules();
     const activeGear = getActiveSyllabaryGearObj();
+    const axesCatalog = getEffectiveFunctionalAxes();
 
-    const appendItemsWithCurrentHighlight = (pageEl, itemsList) => {
-        let markedCurrent = false;
+    const appendGroupedItems = (pageEl, itemsList, highlightCurrent = true) => {
+        let markedCurrent = !highlightCurrent;
         itemsList.forEach(item => {
-            const isSpecial = (item.engine === 'REWARD_PORTAL' || item.engine === 'PHON_CHECKPOINT' || !!item.isPivot);
+            const isSpecial = (item.engine === 'PHON_CHECKPOINT' || item.engine === 'SYL_PIVOT' || !!item.isPivot);
             const isPendingUnlock = !!(animDelta && Array.isArray(animDelta.newlyUnlockedIds) && animDelta.newlyUnlockedIds.includes(item.id));
             if (!markedCurrent && item.isUnlocked && !item.isMastered && !isSpecial && !isPendingUnlock) {
                 item.isCurrentCard = true;
@@ -3978,37 +4178,64 @@ function renderGrid() {
         });
     };
 
-    CAROUSEL_LEVELS.forEach((lvl, idx) => {
+    CAROUSEL_LEVELS.forEach(lvl => {
         const page = document.createElement('div');
         page.className = 'carousel-page';
         page.addEventListener('scroll', () => {
             if (pushHoldTimer) { clearTimeout(pushHoldTimer); pushHoldTimer = null; }
         }, { passive: true });
 
-        if (['N1', 'N2', 'N3', 'N4', 'N5'].includes(lvl.key)) {
-            const items = allEidos.filter(m => m.level === lvl.key).map(mod => {
-                const isUnlocked = state.unlocked.includes(mod.id);
-                const prog = getModuleProgress(mod.id);
-                const isEditable = !!(typeof DEFAULT_MODULE_VARIATIONS !== 'undefined' && DEFAULT_MODULE_VARIATIONS[mod.id] && DEFAULT_MODULE_VARIATIONS[mod.id].editable);
-                const hasVar = isEditable || ['E5_6'].includes(mod.id);
-                return {
-                    id: mod.id,
-                    title: mod.title,
-                    desc: mod.desc,
-                    engine: mod.engine,
-                    codeBadge: `${mod.code} • ${mod.engine}`,
-                    methodText: getMethodExplanation(mod.engine),
-                    isUnlocked,
-                    isMastered: isModuleMasteredStatus(prog.status),
-                    canConfigure: mod.engine !== 'REWARD_PORTAL',
-                    hasVar,
-                    isEidos: true
-                };
-            });
-            appendItemsWithCurrentHighlight(page, items);
-        } else if (lvl.key === 'FONOLOGICO') {
-            const items = getEffectivePhonologicalModules().map(pm => {
-                const isUnlocked = state.unlocked.includes(pm.id);
+        if (lvl.key === 'DAILY_QUEUE') {
+            const queue = Array.isArray(state.dailyQueue) ? state.dailyQueue : [];
+            const routeObj = getEffectiveEntryRoutes()[state.entryRoute || 'FONICA'];
+            appendSectionHeaderToPage(page, `PEI Ativo • ${routeObj ? routeObj.shortTitle : 'Rota'}`);
+
+            if (queue.length === 0) {
+                const emptyBox = document.createElement('div');
+                emptyBox.style.cssText = 'grid-column:1/-1; background:rgba(255,255,255,0.92); border:2px dashed var(--border); border-radius:20px; padding:32px 20px; text-align:center; color:var(--text); font-weight:800;';
+                emptyBox.innerHTML = `Nenhum alvo configurado na Fila do Dia (PEI).<br>${activeRole === 'ANALYST' ? '<button type="button" class="btn-action" style="margin-top:14px;" onclick="requireAuth(openDailyQueueModal)">Montar Fila do Dia (PEI)</button>' : '<span style="font-size:0.84rem; color:var(--text-light); display:block; margin-top:6px;">Navegue pelos 6 Eixos na barra inferior.</span>'}`;
+                page.appendChild(emptyBox);
+            } else {
+                const qItems = queue.map((modId, idx) => {
+                    const d = getModuleDescriptorById(modId);
+                    if (!d) return null;
+                    const ax = axesCatalog.find(a => a.id === d.axis);
+                    const prog = getModuleProgress(modId);
+                    return {
+                        id: d.id,
+                        title: d.title,
+                        displayTitle: d.displayTitle || d.title,
+                        desc: d.desc,
+                        engine: d.engine,
+                        codeBadge: `${d.code || 'PEI'}`,
+                        methodText: getMethodExplanation(d.engine),
+                        axisChipLabel: ax ? `Eixo ${ax.num} • ${ax.shortTitle}` : 'PEI',
+                        queueOrder: idx + 1,
+                        isPivot: !!d.isPivot,
+                        isUnlocked: state.unlocked.includes(d.id) || String(d.id).startsWith('CUST_'),
+                        isMastered: isModuleMasteredStatus(prog.status),
+                        canConfigure: d.engine !== 'PHON_CHECKPOINT',
+                        hasVar: getModuleVariationsMap(d.id) !== null,
+                        isEidos: !!d.isEidos
+                    };
+                }).filter(Boolean);
+                appendGroupedItems(page, qItems, true);
+            }
+        } else if (lvl.key === 'EIXO_BASE') {
+            const mods = allEidos.filter(m => m.axis === 'EIXO_BASE');
+            const g1 = mods.filter(m => m.sectionGroup === 'Requisitos Visuais e Espaciais').map(buildItemDataFromEidosMod);
+            const g2 = mods.filter(m => m.sectionGroup !== 'Requisitos Visuais e Espaciais').map(buildItemDataFromEidosMod);
+            appendSectionHeaderToPage(page, 'Requisitos Visuais e Espaciais');
+            appendGroupedItems(page, g1, true);
+            appendSectionHeaderToPage(page, 'Discriminação e Categorias Estruturais');
+            appendGroupedItems(page, g2, false);
+        } else if (lvl.key === 'EIXO_FONEMAS') {
+            const cfMods = allEidos.filter(m => m.axis === 'EIXO_FONEMAS').map(buildItemDataFromEidosMod);
+            appendSectionHeaderToPage(page, 'Consciência Fonológica');
+            appendGroupedItems(page, cfMods, false);
+
+            appendSectionHeaderToPage(page, 'Alfabeto Fonológico (Contínuas → Oclusivas)');
+            const phonItems = getEffectivePhonologicalModules().map(pm => {
                 const prog = getModuleProgress(pm.id);
                 const eng = pm.isCheckpoint ? 'PHON_CHECKPOINT' : 'PHON_MODEL';
                 return {
@@ -4017,47 +4244,79 @@ function renderGrid() {
                     displayTitle: formatPhonologicalCardTitle(pm),
                     desc: pm.desc,
                     engine: eng,
-                    codeBadge: `CONJUNTO ${pm.setNum || 1} • ${pm.isCheckpoint ? 'CHECK-POINT' : 'FONEMA'}`,
+                    codeBadge: `CONJ ${pm.setNum || 1} • ${pm.isCheckpoint ? 'CHECK-POINT' : 'FONEMA'}`,
                     methodText: getMethodExplanation(eng),
-                    isUnlocked,
+                    isUnlocked: state.unlocked.includes(pm.id),
                     isMastered: isModuleMasteredStatus(prog.status),
                     canConfigure: !pm.isCheckpoint,
                     hasVar: false,
                     isEidos: false
                 };
             });
-            appendItemsWithCurrentHighlight(page, items);
-        } else if (lvl.key === 'SILABARIO') {
-            const gearOrder = getEffectiveSyllabaryOrder();
-            const isAdvancedGear = (activeGear.id !== 'GEAR_1');
-            const items = gearOrder.map(p => {
-                const isUnlocked = state.unlocked.includes(p);
-                const prog = getModuleProgress(p);
-                const isPivot = isAdvancedGear && Array.isArray(activeGear.pivots) && activeGear.pivots.includes(p);
-                let displayDesc = `${getSyllableSetLabel(p)}: Passos 1 a 4 (Sílabas → Palavras Estruturadas → Desmame Preto → Compreensão).`;
-                if (p === 'VOGAIS') displayDesc = "Identificação e leitura das vogais A, E, I, O, U.";
-                else if (p === 'ENCONTROS') displayDesc = "Encontros vocálicos AI, EI, OI, UI, AU, EU, OU, ÃO.";
-                else if (isPivot) displayDesc = `Revisão estratégica em espiral da ${activeGear.title}.`;
+            appendGroupedItems(page, phonItems, true);
+        } else if (lvl.key === 'EIXO_SILABAS') {
+            const baseSylMods = allEidos.filter(m => m.axis === 'EIXO_SILABAS' && m.id !== 'E3_6').map(buildItemDataFromEidosMod);
+            appendSectionHeaderToPage(page, 'Base e Fusão Silábica');
+            appendGroupedItems(page, baseSylMods, false);
 
+            appendSectionHeaderToPage(page, `Silabário Cumulativo • ${activeGear.title}`);
+            const gearOrder = getEffectiveSyllabaryOrder();
+            const isAdv = (activeGear.id !== 'GEAR_1');
+            const sylItems = gearOrder.map(p => {
+                const pivObj = getEffectiveSyllabaryPivots()[p];
+                const prog = getModuleProgress(p);
+                const isPivot = !!pivObj || (isAdv && Array.isArray(activeGear.pivots) && activeGear.pivots.includes(p));
                 return {
                     id: p,
-                    title: p,
-                    desc: displayDesc,
-                    engine: 'MTS',
+                    title: pivObj ? pivObj.title : p,
+                    displayTitle: pivObj ? pivObj.title : p,
+                    desc: pivObj ? pivObj.desc : getSyllableSetLabel(p),
+                    engine: pivObj ? 'SYL_PIVOT' : 'MTS',
                     codeBadge: getSyllableSetLabel(p),
-                    methodText: displayDesc,
-                    isUnlocked,
+                    methodText: getMethodExplanation(pivObj ? 'SYL_PIVOT' : 'MTS'),
+                    isUnlocked: state.unlocked.includes(p),
                     isMastered: isModuleMasteredStatus(prog.status),
                     isPivot,
                     canConfigure: true,
-                    hasVar: isAdvancedGear,
+                    hasVar: isAdv && !pivObj,
                     isEidos: false
                 };
             });
-            appendItemsWithCurrentHighlight(page, items);
-        } else if (lvl.key === 'PALAVRARIO') {
-            const items = getEffectivePalavrarioDrawers().map(drawer => {
-                const isUnlocked = state.unlocked.includes(drawer.id);
+            appendGroupedItems(page, sylItems, true);
+
+            appendSectionHeaderToPage(page, 'Generalização Recombinativa');
+            const recombItems = [];
+            const e36 = allEidos.find(m => m.id === 'E3_6');
+            if (e36) recombItems.push(buildItemDataFromEidosMod(e36));
+            const psProg = getModuleProgress('PSEUDOPALAVRAS');
+            recombItems.push({
+                id: 'PSEUDOPALAVRAS',
+                title: 'Pseudopalavras (por Gear)',
+                desc: 'Decodificação fonológica de pseudopalavras por Gear (1–4) e posição.',
+                engine: 'MTS',
+                codeBadge: 'RECOMB • GEAR',
+                methodText: getMethodExplanation('MTS'),
+                isUnlocked: state.unlocked.includes('PSEUDOPALAVRAS'),
+                isMastered: isModuleMasteredStatus(psProg.status),
+                canConfigure: true,
+                hasVar: false,
+                isEidos: false
+            });
+            appendGroupedItems(page, recombItems, false);
+        } else if (lvl.key === 'EIXO_PALAVRAS') {
+            const pMods = allEidos.filter(m => m.axis === 'EIXO_PALAVRAS');
+            const gEq = pMods.filter(m => m.sectionGroup === 'Equivalência e Compreensão Inicial').map(buildItemDataFromEidosMod);
+            const gCrm = pMods.filter(m => m.sectionGroup === 'Construção (CRMTS), Desmame e Tipografia').map(buildItemDataFromEidosMod);
+            const gOrt = pMods.filter(m => m.sectionGroup === 'Dificuldades Ortográficas e Contextuais').map(buildItemDataFromEidosMod);
+
+            appendSectionHeaderToPage(page, 'Equivalência e Compreensão Inicial');
+            appendGroupedItems(page, gEq, true);
+
+            appendSectionHeaderToPage(page, 'Construção (CRMTS), Desmame e Tipografia');
+            appendGroupedItems(page, gCrm, false);
+
+            appendSectionHeaderToPage(page, 'Palavrário (8 Gavetas Lexicais)');
+            const palItems = getEffectivePalavrarioDrawers().map(drawer => {
                 const prog = getModuleProgress(drawer.id);
                 return {
                     id: drawer.id,
@@ -4066,71 +4325,38 @@ function renderGrid() {
                     engine: 'PALAVRARIO_ENGINE',
                     codeBadge: `${drawer.code} • PALAVRÁRIO`,
                     methodText: getMethodExplanation('PALAVRARIO_ENGINE'),
-                    isUnlocked,
+                    isUnlocked: state.unlocked.includes(drawer.id),
                     isMastered: isModuleMasteredStatus(prog.status),
                     canConfigure: true,
                     hasVar: true,
                     isEidos: false
                 };
             });
-            appendItemsWithCurrentHighlight(page, items);
-        } else if (lvl.key === 'EXTRAS') {
-            const extraEidosMods = allEidos.filter(m => m.level === 'EXTRAS').map(mod => {
-                const isUnlocked = state.unlocked.includes(mod.id);
-                const prog = getModuleProgress(mod.id);
-                const isEditable = !!(typeof DEFAULT_MODULE_VARIATIONS !== 'undefined' && DEFAULT_MODULE_VARIATIONS[mod.id] && DEFAULT_MODULE_VARIATIONS[mod.id].editable) || mod.id === 'EX_TYPO_GEN';
-                return {
-                    id: mod.id,
-                    title: mod.title,
-                    desc: mod.desc,
-                    engine: mod.engine,
-                    codeBadge: `${mod.code}`,
-                    methodText: getMethodExplanation(mod.engine),
-                    isUnlocked,
-                    isMastered: isModuleMasteredStatus(prog.status),
-                    canConfigure: true,
-                    hasVar: isEditable || ['EX_RHYME', 'EX_ALLIT', 'EX_MIN_PAIRS', 'EX_TYPO_GEN'].includes(mod.id),
-                    isEidos: true
-                };
-            });
-            const extraStd = extraModules.map(p => {
-                const isUnlocked = state.unlocked.includes(p);
-                const prog = getModuleProgress(p);
-                const title = (p === 'PALAVRAS') ? 'PALAVRAS LIVRES' : p;
-                const desc = (p === 'PSEUDOPALAVRAS')
-                    ? 'Decodificação fonológica de pseudopalavras.'
-                    : 'Treino customizado com lista aberta de palavras.';
-                return {
-                    id: p,
-                    title,
-                    desc,
-                    engine: 'MTS',
-                    codeBadge: `EXTRA`,
-                    methodText: getMethodExplanation('MTS'),
-                    isUnlocked,
-                    isMastered: isModuleMasteredStatus(prog.status),
-                    canConfigure: true,
-                    hasVar: false,
-                    isEidos: false
-                };
-            });
-            appendItemsWithCurrentHighlight(page, [...extraEidosMods, ...extraStd]);
-        } else if (lvl.key === 'PERSONALIZADOS') {
+            appendGroupedItems(page, palItems, false);
+
+            appendSectionHeaderToPage(page, 'Dificuldades Ortográficas e Contextuais');
+            appendGroupedItems(page, gOrt, false);
+        } else if (lvl.key === 'EIXO_FRASES') {
+            const fMods = allEidos.filter(m => m.axis === 'EIXO_FRASES').map(buildItemDataFromEidosMod);
+            appendSectionHeaderToPage(page, 'Fluência, Sintaxe e Compreensão Leitora');
+            appendGroupedItems(page, fMods, true);
+        } else if (lvl.key === 'EIXO_OFICINA') {
+            appendSectionHeaderToPage(page, 'Tarefas Personalizadas (Oficina)');
             const customList = state.customModules || [];
             if (customList.length === 0) {
                 const emptyBox = document.createElement('div');
-                emptyBox.style.cssText = 'grid-column: 1 / -1; text-align:center; padding:40px 20px; color:var(--text-light); font-weight:700;';
-                emptyBox.innerHTML = `Nenhuma tarefa personalizada criada.<br>${activeRole === 'ANALYST' ? '<button type="button" class="btn-action" style="margin-top:12px;" onclick="openComplements(\'STUDIO\')">Abrir Oficina de Tarefas</button>' : ''}`;
+                emptyBox.style.cssText = 'grid-column: 1 / -1; background:rgba(255,255,255,0.9); border:1.5px dashed var(--border); border-radius:18px; text-align:center; padding:24px 16px; color:var(--text-light); font-weight:700;';
+                emptyBox.innerHTML = `Nenhuma tarefa personalizada criada.<br>${activeRole === 'ANALYST' ? '<button type="button" class="btn-action" style="margin-top:10px;" onclick="openComplements(\'STUDIO\')">Abrir Oficina de Tarefas</button>' : ''}`;
                 page.appendChild(emptyBox);
             } else {
-                const items = customList.map(cm => {
+                const cItems = customList.map(cm => {
                     const prog = getModuleProgress(cm.id);
                     return {
                         id: cm.id,
                         title: cm.title,
                         desc: cm.desc || 'Tarefa personalizada.',
                         engine: 'CUSTOM_STUDIO',
-                        codeBadge: `PERSONALIZADO • ${(cm.cyclesConfig || []).length} CICLO(S)`,
+                        codeBadge: `OFICINA • ${(cm.cyclesConfig || []).length} CICLO(S)`,
                         methodText: getMethodExplanation('CUSTOM_STUDIO'),
                         isUnlocked: true,
                         isMastered: isModuleMasteredStatus(prog.status),
@@ -4139,18 +4365,50 @@ function renderGrid() {
                         isEidos: true
                     };
                 });
-                appendItemsWithCurrentHighlight(page, items);
+                appendGroupedItems(page, cItems, false);
+            }
+
+            appendSectionHeaderToPage(page, 'Treino Aberto');
+            const pwProg = getModuleProgress('PALAVRAS');
+            appendGroupedItems(page, [{
+                id: 'PALAVRAS',
+                title: 'Palavras Livres',
+                desc: 'Treino customizado com lista aberta de palavras.',
+                engine: 'MTS',
+                codeBadge: 'LIVRE',
+                methodText: getMethodExplanation('MTS'),
+                isUnlocked: state.unlocked.includes('PALAVRAS'),
+                isMastered: isModuleMasteredStatus(pwProg.status),
+                canConfigure: true,
+                hasVar: false,
+                isEidos: false
+            }], false);
+
+            // Gancho pronto para Unidades Temáticas (Sala de Aula — Pacote 6)
+            const thematicList = getEffectiveThematicUnits();
+            if (thematicList.length > 0) {
+                appendSectionHeaderToPage(page, 'Unidades Temáticas (Sala de Aula)');
+                const tItems = thematicList.map(tu => {
+                    const prog = getModuleProgress(tu.id);
+                    return {
+                        id: tu.id,
+                        title: tu.title,
+                        desc: tu.desc || 'Unidade temática escolar.',
+                        engine: 'THEMATIC_UNIT',
+                        codeBadge: `${tu.code || 'TEMA'}${tu.bnccTag ? ' • ' + tu.bnccTag : ''}`,
+                        methodText: getMethodExplanation('THEMATIC_UNIT'),
+                        isUnlocked: state.unlocked.includes(tu.id),
+                        isMastered: isModuleMasteredStatus(prog.status),
+                        canConfigure: true,
+                        hasVar: false,
+                        isEidos: false
+                    };
+                });
+                appendGroupedItems(page, tItems, false);
             }
         }
 
         track.appendChild(page);
-
-        if (dotsBox) {
-            const dot = document.createElement('span');
-            dot.className = `page-dot ${lvl.key === currentLevelTab ? 'active' : ''}`;
-            dot.onclick = () => scrollToLevelIndex(idx);
-            dotsBox.appendChild(dot);
-        }
     });
 
     const activeIdx = Math.max(0, CAROUSEL_LEVELS.findIndex(l => l.key === currentLevelTab));
@@ -5380,6 +5638,266 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
 }
 
 const startLegacyGame = startStructuredSyllabary;
+/* ============================================================================
+   PIVÔS DE REVISÃO CUMULATIVA DO SILABÁRIO (SIL_G1_P1 .. SIL_G4_PF)
+   Ciclo 1: Desmame 3x3 (Cor -> Preto) | Ciclo 2: Sondagem Limpa (C -> B)
+   ============================================================================ */
+function startSyllabaryPivot(pivotId, forceProbe = false) {
+    const piv = getEffectiveSyllabaryPivots()[pivotId];
+    if (!piv) return;
+    if (!ensureSessionTimerStarted()) return;
+
+    const inProbe = forceProbe || isModuleInProbeMode(pivotId);
+    const wordsPool = shuffleArray(getCumulativeWordsForSyllableFamily(pivotId)).slice(0, 6);
+    const groups3x3 = [wordsPool.slice(0, 3), wordsPool.slice(3, 6)].filter(g => g.length > 0);
+    const activeCycles = inProbe ? [4] : [3, 4];
+    const firstCycle = activeCycles[0];
+
+    undoSnapshot = null;
+    session = {
+        phase: piv.id,
+        eidosMod: null,
+        activeVar: 1,
+        activeGear: piv.gear || getActiveSyllabaryGearId(),
+        isProbeMode: inProbe,
+        oneShotProbe: false,
+        isFastTrackEntryProbe: false,
+        isPreTestChain: false,
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: true,
+        isPalavrarioDrawer: false,
+        isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        sylData: {
+            consonant: piv.title,
+            gearId: piv.gear || getActiveSyllabaryGearId(),
+            gearShort: piv.title,
+            syllables: [],
+            words: wordsPool
+        },
+        phonData: null,
+        pool: wordsPool,
+        trials: firstCycle === 3 ? groups3x3 : [...wordsPool],
+        activeCycles,
+        currentCycleIdx: 0,
+        currentCycle: firstCycle,
+        isOnlyCycle3: false,
+        isPreReq: false,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
+        currentRenderedOptions: null,
+        isRepeating: false,
+        latencies: [],
+        itemsLog: [],
+        stats: {
+            c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(3) ? groups3x3.length : 0 },
+            c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? wordsPool.length : 0 },
+            c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
+        }
+    };
+    openGame();
+    renderTrial();
+}
+
+/* GANCHO ESTRUTURAL PARA UNIDADES TEMÁTICAS (SALA DE AULA — PACOTE 6) */
+function startThematicUnit(unitId) {
+    const unit = getEffectiveThematicUnits().find(t => t.id === unitId);
+    if (!unit || !ensureSessionTimerStarted()) return;
+
+    const isEquivRoute = (state.entryRoute === 'EQUIVALENCIA');
+    let pool = Array.isArray(unit.words) && unit.words.length > 0 ? [...unit.words] : [];
+    if (pool.length === 0 && typeof queryWordBank === 'function') {
+        const criteria = {};
+        if (Array.isArray(unit.categories) && unit.categories.length > 0) criteria.cat = unit.categories;
+        if (Array.isArray(unit.subCategories) && unit.subCategories.length > 0) criteria.subCat = unit.subCategories;
+        if (!isEquivRoute) criteria.regularity = ['REGULAR', 'CONTEXTUAL'];
+        pool = queryWordBank(criteria).map(w => w.word);
+    }
+    const targets = shuffleArray(pool).slice(0, 6);
+    if (targets.length === 0) return;
+
+    const groups = [targets.slice(0, 3), targets.slice(3, 6)].filter(g => g.length > 0);
+    const activeCycles = isEquivRoute ? [4, 5] : [1, 2, 3];
+
+    undoSnapshot = null;
+    session = {
+        phase: unit.id,
+        eidosMod: {
+            id: unit.id,
+            code: unit.code || 'TEMA',
+            axis: 'EIXO_OFICINA',
+            title: unit.title,
+            desc: unit.desc || '',
+            engine: 'THEMATIC_UNIT',
+            subType: 'WORDS_EQ'
+        },
+        activeVar: 1,
+        activeGear: null,
+        isProbeMode: isModuleInProbeMode(unit.id),
+        oneShotProbe: false,
+        isFastTrackEntryProbe: false,
+        isPreTestChain: false,
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: false,
+        isPalavrarioDrawer: false,
+        isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        sylData: null,
+        phonData: null,
+        pool: targets,
+        trials: targets,
+        activeCycles,
+        currentCycleIdx: 0,
+        currentCycle: activeCycles[0],
+        isOnlyCycle3: false,
+        isPreReq: false,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
+        currentRenderedOptions: null,
+        isRepeating: false,
+        latencies: [],
+        itemsLog: [],
+        stats: resetSessionStats(activeCycles, targets.length)
+    };
+    openGame();
+    renderTrial();
+}
+
+/* ============================================================================
+   MOTOR DE AQUECIMENTO PRÉ-BLOCO (isWarmup: true) E ESQUEMA CRF -> FR -> VR
+   ============================================================================ */
+function collectConsolidatedWarmupWords(excludeModId) {
+    const candidates = new Set();
+    Object.keys(state.moduleProgress || {}).forEach(mId => {
+        if (mId === excludeModId) return;
+        const p = state.moduleProgress[mId];
+        if (!p || !isModuleMasteredStatus(p.status)) return;
+        const pool = getPhasePool(mId) || [];
+        pool.forEach(item => {
+            if (typeof item !== 'string') return;
+            const clean = getNormalizedWordKey(item);
+            if (clean && !clean.includes(' ') && clean.length >= 2 && clean.length <= 10) {
+                candidates.add(clean);
+            }
+        });
+    });
+    return shuffleArray(Array.from(candidates)).slice(0, 3);
+}
+
+function resolveSessionReinforcementSchedule(modId) {
+    const rules = state.tokens && state.tokens.rules;
+    if (!rules || !rules.enabled) return 'BLOCK';
+    const cfg = rules.schedule || 'AUTO';
+    if (cfg !== 'AUTO') return cfg;
+
+    const prog = getModuleProgress(modId);
+    if (isModuleMasteredStatus(prog.status)) return 'VR';
+    if ((prog.streak || 0) >= 1) return 'FR';
+    return 'CRF';
+}
+
+function rollNextVrTarget() {
+    const range = (state.tokens && state.tokens.rules && Array.isArray(state.tokens.rules.vrRange))
+        ? state.tokens.rules.vrRange
+        : [2, 4];
+    const min = Math.max(2, parseInt(range[0], 10) || 2);
+    const max = Math.max(min, parseInt(range[1], 10) || 4);
+    return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+function prepareSessionWarmupAndReinforcement() {
+    if (!session) return;
+
+    // 1. Esquema de Reforçamento (silencioso em Sondas, Pré-testes e Check-points)
+    const isEvalOnly = !!(session.isProbeMode || session.isPreTestChain || session.isFastTrackEntryProbe || session.isPhonemeCheckpoint);
+    session.activeReinforcementSchedule = isEvalOnly ? 'BLOCK' : resolveSessionReinforcementSchedule(session.phase);
+    session.consecIndepForToken = 0;
+    session.nextVrTarget = rollNextVrTarget();
+    session.scheduleTokensEarned = 0;
+
+    // 2. Aquecimento Pré-Bloco (apenas em Treino, quando ativado e com >= 3 itens consolidados)
+    session.inWarmup = false;
+    session.warmupQueue = [];
+    session.warmupIdx = 0;
+
+    if (!isEvalOnly && !session.isRepeating && state.settings && state.settings.warmupEnabled !== false) {
+        const warmupWords = collectConsolidatedWarmupWords(session.phase);
+        if (warmupWords.length >= 3) {
+            session.warmupQueue = warmupWords;
+            session.inWarmup = true;
+        }
+    }
+}
+
+function pulseMicroTokenHUD() {
+    updateTokenBalanceUI();
+    const badge = document.getElementById('game-token-float-badge');
+    if (badge) {
+        badge.classList.remove('show');
+        void badge.offsetWidth;
+        badge.classList.add('show');
+        setTimeout(() => badge.classList.remove('show'), 650);
+    }
+}
+
+function evaluateTrialReinforcement(outcomeCode) {
+    if (!session || session.inWarmup || session.isRepeating) return;
+    const sched = session.activeReinforcementSchedule || 'BLOCK';
+    if (sched === 'BLOCK') return;
+    if (!state.tokens || !state.tokens.rules || !state.tokens.rules.enabled) return;
+
+    const grantMicroToken = () => {
+        state.tokens.balance = (state.tokens.balance || 0) + 1;
+        state.tokens.totalEarned = (state.tokens.totalEarned || 0) + 1;
+        session.scheduleTokensEarned = (session.scheduleTokensEarned || 0) + 1;
+        pulseMicroTokenHUD();
+    };
+
+    if (outcomeCode !== 'I') {
+        if (sched === 'FR') session.consecIndepForToken = 0;
+        return;
+    }
+
+    if (sched === 'CRF') {
+        grantMicroToken();
+        return;
+    }
+
+    session.consecIndepForToken = (session.consecIndepForToken || 0) + 1;
+    if (sched === 'FR') {
+        const ratio = Math.max(2, parseInt(state.tokens.rules.frRatio, 10) || 3);
+        if (session.consecIndepForToken >= ratio) {
+            session.consecIndepForToken = 0;
+            grantMicroToken();
+        }
+    } else if (sched === 'VR') {
+        if (session.consecIndepForToken >= (session.nextVrTarget || 3)) {
+            session.consecIndepForToken = 0;
+            session.nextVrTarget = rollNextVrTarget();
+            grantMicroToken();
+        }
+    }
+}
 
 /* MOTOR DO ALFABETO FONOLÓGICO: CICLO 0 ISOLADO + 5 CICLOS + CHECK-POINT */
 function startPhonologicalModelingModule(modId, forceColdProbe = false) {
@@ -6258,29 +6776,95 @@ function renderHorizontalMultiMTSBoard(compArea, pairs, options = {}) {
 }
 
 /* HELPER: FUNDO DINÂMICO POR NÍVEL/HUB NA ARENA (COM FALLBACK AUTOMÁTICO) */
+
 function applyGameStageBackground() {
     const gameScreen = document.getElementById('screen-game');
     if (!gameScreen) return;
 
-    let bgFile = 'bg-game-default.webp';
-    const modId = String(session.phase || '');
-    const lvl = session.eidosMod ? String(session.eidosMod.level || '') : '';
-
-    if (/^N[1-5]$/.test(lvl)) {
-        bgFile = `bg-game-${lvl.toLowerCase()}.webp`;
-    } else if (lvl === 'FONOLOGICO' || modId.startsWith('FA_')) {
-        bgFile = 'bg-game-fonologico.webp';
-    } else if (session.isStructuredSyllabary || ALL_SYLLABARY_KEYS.includes(modId)) {
-        bgFile = 'bg-game-silabario.webp';
-    } else if (session.isPalavrarioDrawer || lvl === 'PALAVRARIO' || modId.startsWith('PAL_')) {
-        bgFile = 'bg-game-palavrario.webp';
-    } else if (lvl === 'PERSONALIZADOS' || modId.startsWith('CUST_')) {
-        bgFile = 'bg-game-personalizados.webp';
-    } else if (lvl === 'EXTRAS' || modId === 'PALAVRAS' || modId === 'PSEUDOPALAVRAS') {
-        bgFile = 'bg-game-extras.webp';
-    }
-
+    const desc = getModuleDescriptorById(session.phase);
+    const axisMap = {
+        'EIXO_BASE':     'bg-game-n1.webp',
+        'EIXO_FONEMAS':  'bg-game-fonologico.webp',
+        'EIXO_SILABAS':  'bg-game-silabario.webp',
+        'EIXO_PALAVRAS': 'bg-game-palavrario.webp',
+        'EIXO_FRASES':   'bg-game-n5.webp',
+        'EIXO_OFICINA':  'bg-game-personalizados.webp'
+    };
+    const bgFile = (desc && axisMap[desc.axis]) ? axisMap[desc.axis] : 'bg-game-default.webp';
     gameScreen.style.backgroundImage = `url('./assets/img/bg/${bgFile}'), url('./assets/img/bg/bg-game-default.webp'), var(--sky-grad)`;
+}
+
+function renderWarmupTrial() {
+    clearAllTrialTimers();
+    blockClicks = false;
+    trialStartTime = Date.now();
+    applyGameStageBackground();
+
+    const modelArea = document.getElementById('model-area');
+    const compArea = document.getElementById('comparisons-area');
+    const badge = document.getElementById('cycle-indicator');
+    const counterPill = document.getElementById('trial-counter-pill');
+    const warmupPill = document.getElementById('warmup-indicator-pill');
+    const abaDock = document.getElementById('aba-dock');
+
+    modelArea.innerHTML = '';
+    compArea.innerHTML = '';
+    compArea.style.display = 'flex';
+    compArea.classList.remove('locked-pointer');
+    if (abaDock) abaDock.style.display = 'none';
+    if (warmupPill) warmupPill.style.display = 'inline-flex';
+    if (badge) badge.innerText = 'Aquecimento';
+    if (counterPill) counterPill.innerText = `${session.warmupIdx + 1} / ${session.warmupQueue.length}`;
+
+    const target = session.warmupQueue[session.warmupIdx];
+    const distractors = session.warmupQueue.filter(w => w !== target);
+    const opts = shuffleArray([target, ...distractors]);
+
+    modelArea.innerHTML = `<div class="model-card">${target}</div>`;
+    opts.forEach(opt => {
+        const btn = document.createElement('div');
+        btn.className = 'comp-card';
+        btn.innerHTML = opt;
+        const isCorrect = (opt === target);
+        btn.onclick = () => {
+            if (blockClicks) return;
+            if (isCorrect) {
+                blockClicks = true;
+                playSound('win');
+                btn.classList.add('feedback-success');
+                if (!Array.isArray(session.itemsLog)) session.itemsLog = [];
+                session.itemsLog.push({
+                    item: target,
+                    cycle: 0,
+                    outcome: 'I',
+                    isWarmup: true,
+                    latencySec: Number(((Date.now() - trialStartTime) / 1000).toFixed(2)),
+                    responseModality: 'TOUCH',
+                    fluencyTargetMet: true,
+                    isProbe: false
+                });
+                setTimeout(() => {
+                    session.warmupIdx++;
+                    if (session.warmupIdx >= session.warmupQueue.length) {
+                        session.inWarmup = false;
+                        if (warmupPill) warmupPill.style.display = 'none';
+                        renderTrial();
+                    } else {
+                        renderWarmupTrial();
+                    }
+                }, 420);
+            } else {
+                playSound('click');
+                btn.classList.add('feedback-error');
+                setTimeout(() => btn.classList.remove('feedback-error'), 320);
+            }
+        };
+        compArea.appendChild(btn);
+    });
+
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.animateTrialEnter === 'function') {
+        window.AlfaAnimations.animateTrialEnter(modelArea, compArea);
+    }
 }
 
 /* HELPER: BARRA CONTÍNUA COM CORTE SECO DE COR (I/D/N) + NEUTRA NA SONDA */
@@ -6314,6 +6898,12 @@ function updateGameProgressBar(pulseStar = false, overridePercent = null) {
 }
 
 function renderTrial(restoredOptions = null) {
+    if (session.inWarmup && Array.isArray(session.warmupQueue) && session.warmupIdx < session.warmupQueue.length) {
+        renderWarmupTrial();
+        return;
+    }
+    const warmupPill = document.getElementById('warmup-indicator-pill');
+    if (warmupPill) warmupPill.style.display = 'none';
     clearAllTrialTimers();
     session.attemptsOnCurrent = 0;
     blockClicks = true;
@@ -8708,7 +9298,10 @@ function logCurrentTrialOutcome(outcomeCode, meta = {}) {
         });
     });
 
-    session.currentCrmtsOutcome = null;
+session.currentCrmtsOutcome = null;
+    if (typeof evaluateTrialReinforcement === 'function') {
+        evaluateTrialReinforcement(outcomeCode);
+    }
 }
 
 function saveUndoSnapshot() {
@@ -9422,6 +10015,14 @@ function checkBlockMastery() {
             resumoABA: { I: totalIndep, D: totalDica, N: totalErro, NR: totalNR, T: totalTrials },
             ciclos: session.stats
         };
+if (session.scheduleTokensEarned > 0 && state.tokens && Array.isArray(state.tokens.ledger)) {
+            state.tokens.ledger.unshift({
+                date: new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                delta: session.scheduleTokensEarned,
+                reason: `Esquema ${session.activeReinforcementSchedule} • ${modTitle}`
+            });
+            if (state.tokens.ledger.length > 40) state.tokens.ledger.pop();
+        }
         state.log.push(dataObj);
         saveState();
     }
@@ -10351,6 +10952,12 @@ function ensureTactileControlsInSettingsUI() {
 function openSettings() {
     ensureTactileControlsInSettingsUI();
     document.getElementById('set-name').value = getActiveFirstName();
+if (document.getElementById('set-entry-route')) {
+        document.getElementById('set-entry-route').value = state.entryRoute || 'FONICA';
+    }
+    if (document.getElementById('set-warmup-enable')) {
+        document.getElementById('set-warmup-enable').checked = state.settings.warmupEnabled !== false;
+    }
     document.getElementById('set-crit').value = state.settings.crit;
     document.getElementById('set-consec-days').value = state.settings.consecDays || 2;
 if (document.getElementById('set-maintenance-days')) {document.getElementById('set-maintenance-days').value = state.settings.maintenanceDays || 14;
@@ -10455,6 +11062,12 @@ function saveSettings() {
 
     const firstName = String(document.getElementById('set-name').value || "ALUNO").trim().split(/\s+/)[0].toUpperCase() || "ALUNO";
     state.student = firstName;
+if (document.getElementById('set-entry-route')) {
+        state.entryRoute = document.getElementById('set-entry-route').value === 'EQUIVALENCIA' ? 'EQUIVALENCIA' : 'FONICA';
+    }
+    if (document.getElementById('set-warmup-enable')) {
+        state.settings.warmupEnabled = document.getElementById('set-warmup-enable').checked;
+    }
     state.settings.crit = parseInt(document.getElementById('set-crit').value) || 90;
     state.settings.consecDays = parseInt(document.getElementById('set-consec-days').value) || 2;
 if (document.getElementById('set-maintenance-days')) {
@@ -10567,36 +11180,40 @@ function openReview(phaseId) {
     document.getElementById('modal-review').style.display = 'flex';
 }
 
-function openModulesManager() {
-    const container = document.getElementById('modules-list-container');
-    container.innerHTML = '';
-    const gearShort = getActiveSyllabaryGearObj().shortLabel;
-    const allItems = [
-        ...getEffectiveEidosModules().map(m => ({ id: m.id, label: `${m.code} - ${m.title}` })),
-        ...getEffectivePalavrarioDrawers().map(d => ({ id: d.id, label: `Palavrário: ${d.title}` })),
-        ...(state.customModules || []).map(cm => ({ id: cm.id, label: `Personalizado: ${cm.title}` })),
-        ...getEffectivePhonologicalModules().map(pm => ({ id: pm.id, label: `Fonológico: ${pm.title}` })),
-        ...getEffectiveSyllabaryOrder().map(c => ({ id: c, label: `Silabário (${gearShort}): ${c}` })),
-        ...extraModules.map(e => ({ id: e, label: `Extra: ${e}` }))
-    ];
+function initPrintStudioCascades() {
+    ensureDetailedReinforcementControlsInSidebar();
+    const catSel = document.getElementById('pk-cat-select');
+    if (!catSel) return;
+    if (!catSel.value || !catSel.value.startsWith('EIXO_')) {
+        catSel.value = 'EIXO_BASE';
+    }
+    onPrintStudioCategoryChange();
+}
 
-    let allChecked = true;
-    allItems.forEach(item => {
-        const isChecked = state.unlocked.includes(item.id);
-        if (!isChecked) allChecked = false;
-        const lbl = document.createElement('label');
-        lbl.style.display = 'flex';
-        lbl.style.justifyContent = 'space-between';
-        lbl.style.alignItems = 'center';
-        lbl.style.padding = '12px 16px';
-        lbl.style.border = '1.5px solid var(--border)';
-        lbl.style.borderRadius = '12px';
-        lbl.style.cursor = 'pointer';
-        lbl.innerHTML = `<span style="font-weight:800;">${item.label}</span><input type="checkbox" class="mod-checkbox" value="${item.id}" ${isChecked ? 'checked' : ''} style="width:22px; height:22px;">`;
-        container.appendChild(lbl);
-    });
-    document.getElementById('mod-select-all-chk').checked = allChecked;
-    document.getElementById('modal-modules').style.display = 'flex';
+function onPrintStudioCategoryChange() {
+    const catSel = document.getElementById('pk-cat-select');
+    const modSel = document.getElementById('pk-mod-select');
+    if (!catSel || !modSel) return;
+
+    const axisId = catSel.value;
+    modSel.innerHTML = '';
+    const options = getModulesListForAxis(axisId);
+
+    if (options.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.innerText = 'Nenhuma tarefa neste eixo';
+        modSel.appendChild(opt);
+    } else {
+        options.forEach(o => {
+            const opt = document.createElement('option');
+            opt.value = o.id;
+            opt.innerText = o.label;
+            modSel.appendChild(opt);
+        });
+    }
+
+    onPrintStudioModuleChange();
 }
 
 function toggleSelectAllModules(checked) {
