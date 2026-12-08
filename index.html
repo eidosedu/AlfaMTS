@@ -119,7 +119,7 @@
                 </div>
                 <div>
                     <h3>Aplicador</h3>
-                    <span>Acesso direto às atividades</span>
+                    <span>Acesso direto à Fila do Dia (PEI)</span>
                 </div>
             </div>
         </div>
@@ -192,7 +192,7 @@
     </div>
 </div>
 
-<!-- ================= TELA DA TRILHA DE ATIVIDADES (BARRA INFERIOR + CARROSSEL) ================= -->
+<!-- ================= TELA PRINCIPAL DE TAREFAS (FILA PEI + 6 EIXOS FUNCIONAIS) ================= -->
 <div id="screen-home" class="screen">
     <div class="home-header-slim">
         <div class="header-left-actions">
@@ -202,18 +202,26 @@
             <button type="button" class="alfa-avatar-ellipse-btn" id="grid-avatar-btn" data-alfa-avatar-active="true" data-alfa-avatar-mode="badge" onclick="if(window.AlfaAvatar) AlfaAvatar.openEditor()" title="Personalizar Avatar"></button>
         </div>
 
-        <h2 id="carousel-level-title" class="dynamic-level-title">Nível 1</h2>
+        <h2 id="carousel-level-title" class="dynamic-level-title">Fila do Dia (PEI)</h2>
 
         <div class="header-right-actions">
-            <div class="token-balance-pill token-hud-plain" id="grid-token-pill" title="Saldo de Fichas">
+            <div class="token-balance-pill token-hud-plain" id="grid-token-pill" onclick="handleRocketRewardClick()" style="cursor:pointer;" title="Saldo de Fichas">
                 <img src="./assets/icons/coin.webp" alt="" class="ui-icon-img ui-icon-coin" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
                 <span class="ui-icon-fallback" style="display:none;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/></svg></span>
                 <span class="token-balance-count">0</span>
             </div>
 
+            <button type="button" class="icon-circle-btn header-store-btn" id="btn-header-store" onclick="handleRocketRewardClick()" title="Loja de Recompensas">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+            </button>
+
             <button type="button" class="student-switcher-pill" id="applicator-grid-switcher" onclick="openStudentSwitcherModal()" style="display:none;" title="Trocar Aluno">
                 <span class="student-first-name-label">ALUNO</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+
+            <button type="button" class="icon-circle-btn" onclick="requireAuth(openDailyQueueModal)" id="btn-daily-queue-mgr" title="Gerenciar Fila do Dia (PEI)">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
             </button>
 
             <button type="button" class="icon-circle-btn" onclick="requireAuth(openModulesManager)" id="btn-modules-mgr" title="Gerenciar Módulos">
@@ -222,9 +230,9 @@
         </div>
     </div>
 
-    <!-- CARROSSEL HORIZONTAL -->
+    <!-- CARROSSEL HORIZONTAL (FILA PEI + 6 EIXOS FUNCIONAIS) -->
     <div class="carousel-stage-wrapper">
-        <button type="button" class="carousel-nav-arrow left" id="carousel-arrow-left" onclick="stepCarouselLevel(-1)" title="Nível Anterior">
+        <button type="button" class="carousel-nav-arrow left" id="carousel-arrow-left" onclick="stepCarouselLevel(-1)" title="Eixo Anterior">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
 
@@ -232,41 +240,46 @@
             <div class="carousel-track" id="carousel-track"></div>
         </div>
 
-        <button type="button" class="carousel-nav-arrow right" id="carousel-arrow-right" onclick="stepCarouselLevel(1)" title="Próximo Nível">
+        <button type="button" class="carousel-nav-arrow right" id="carousel-arrow-right" onclick="stepCarouselLevel(1)" title="Próximo Eixo">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
         </button>
     </div>
 
-    <!-- BARRA INFERIOR FIXA DE NAVEGAÇÃO RÁPIDA (5 ATALHOS) -->
-    <nav class="home-bottom-nav" aria-label="Navegação Rápida da Trilha">
-        <button type="button" class="bottom-nav-btn active" id="nav-btn-home" data-nav-tab="N1" onclick="selectLevelTab('N1')" title="Início (Nível 1)">
-            <img src="./assets/icons/nav-inicio.webp" alt="" class="ui-icon-img ui-icon-nav" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
-            <span class="ui-icon-fallback" style="display:none;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
-            <span>Início</span>
+    <!-- BARRA INFERIOR FIXA (FILA DO DIA PEI + 6 EIXOS FUNCIONAIS • 100% SVG) -->
+    <nav class="home-bottom-nav axes-bottom-nav" aria-label="Navegação por Eixos Funcionais">
+        <button type="button" class="bottom-nav-btn active" id="nav-btn-pei" data-nav-tab="DAILY_QUEUE" onclick="selectLevelTab('DAILY_QUEUE')" title="Fila do Dia (PEI)">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+            <span>PEI</span>
         </button>
 
-        <button type="button" class="bottom-nav-btn" id="nav-btn-fonologico" data-nav-tab="FONOLOGICO" onclick="selectLevelTab('FONOLOGICO')" title="Alfabeto Fonológico">
-            <img src="./assets/icons/nav-fonologico.webp" alt="" class="ui-icon-img ui-icon-nav" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
-            <span class="ui-icon-fallback" style="display:none;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.5-3.5 5.5-5 10-2 4.5-3 7.5-1.5 10 2-2.5 4.5-6 6-10 6s-7.5-1.5-10-6Z"/><path d="M4 12.2c2.8 1.4 5.4 1.8 8 1.8s5.2-.4 8-1.8"/></svg></span>
-            <span>Fonológico</span>
+        <button type="button" class="bottom-nav-btn" id="nav-btn-base" data-nav-tab="EIXO_BASE" onclick="selectLevelTab('EIXO_BASE')" title="Eixo 1: Base & Requisitos">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+            <span>Base</span>
         </button>
 
-        <button type="button" class="bottom-nav-btn" id="nav-btn-silabario" data-nav-tab="SILABARIO" onclick="selectLevelTab('SILABARIO')" title="Silabário">
-            <img src="./assets/icons/nav-silabario.webp" alt="" class="ui-icon-img ui-icon-nav" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
-            <span class="ui-icon-fallback" style="display:none;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
-            <span>Silabário</span>
+        <button type="button" class="bottom-nav-btn" id="nav-btn-fonemas" data-nav-tab="EIXO_FONEMAS" onclick="selectLevelTab('EIXO_FONEMAS')" title="Eixo 2: Sons & Fonemas">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span>Sons</span>
         </button>
 
-        <button type="button" class="bottom-nav-btn" id="nav-btn-palavrario" data-nav-tab="PALAVRARIO" onclick="selectLevelTab('PALAVRARIO')" title="Palavrário">
-            <img src="./assets/icons/nav-palavrario.webp" alt="" class="ui-icon-img ui-icon-nav" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
-            <span class="ui-icon-fallback" style="display:none;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
-            <span>Palavrário</span>
+        <button type="button" class="bottom-nav-btn" id="nav-btn-silabas" data-nav-tab="EIXO_SILABAS" onclick="selectLevelTab('EIXO_SILABAS')" title="Eixo 3: Sílabas (4 Gears)">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+            <span>Sílabas</span>
         </button>
 
-        <button type="button" class="bottom-nav-btn store-nav-btn" id="nav-btn-store" onclick="handleRocketRewardClick()" title="Loja de Recompensas">
-            <img src="./assets/icons/nav-loja.webp" alt="" class="ui-icon-img ui-icon-nav" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
-            <span class="ui-icon-fallback" style="display:none;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg></span>
-            <span>Loja</span>
+        <button type="button" class="bottom-nav-btn" id="nav-btn-palavras" data-nav-tab="EIXO_PALAVRAS" onclick="selectLevelTab('EIXO_PALAVRAS')" title="Eixo 4: Palavras & Equivalência">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span>Palavras</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-frases" data-nav-tab="EIXO_FRASES" onclick="selectLevelTab('EIXO_FRASES')" title="Eixo 5: Frases, Fluência & Sentido">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+            <span>Frases</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-oficina" data-nav-tab="EIXO_OFICINA" onclick="selectLevelTab('EIXO_OFICINA')" title="Eixo 6: Oficina & Livres">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>Oficina</span>
         </button>
     </nav>
 </div>
@@ -305,7 +318,7 @@
                     <span class="ui-icon-fallback" style="display:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/></svg></span>
                 </div>
                 <h3>Economia de Fichas</h3>
-                <p>Gerencie o saldo do aluno, adicione fichas, configure bônus e cadastre prêmios na loja.</p>
+                <p>Gerencie saldo, esquema CRF → FR → VR, bônus e prêmios da loja.</p>
             </div>
 
             <div class="complement-hub-card" onclick="switchComplementsSection('ARCADE')">
@@ -342,7 +355,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
                     <div>
                         <h3 style="font-size:1.1rem; font-weight:900; color:var(--text);">Criar ou Editar Tarefa</h3>
-                        <p style="font-size:0.84rem; color:var(--text-light); font-weight:600;">Salva na aba Personalizados do aluno ativo. Para separar sílabas manualmente, use hífen.</p>
+                        <p style="font-size:0.84rem; color:var(--text-light); font-weight:600;">Salva no Eixo 6 (Oficina & Livres) do aluno ativo. Para separar sílabas manualmente, use hífen.</p>
                     </div>
                     <div style="display:flex; gap:8px;">
                         <button type="button" class="btn-action btn-cancel" onclick="openComplementsMediaBankModal()">
@@ -406,7 +419,7 @@
             </div>
         </div>
 
-        <!-- PAINEL 2: ECONOMIA DE FICHAS & LOJA -->
+        <!-- PAINEL 2: ECONOMIA DE FICHAS & LOJA (COM ESQUEMA CRF -> FR -> VR) -->
         <div id="comp-section-tokens" style="display:none;">
             <div class="settings-card" style="margin-bottom:18px;">
                 <div class="settings-card-title">Gestão de Saldo</div>
@@ -430,7 +443,7 @@
             </div>
 
             <div class="settings-card" style="margin-bottom:18px;">
-                <div class="settings-card-title">Regras de Remuneração e Reforço</div>
+                <div class="settings-card-title">Regras de Remuneração e Esquema de Reforçamento</div>
                 <div class="compact-param-row">
                     <div class="param-label-group"><span>Ativar Economia de Fichas</span></div>
                     <label class="pill-switch">
@@ -439,7 +452,21 @@
                     </label>
                 </div>
                 <div class="compact-param-row">
-                    <div class="param-label-group"><span>Fichas Padrão por Bloco Concluído</span></div>
+                    <div class="param-label-group"><span>Esquema de Reforçamento</span></div>
+                    <select id="tok-rule-schedule" class="compact-select" onchange="saveTokenRulesFromUI(); syncTokenScheduleUI()">
+                        <option value="AUTO" selected>Automático (CRF → FR → VR)</option>
+                        <option value="BLOCK">Apenas ao Concluir Bloco</option>
+                        <option value="CRF">Fixo: Contínuo 1:1 (CRF)</option>
+                        <option value="FR">Fixo: Razão Fixa (FR)</option>
+                        <option value="VR">Fixo: Razão Variável (VR 2–4)</option>
+                    </select>
+                </div>
+                <div class="compact-param-row" id="tok-rule-fr-row">
+                    <div class="param-label-group"><span>Razão Fixa FR (acertos independentes)</span></div>
+                    <input type="number" id="tok-rule-fr-ratio" class="compact-input-num" min="2" max="10" value="3" onchange="saveTokenRulesFromUI()">
+                </div>
+                <div class="compact-param-row">
+                    <div class="param-label-group"><span>Fichas Padrão por Bloco Concluído (modo Bloco)</span></div>
                     <input type="number" id="tok-rule-per-block" class="compact-input-num" min="0" max="50" value="2" onchange="saveTokenRulesFromUI()">
                 </div>
                 <div class="compact-param-row">
@@ -497,7 +524,7 @@
             </div>
         </div>
 
-        <!-- PAINEL 3: ARCADE (TESTE LIVRE + EDIÇÃO DE DURAÇÃO E CUSTO DOS JOGOS) -->
+        <!-- PAINEL 3: ARCADE -->
         <div id="comp-section-arcade" style="display:none;">
             <div class="settings-card">
                 <div class="settings-card-title">Jogos do Arcade — Duração, Custo e Teste</div>
@@ -506,24 +533,21 @@
             </div>
         </div>
 
-        <!-- PAINEL 4: ESTÚDIO DE MATERIAIS CONCRETOS (SPLIT-SCREEN + LIVE PREVIEW A4) -->
+        <!-- PAINEL 4: ESTÚDIO DE MATERIAIS CONCRETOS (6 EIXOS FUNCIONAIS) -->
         <div id="comp-section-printkit" style="display:none;">
             <div class="print-studio-workspace">
                 <div class="print-studio-sidebar">
                     <div class="print-sidebar-section">
                         <div class="print-sidebar-title">1. Seleção de Tarefa</div>
                         <div class="input-group" style="margin-bottom:8px;">
-                            <label style="font-size:0.8rem;">Categoria / Nível:</label>
+                            <label style="font-size:0.8rem;">Eixo Funcional:</label>
                             <select id="pk-cat-select" class="compact-select" style="width:100%;" onchange="onPrintStudioCategoryChange()">
-                                <option value="N1">Nível 1</option>
-                                <option value="N2">Nível 2</option>
-                                <option value="N3">Nível 3</option>
-                                <option value="N4">Nível 4</option>
-                                <option value="N5">Nível 5</option>
-                                <option value="SILABARIO">Silabário</option>
-                                <option value="PALAVRARIO">Palavrário</option>
-                                <option value="EXTRAS">Extras</option>
-                                <option value="PERSONALIZADOS">Personalizados</option>
+                                <option value="EIXO_BASE">1. Base & Requisitos</option>
+                                <option value="EIXO_FONEMAS">2. Sons & Fonemas</option>
+                                <option value="EIXO_SILABAS">3. Sílabas (4 Gears)</option>
+                                <option value="EIXO_PALAVRAS">4. Palavras & Equivalência</option>
+                                <option value="EIXO_FRASES">5. Frases, Fluência & Sentido</option>
+                                <option value="EIXO_OFICINA">6. Oficina & Livres</option>
                             </select>
                         </div>
                         <div class="input-group" style="margin-bottom:8px;">
@@ -665,12 +689,21 @@
     </div>
 
     <div class="settings-single-col">
-        <!-- CARD 1: PARÂMETROS GERAIS E RITMO -->
+        <!-- CARD 1: PARÂMETROS GERAIS, ROTA E RITMO CLÍNICO -->
         <div class="settings-card">
-            <div class="settings-card-title">Parâmetros Gerais e Ritmo Clínico</div>
-            <div class="input-group">
-                <label>Nome do Aluno Ativo:</label>
-                <input type="text" id="set-name" value="">
+            <div class="settings-card-title">Parâmetros Gerais, Rota e Ritmo Clínico</div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:14px;">
+                <div class="input-group" style="margin-bottom:0;">
+                    <label>Nome do Aluno Ativo:</label>
+                    <input type="text" id="set-name" value="">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label>Rota de Entrada (PEI):</label>
+                    <select id="set-entry-route">
+                        <option value="FONICA">Rota Fônica Sistemática</option>
+                        <option value="EQUIVALENCIA">Rota Equivalência (Camila Gomes)</option>
+                    </select>
+                </div>
             </div>
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:14px;">
                 <div class="input-group">
@@ -723,6 +756,10 @@
                 </div>
             </div>
 
+            <div class="input-group" style="display: flex; align-items: center; gap: 12px; background: #ECFDF5; padding: 14px; border-radius: 14px; border: 1px solid #A7F3D0;">
+                <input type="checkbox" id="set-warmup-enable" checked style="width:22px; height:22px;">
+                <label for="set-warmup-enable" style="margin:0; color:#065F46; cursor:pointer;">Aquecimento Pré-Bloco — 3 tentativas rápidas de manutenção antes do módulo</label>
+            </div>
             <div class="input-group" style="display: flex; align-items: center; gap: 12px; background: #F8FAFC; padding: 14px; border-radius: 14px; border: 1px solid var(--border);">
                 <input type="checkbox" id="set-strict-day" checked style="width:22px; height:22px;">
                 <label style="margin:0;">Avançar retenção multi-dias e rodar variação na data seguinte</label>
@@ -784,7 +821,7 @@
         <!-- CARD 3: PADRONIZAÇÃO DO SILABÁRIO -->
         <div class="settings-card">
             <div class="settings-card-title">Padronização do Silabário</div>
-            <p style="font-size:0.84rem; color:var(--text-light); font-weight:600; margin-bottom:14px;">As estruturas silábicas e vocabulários são alternados pelas Gears tocando no título da aba Silabário.</p>
+            <p style="font-size:0.84rem; color:var(--text-light); font-weight:600; margin-bottom:14px;">As estruturas silábicas e vocabulários são alternados pelas Gears tocando no título do Eixo 3 (Sílabas).</p>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px;">
                 <label style="display: flex; align-items: center; gap: 10px; font-weight:700; cursor:pointer;">
@@ -926,7 +963,7 @@
     </div>
 </div>
 
-<!-- ================= TELA DA ARENA DE INTERVENÇÃO (BARRA CONTÍNUA + ESTRELA 44px) ================= -->
+<!-- ================= TELA DA ARENA DE INTERVENÇÃO ================= -->
 <div id="screen-game" class="screen">
     <div class="game-top-bar">
         <div class="game-top-left">
@@ -949,15 +986,17 @@
             <button type="button" class="icon-circle-btn" onclick="openQuickPeekModal()" title="Consultar Gabarito">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
-            <div id="game-token-pill" class="token-balance-pill token-hud-plain" title="Saldo de Fichas">
+            <div id="game-token-pill" class="token-balance-pill token-hud-plain" style="position:relative;" title="Saldo de Fichas">
                 <img src="./assets/icons/coin.webp" alt="" class="ui-icon-img ui-icon-coin" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
                 <span class="ui-icon-fallback" style="display:none;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/></svg></span>
                 <span class="token-balance-count">0</span>
+                <span id="game-token-float-badge" class="token-micro-float" aria-hidden="true">+1</span>
             </div>
         </div>
     </div>
 
     <div class="game-sub-bar">
+        <div id="warmup-indicator-pill" class="warmup-badge-pill" style="display:none;">AQUECIMENTO</div>
         <div id="cycle-indicator" class="cycle-badge">Identidade Visual</div>
         <div id="trial-counter-pill" class="trial-progress-pill">1 / 5</div>
         <div id="latency-countdown-pill" class="trial-progress-pill" style="display:none; border-color:var(--danger); color:var(--danger); background:var(--danger-light); font-weight:900;"></div>
@@ -971,7 +1010,7 @@
         <div class="comparisons-area" id="comparisons-area"></div>
     </div>
 
-    <!-- BOTTOM SHEET HORIZONTAL DE MEDIAÇÃO ABA (v3.3.0) -->
+    <!-- BOTTOM SHEET HORIZONTAL DE MEDIAÇÃO ABA (v3.3.0+) -->
     <div class="aba-mediation-dock aba-bottom-sheet collapsed" id="aba-dock" style="display:none;" role="region" aria-label="Painel de Mediação ABA">
         <button type="button" id="aba-dock-handle" class="aba-sheet-handle" aria-expanded="false" title="Abrir Mediação">
             <span class="aba-handle-pill"></span>
@@ -981,7 +1020,6 @@
         </button>
 
         <div class="aba-sheet-body">
-            <!-- Faixa de Modificadores + Utilitários -->
             <div class="aba-modifiers-bar">
                 <label class="aba-toggle-chip" for="toggle-prompt-accidental">
                     <input type="checkbox" id="toggle-prompt-accidental">
@@ -1005,7 +1043,6 @@
                 </div>
             </div>
 
-            <!-- Zona Horizontal de Ação: Respostas Diretas | Dicas Declaradas -->
             <div class="aba-actions-row">
                 <div class="aba-zone aba-zone-direct">
                     <button type="button" class="aba-btn aba-btn-i" onclick="recordMediatedTrial('I')" title="Independente">
@@ -1067,6 +1104,52 @@
 
 <!-- ================= MODAIS DO SISTEMA ================= -->
 
+<!-- NOVO MODAL: GERENCIADOR DA FILA DO DIA (PEI ATIVO • 3 A 5 ALVOS) -->
+<div id="modal-daily-queue" class="modal-overlay" style="z-index: 375;">
+    <div class="modal-content" style="max-width: 560px; text-align: left; padding: 24px;">
+        <div class="modal-clean-header">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <h2 class="modal-title" style="margin:0; font-size:1.28rem;">Fila do Dia (PEI)</h2>
+                <span id="dq-count-badge" class="meta-chip" style="background:var(--primary-light); color:var(--primary-dark);">0 / 5</span>
+            </div>
+            <button type="button" class="icon-circle-btn" onclick="closeDailyQueueModal()" title="Fechar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div id="dq-current-list" class="dq-current-list"></div>
+
+        <div class="dq-add-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:0.82rem; color:var(--text-light); text-transform:uppercase;">Adicionar Alvo (máx. 5)</strong>
+                <button type="button" class="var-tab-btn" style="font-size:0.75rem; padding:4px 10px;" onclick="suggestDailyQueueByRoute()">Sugerir pela Rota</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1.3fr auto; gap:8px; align-items:center;">
+                <select id="dq-axis-select" class="compact-select" onchange="onDailyQueueAxisChange()">
+                    <option value="EIXO_BASE">1. Base</option>
+                    <option value="EIXO_FONEMAS">2. Sons</option>
+                    <option value="EIXO_SILABAS">3. Sílabas</option>
+                    <option value="EIXO_PALAVRAS">4. Palavras</option>
+                    <option value="EIXO_FRASES">5. Frases</option>
+                    <option value="EIXO_OFICINA">6. Oficina</option>
+                </select>
+                <select id="dq-module-select" class="compact-select"></select>
+                <button type="button" id="btn-dq-add" class="btn-action" style="padding:9px 14px;" onclick="addSelectedModuleToDailyQueueDraft()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">
+            <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeDailyQueueModal()">Cancelar</button>
+            <button type="button" class="btn-action" style="flex:1.6;" onclick="saveDailyQueueChanges()">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
+                Salvar Fila
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- BOTTOM SHEET CONTEXTUAL DA TAREFA (PRESS 300ms NO CARD) -->
 <div id="modal-task-actions" class="modal-overlay bottom-sheet-overlay" data-backdrop-close="true" style="z-index: 360;">
     <div class="bottom-sheet-content">
@@ -1086,6 +1169,7 @@
         <div id="task-sheet-info-box" class="task-sheet-info-box" style="display:none;">
             <p id="task-sheet-info-desc" style="font-size:0.9rem; font-weight:700; color:var(--text); margin:0 0 6px 0; line-height:1.4;"></p>
             <p id="task-sheet-info-method" style="font-size:0.82rem; font-weight:600; color:var(--text-light); margin:0; line-height:1.4;"></p>
+            <div id="task-sheet-info-meta" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.78rem; font-weight:700; color:var(--text-light);"></div>
         </div>
 
         <div id="task-sheet-actions-list" class="task-sheet-actions-list"></div>
@@ -1147,7 +1231,6 @@
             <button type="button" class="seg-btn" id="tab-btn-img" onclick="switchTaskEditorTab('IMG')">Figuras</button>
         </div>
 
-        <!-- ABA 1: ESTÍMULOS -->
         <div id="task-tab-content-stim">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
                 <div class="var-tabs-bar" id="stim-var-tabs" style="margin:0; border:none; padding:0;"></div>
@@ -1163,7 +1246,6 @@
             </div>
         </div>
 
-        <!-- ABA 2: APRESENTAÇÃO -->
         <div id="task-tab-content-topo" style="display:none; padding: 4px 0 14px 0;">
             <div class="compact-param-row">
                 <div class="param-label-group">
@@ -1205,7 +1287,6 @@
             </div>
         </div>
 
-        <!-- ABA 3: CICLOS & PARÂMETROS -->
         <div id="task-tab-content-aba" style="display:none; padding: 4px 0 14px 0;">
             <div class="compact-param-row" id="task-probe-mode-row">
                 <div class="param-label-group">
@@ -1279,7 +1360,6 @@
             </div>
         </div>
 
-        <!-- ABA 4: GALERIA DE FIGURAS -->
         <div id="task-tab-content-img" style="display:none; padding: 4px 0 14px 0;">
             <div style="background:#F8FAFC; border:1.5px dashed #CBD5E1; border-radius:14px; padding:14px; margin-bottom:12px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
@@ -1396,19 +1476,34 @@
     </div>
 </div>
 
-<!-- MODAL SWITCHER MULTI-TENANT DE ALUNOS -->
+<!-- MODAL SWITCHER MULTI-TENANT DE ALUNOS (COM SELETOR OBRIGATÓRIO DE ROTA) -->
 <div id="modal-student-switcher" class="modal-overlay" data-backdrop-close="true" style="z-index: 380;">
-    <div class="modal-content" style="max-width: 460px; text-align: left; padding: 24px;">
+    <div class="modal-content" style="max-width: 480px; text-align: left; padding: 24px;">
         <div class="modal-clean-header">
             <h2 class="modal-title" style="margin:0;">Alunos</h2>
             <button type="button" class="icon-circle-btn" onclick="closeModals()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
-        <div id="tenant-students-list" style="display:flex; flex-direction:column; gap:10px; max-height:40vh; overflow-y:auto; margin-bottom:18px; padding-right:4px;"></div>
-        <div style="display:flex; gap:8px; align-items:center; border-top:1.5px solid var(--border); padding-top:14px;">
-            <input type="text" id="new-tenant-name-input" placeholder="Nome do aluno..." style="flex:1; padding:11px 14px; border:1.5px solid var(--border); border-radius:12px; font-weight:800; font-size:0.95rem; outline:none;" onkeypress="if(event.key==='Enter') handleAddStudentFromModal()">
-            <button type="button" class="btn-action" onclick="handleAddStudentFromModal()">Novo</button>
+        <div id="tenant-students-list" style="display:flex; flex-direction:column; gap:10px; max-height:36vh; overflow-y:auto; margin-bottom:16px; padding-right:4px;"></div>
+
+        <div style="border-top:1.5px solid var(--border); padding-top:14px;">
+            <span style="font-size:0.76rem; font-weight:900; color:var(--text-light); text-transform:uppercase; display:block; margin-bottom:8px;">Novo Aluno — Escolha a Rota de Entrada</span>
+            <input type="hidden" id="new-tenant-route-input" value="">
+            <div class="route-picker-grid">
+                <button type="button" id="new-stu-route-equiv" class="route-picker-btn" onclick="selectNewStudentRoute('EQUIVALENCIA')">
+                    <strong>Equivalência</strong>
+                    <span>Base + Palavras (BC→C)</span>
+                </button>
+                <button type="button" id="new-stu-route-fonica" class="route-picker-btn" onclick="selectNewStudentRoute('FONICA')">
+                    <strong>Fônica Sistemática</strong>
+                    <span>Fonemas + Sílabas (G1)</span>
+                </button>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; margin-top:10px;">
+                <input type="text" id="new-tenant-name-input" placeholder="Nome do aluno..." style="flex:1; padding:11px 14px; border:1.5px solid var(--border); border-radius:12px; font-weight:800; font-size:0.95rem; outline:none;" onkeypress="if(event.key==='Enter') handleAddStudentFromModal()">
+                <button type="button" class="btn-action" onclick="handleAddStudentFromModal()">Novo</button>
+            </div>
         </div>
     </div>
 </div>
@@ -1452,7 +1547,7 @@
     </div>
 </div>
 
-<!-- MODAL FLUTUANTE "PUSH TO VIEW" (MANTIDO COMO FALLBACK) -->
+<!-- MODAL FLUTUANTE "PUSH TO VIEW" (FALLBACK) -->
 <div id="modal-push-details" class="modal-overlay" style="z-index: 450; pointer-events: none;">
     <div class="modal-content" style="max-width: 480px; text-align: left; padding: 26px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -1588,7 +1683,7 @@
     </div>
 </div>
 
-<!-- MODAL RESULTADO FINAL LÚDICO + CONTADOR PERSISTENTE FIXO NO CANTO SUPERIOR DIREITO -->
+<!-- MODAL RESULTADO FINAL LÚDICO -->
 <div id="modal-result" class="modal-overlay" style="z-index: 300;">
     <div id="result-corner-token-pill" class="token-balance-pill token-hud-plain result-corner-token-pill" title="Saldo de Fichas">
         <img src="./assets/icons/coin.webp" alt="" class="ui-icon-img ui-icon-coin" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
