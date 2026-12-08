@@ -1,8 +1,8 @@
 /* ============================================================================
-   ALFAMTS - SERVICE WORKER 100% OFFLINE (sw.js — alfamts-offline-v10)
+   ALFAMTS - SERVICE WORKER 100% OFFLINE (sw.js — alfamts-offline-v14)
    Cache-First + Stale-While-Revalidate para App Shell, Avatar, Mídias e Arcade
    ============================================================================ */
-const CACHE_NAME = 'alfamts-offline-v11';
+const CACHE_NAME = 'alfamts-offline-v14';
 
 const CORE_ASSETS = [
     './',
@@ -34,6 +34,14 @@ const CORE_ASSETS = [
     './arcade/cidadepixel/style.css',
     './arcade/cidadepixel/city-items.js',
     './arcade/cidadepixel/game.js',
+    './arcade/vanguarda-da-ponte/index.html',
+    './arcade/vanguarda-da-ponte/style.css',
+    './arcade/vanguarda-da-ponte/game.js',
+    './arcade/engenhoca/index.html',
+    './arcade/engenhoca/style.css',
+    './arcade/engenhoca/libs/matter.min.js',
+    './arcade/engenhoca/database.js',
+    './arcade/engenhoca/game.js',
 
     'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js'
@@ -74,7 +82,6 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
         caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
             if (cachedResponse) {
-                // Atualiza em segundo plano quando houver conexão (Stale-While-Revalidate)
                 fetch(event.request).then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
                         caches.open(CACHE_NAME).then((cache) => {
@@ -86,7 +93,6 @@ self.addEventListener('fetch', (event) => {
             }
 
             return fetch(event.request).then((networkResponse) => {
-                // Cacheia dinamicamente apenas respostas 200 (inclui assets/img/bg/ e assets/img/cards/)
                 if (!networkResponse || networkResponse.status !== 200) {
                     return networkResponse;
                 }
