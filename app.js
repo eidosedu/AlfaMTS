@@ -436,7 +436,7 @@ function hasValidVisualRepresentation(wordKey) {
 }
 
 /* ============================================================================
-   5. ESTADO GLOBAL, 4 GEARS DO SILABÁRIO, AVATAR E MULTI-TENANT
+   5. ESTADO GLOBAL, 4 GEARS DO SILABÁRIO, AVATAR E MULTI-TENANT (v3.3.0)
    ============================================================================ */
 let activeRole = 'ANALYST';
 let pendingTrailAnimation = null;
@@ -794,6 +794,7 @@ function createFreshStudentState(firstName = 'ALUNO') {
             autoEntryProbe: false,
             crit: 90,
             consecDays: 2,
+            maintenanceDays: 14,
             strictDay: true,
             errorless: true,
             topoVar: false,
@@ -898,6 +899,9 @@ function normalizeStudentState(st) {
     if (typeof st.settings.holdOnCRMTS !== 'boolean') st.settings.holdOnCRMTS = false;
     if (typeof st.settings.dockSafetyLock !== 'boolean') st.settings.dockSafetyLock = false;
     if (!st.settings.consecDays) st.settings.consecDays = 2;
+    if (typeof st.settings.maintenanceDays !== 'number' || st.settings.maintenanceDays < 3) {
+        st.settings.maintenanceDays = 14;
+    }
     if (typeof st.settings.strictDay !== 'boolean') st.settings.strictDay = true;
     if (!st.settings.topoMode) st.settings.topoMode = 'AUTO';
     if (!st.settings.themeColor || !String(st.settings.themeColor).startsWith('#')) {
@@ -907,6 +911,24 @@ function normalizeStudentState(st) {
     if (!st.settings.security) st.settings.security = { enabled: false, pin: '', analystPin: '', applicatorPin: '', lockExit: false };
     if (!st.session) st.session = { expired: false, endTime: null, configuredMin: st.settings.timer ? st.settings.timer.min : 30 };
     if (!Array.isArray(st.unlocked)) st.unlocked = [];
+
+    // Migração automática v3.3.0: status legado 'mastered' -> 'mastered_trained' + indicadores autônomos
+    Object.keys(st.moduleProgress || {}).forEach(modKey => {
+        const p = st.moduleProgress[modKey];
+        if (!p || typeof p !== 'object') return;
+        if (p.status === 'mastered') {
+            p.status = 'mastered_trained';
+            if (!p.masteryOrigin) p.masteryOrigin = 'mastered_trained';
+        }
+        if (p.baselineAcc === undefined) p.baselineAcc = null;
+        if (typeof p.acquisitionSessions !== 'number') p.acquisitionSessions = (p.streak || 0);
+        if (p.generalizationAcc === undefined) p.generalizationAcc = null;
+        if (p.maintenanceCheck === undefined) p.maintenanceCheck = null;
+        if (!p.masteryOrigin && (p.status === 'mastered_trained' || p.status === 'mastered_pretest')) {
+            p.masteryOrigin = p.status;
+        }
+        if (typeof p.maintenanceDue !== 'boolean') p.maintenanceDue = false;
+    });
 
     const activeGear = getEffectiveSyllabaryGears()[st.activeSyllabaryGear] || getEffectiveSyllabaryGears().GEAR_1;
     const baseUnlocks = [
@@ -1433,12 +1455,55 @@ function getAvailableVariationKeys(modId) {
     return keys.length > 0 ? keys : [1];
 }
 
+function parsePtBrDateToMs(dateStr) {
+    const m = String(dateStr || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return 0;
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime();
+}
+
+function isModuleMasteredStatus(status) {
+    return status === 'mastered_trained' || status === 'mastered_pretest' || status === 'maintenance_due' || status === 'mastered';
+}
+
+function refreshModuleMaintenanceStatus(prog) {
+    if (!prog) return prog;
+    if (prog.status === 'mastered') {
+        prog.status = 'mastered_trained';
+        if (!prog.masteryOrigin) prog.masteryOrigin = 'mastered_trained';
+    }
+    const isConsolidated = (prog.status === 'mastered_trained' || prog.status === 'mastered_pretest' || prog.status === 'maintenance_due');
+    if (!isConsolidated) {
+        prog.maintenanceDue = false;
+        return prog;
+    }
+    if (!prog.masteryOrigin && prog.status !== 'maintenance_due') {
+        prog.masteryOrigin = prog.status;
+    }
+    const intervalDays = (state && state.settings && state.settings.maintenanceDays) ? state.settings.maintenanceDays : 14;
+    const refDateStr = (prog.maintenanceCheck && prog.maintenanceCheck.date) ? prog.maintenanceCheck.date : prog.lastDate;
+    const refMs = parsePtBrDateToMs(refDateStr);
+    if (refMs > 0) {
+        const diffDays = Math.floor((Date.now() - refMs) / 86400000);
+        if (diffDays >= intervalDays) {
+            prog.maintenanceDue = true;
+            prog.status = 'maintenance_due';
+        }
+    }
+    return prog;
+}
+
 function getModuleProgress(modId) {
     if (!state.moduleProgress[modId]) {
         state.moduleProgress[modId] = {
             streak: 0,
             lastDate: '',
             status: 'in_progress',
+            masteryOrigin: null,
+            maintenanceDue: false,
+            baselineAcc: null,
+            acquisitionSessions: 0,
+            generalizationAcc: null,
+            maintenanceCheck: null,
             mode: 'TRAIN',
             bestAcc: 0,
             avgLatency: 0,
@@ -1448,10 +1513,16 @@ function getModuleProgress(modId) {
             preTestCompletedVars: []
         };
     }
-    if (!state.moduleProgress[modId].activeVar) state.moduleProgress[modId].activeVar = 1;
-    if (!state.moduleProgress[modId].mode) state.moduleProgress[modId].mode = 'TRAIN';
-    if (!Array.isArray(state.moduleProgress[modId].preTestCompletedVars)) state.moduleProgress[modId].preTestCompletedVars = [];
-    return state.moduleProgress[modId];
+    const p = state.moduleProgress[modId];
+    if (!p.activeVar) p.activeVar = 1;
+    if (!p.mode) p.mode = 'TRAIN';
+    if (!Array.isArray(p.preTestCompletedVars)) p.preTestCompletedVars = [];
+    if (p.baselineAcc === undefined) p.baselineAcc = null;
+    if (typeof p.acquisitionSessions !== 'number') p.acquisitionSessions = 0;
+    if (p.generalizationAcc === undefined) p.generalizationAcc = null;
+    if (p.maintenanceCheck === undefined) p.maintenanceCheck = null;
+    if (typeof p.maintenanceDue !== 'boolean') p.maintenanceDue = false;
+    return refreshModuleMaintenanceStatus(p);
 }
 
 function isModuleInProbeMode(modId) {
@@ -1487,21 +1558,42 @@ function getActiveVariationForModule(modId) {
 
 function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed = false) {
     const prog = getModuleProgress(modId);
-    const wasMastered = (prog.status === 'mastered');
-    const wasInProbe = (session && session.isProbeMode);
+    const wasMastered = isModuleMasteredStatus(prog.status);
+    const wasMaintenanceDue = (prog.status === 'maintenance_due' || !!prog.maintenanceDue);
+    const wasInProbe = !!(session && session.isProbeMode);
+    const isPreTestNow = !!(session && (session.isPreTestChain || session.isFastTrackEntryProbe));
+    const isGeneralizationTask = !!(
+        modId === 'PSEUDOPALAVRAS' ||
+        (session && session.eidosMod && ['RECOMB_STT', 'CASE_GEN_MM', 'TYPO_GEN_MM'].includes(session.eidosMod.subType))
+    );
     const todayStr = new Date().toLocaleDateString('pt-BR');
     const targetDays = state.settings.consecDays || 2;
     const crit = state.settings.crit || 90;
     const availKeys = getAvailableVariationKeys(modId);
+    const roundedAcc = Math.round(accuracy);
 
-    if (accuracy > prog.bestAcc) prog.bestAcc = Math.round(accuracy);
+    if (roundedAcc > prog.bestAcc) prog.bestAcc = roundedAcc;
     if (avgLatencySec > 0) prog.avgLatency = avgLatencySec;
+
+    if (isPreTestNow && prog.baselineAcc === null) {
+        prog.baselineAcc = roundedAcc;
+    }
+    if (!isPreTestNow && !wasInProbe) {
+        prog.acquisitionSessions = (prog.acquisitionSessions || 0) + 1;
+    }
+    if (isGeneralizationTask) {
+        prog.generalizationAcc = roundedAcc;
+    }
 
     let earnedTokensNow = 0;
     prog.revertedToTrain = false;
     prog.promotedToProbe = false;
 
-    if (wasInProbe && (probeGateFailed || accuracy < crit)) {
+    if (wasInProbe && !isPreTestNow && (probeGateFailed || accuracy < crit)) {
+        if (wasMaintenanceDue) {
+            prog.maintenanceCheck = { date: todayStr, acc: roundedAcc, passed: false };
+            prog.maintenanceDue = false;
+        }
         prog.mode = 'TRAIN';
         prog.status = 'in_progress';
         prog.streak = Math.max(0, targetDays - 1);
@@ -1515,21 +1607,50 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
         const curIdx = availKeys.indexOf(prog.activeVar);
         const nextVar = availKeys[(curIdx + 1) % availKeys.length];
 
-        if (state.settings.strictDay) {
-            if (prog.lastDate !== todayStr) {
+        if (isPreTestNow) {
+            prog.baselineAcc = roundedAcc;
+            prog.lastDate = todayStr;
+            if (roundedAcc >= 100) {
+                prog.status = 'mastered_pretest';
+                prog.masteryOrigin = 'mastered_pretest';
+                prog.maintenanceDue = false;
+                if (!state.manualProgressionOverride) unlockNextInSequence(modId);
+            }
+        } else if (wasMaintenanceDue) {
+            prog.maintenanceCheck = { date: todayStr, acc: roundedAcc, passed: true };
+            prog.maintenanceDue = false;
+            prog.status = prog.masteryOrigin || 'mastered_trained';
+            prog.lastDate = todayStr;
+        } else {
+            if (state.settings.strictDay) {
+                if (prog.lastDate !== todayStr) {
+                    prog.streak = (prog.streak || 0) + 1;
+                    prog.lastDate = todayStr;
+                }
+                if (availKeys.length > 1) {
+                    prog.pendingVar = nextVar;
+                    prog.pendingVarDate = todayStr;
+                }
+            } else {
                 prog.streak = (prog.streak || 0) + 1;
                 prog.lastDate = todayStr;
+                if (availKeys.length > 1) {
+                    prog.activeVar = nextVar;
+                    prog.pendingVar = null;
+                }
             }
-            if (availKeys.length > 1) {
-                prog.pendingVar = nextVar;
-                prog.pendingVarDate = todayStr;
-            }
-        } else {
-            prog.streak = (prog.streak || 0) + 1;
-            prog.lastDate = todayStr;
-            if (availKeys.length > 1) {
-                prog.activeVar = nextVar;
-                prog.pendingVar = null;
+
+            if (prog.streak >= targetDays) {
+                if (prog.mode === 'TRAIN' && !wasInProbe) {
+                    prog.mode = 'PROBE';
+                    prog.promotedToProbe = true;
+                }
+                prog.status = 'mastered_trained';
+                prog.masteryOrigin = 'mastered_trained';
+                prog.maintenanceDue = false;
+                if (!state.manualProgressionOverride) {
+                    unlockNextInSequence(modId);
+                }
             }
         }
 
@@ -1543,30 +1664,18 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
                 blockReward = customMod.rewardTokens;
             }
             earnedTokensNow += blockReward;
-        }
-
-        if (prog.streak >= targetDays) {
-            if (prog.mode === 'TRAIN' && !wasInProbe) {
-                prog.mode = 'PROBE';
-                prog.promotedToProbe = true;
-            }
-            prog.status = 'mastered';
-            if (!wasMastered && state.tokens && state.tokens.rules && state.tokens.rules.enabled) {
+            if (!wasMastered && isModuleMasteredStatus(prog.status)) {
                 earnedTokensNow += (state.tokens.rules.bonusConsecutiveStreak || 0);
-            }
-            if (!state.manualProgressionOverride) {
-                unlockNextInSequence(modId);
             }
         }
 
         if (earnedTokensNow > 0) {
             awardTokensToActiveStudent(earnedTokensNow, `Meta atingida no módulo ${modId}`);
         }
-    } else {
-        if (prog.status !== 'mastered') {
-            prog.streak = 0;
-        }
+    } else if (!isPreTestNow && !isModuleMasteredStatus(prog.status)) {
+        prog.streak = 0;
     }
+
     prog.lastEarnedTokens = earnedTokensNow;
     saveState();
     return prog;
@@ -1650,20 +1759,22 @@ let session = {
     isPreReq: false,
     currentTrialIdx: 0,
     attemptsOnCurrent: 0,
+    currentCrmtsOutcome: null,
     currentRenderedOptions: null,
     isRepeating: false,
     latencies: [],
     itemsLog: [],
     stats: {
-        c0: { indep: 0, dica: 0, erro: 0, total: 0 },
-        c1: { indep: 0, dica: 0, erro: 0, total: 0 },
-        c2: { indep: 0, dica: 0, erro: 0, total: 0 },
-        c3: { indep: 0, dica: 0, erro: 0, total: 0 },
-        c4: { indep: 0, dica: 0, erro: 0, total: 0 },
-        c5: { indep: 0, dica: 0, erro: 0, total: 0 },
-        c6: { indep: 0, dica: 0, erro: 0, total: 0 }
+        c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+        c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+        c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+        c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+        c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+        c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+        c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
     }
 };
+
 
 /* ============================================================================
    6. ÁUDIO SINTÉTICO, TTS COM ONDA SONORA, AVATARES, MOEDA 3D E HOLD-TO-SELECT
@@ -2951,8 +3062,9 @@ function launchArcadeSandboxIframe(title, entryUrl, durationSec) {
     if (titleEl) titleEl.innerText = title || 'Reforço Ativo';
     if (countEl) countEl.innerText = `${remaining}s`;
 
-    const sep = entryUrl.includes('?') ? '&' : '?';
-    frame.src = `${entryUrl}${sep}time=${remaining}`;
+const sep = entryUrl.includes('?') ? '&' : '?';
+    const stuParam = encodeURIComponent((tenantsIndex && tenantsIndex.activeStudentId) || 'default');
+    frame.src = `${entryUrl}${sep}time=${remaining}&student=${stuParam}`;
     modal.style.display = 'flex';
 
     arcadeCountdownInterval = setInterval(() => {
@@ -3293,7 +3405,7 @@ function handleImportStudentProfileFile(fileList) {
 }
 
 /* ============================================================================
-   8. CARROSSEL, CARDS LIMPOS/ILUSTRADOS, BARRA INFERIOR E TRILHA VIVA (v3.1.0)
+   8. CARROSSEL, CARDS LIMPOS/ILUSTRADOS, BARRA INFERIOR E TRILHA VIVA (v3.3.0)
    ============================================================================ */
 const CAROUSEL_LEVELS = [
     { key: 'N1', title: 'Nível 1' },
@@ -3396,14 +3508,28 @@ function renderDotsHTML(modId, hasVariations = false, overrideStreak = null, ove
     const tCfg = getTaskConfig(modId);
     const inProbe = isModuleInProbeMode(modId);
 
-    const effMastered = (overrideMastered !== null) ? overrideMastered : (prog.status === 'mastered');
+    const isPretest = (prog.status === 'mastered_pretest' || (prog.status === 'maintenance_due' && prog.masteryOrigin === 'mastered_pretest'));
+    const isTrained = (prog.status === 'mastered_trained' || (prog.status === 'maintenance_due' && prog.masteryOrigin === 'mastered_trained'));
+    const isMaintDue = (prog.status === 'maintenance_due' || !!prog.maintenanceDue);
+
+    const effTrained = (overrideMastered !== null && !isPretest) ? overrideMastered : isTrained;
     const effStreak = (overrideStreak !== null) ? overrideStreak : (prog.streak || 0);
 
-    let dots = '';
-    for (let i = 0; i < target; i++) {
-        const filled = (effMastered || i < effStreak) ? 'filled' : '';
-        dots += `<span class="day-dot ${filled}"></span>`;
+    let leftIndicator = '';
+    if (isPretest) {
+        leftIndicator = `<span class="status-badge-pretest">Domínio Prévio</span>`;
+    } else {
+        let dots = '';
+        for (let i = 0; i < target; i++) {
+            const filled = (effTrained || i < effStreak) ? 'filled' : '';
+            dots += `<span class="day-dot ${filled}"></span>`;
+        }
+        leftIndicator = `<div class="days-dots">${dots}</div>`;
     }
+
+    const maintBadge = isMaintDue
+        ? `<span class="status-badge-maintenance" title="Sonda de retenção recomendada">Revisão</span>`
+        : '';
     const probeBadge = inProbe
         ? `<span class="var-pill-tag" style="background:#EDE9FE; color:#6D28D9;">SONDA</span>`
         : '';
@@ -3411,11 +3537,11 @@ function renderDotsHTML(modId, hasVariations = false, overrideStreak = null, ove
         ? `<span class="var-pill-tag" style="background:#FEF3C7; color:#92400E;">${tCfg.dmtsDelay}s</span>`
         : '';
     const varBadge = hasVariations ? `<span class="var-pill-tag">Var ${activeV}</span>` : '';
-    const statusText = effMastered
+    const statusText = effTrained
         ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
-        : `<span class="day-label-count">${Math.min(effStreak, target)}/${target}</span>`;
+        : (isPretest ? '' : `<span class="day-label-count">${Math.min(effStreak, target)}/${target}</span>`);
 
-    return `<div class="card-footer-mastery"><div class="days-dots">${dots}</div><span class="day-label">${probeBadge}${dmtsBadge}${varBadge} ${statusText}</span></div>`;
+    return `<div class="card-footer-mastery">${leftIndicator}<span class="day-label">${maintBadge}${probeBadge}${dmtsBadge}${varBadge} ${statusText}</span></div>`;
 }
 
 function scrollToLevelIndex(idx) {
@@ -3714,7 +3840,8 @@ function executeRewardPortalAction(modId) {
         });
     }
     const prog = getModuleProgress(mod.id);
-    prog.status = 'mastered';
+    prog.status = 'mastered_trained';
+    prog.masteryOrigin = 'mastered_trained';
     saveState();
 
     if (mod.targetTab) {
@@ -3742,9 +3869,13 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const visualCurrent = (!isPendingUnlock && itemData.isCurrentCard && !isSpecial);
     const cardDisplayTitle = itemData.displayTitle || itemData.title;
 
+    const cardProg = getModuleProgress(itemData.id);
+    const cardIsPretest = (cardProg.status === 'mastered_pretest');
+    const cardIsMaint = (cardProg.status === 'maintenance_due' || !!cardProg.maintenanceDue);
+
     const card = document.createElement('div');
     card.dataset.modId = itemData.id;
-    card.className = `phase-card clean-card ${visualUnlocked ? '' : 'locked'} ${visualMastered ? 'mastered' : ''} ${visualCurrent ? 'is-current-card' : ''} ${isSpecial ? 'special-illustrated-card' : ''}`;
+    card.className = `phase-card clean-card ${visualUnlocked ? '' : 'locked'} ${visualMastered && !cardIsPretest ? 'mastered' : ''} ${cardIsPretest ? 'mastered-pretest' : ''} ${cardIsMaint ? 'maintenance-due' : ''} ${visualCurrent ? 'is-current-card' : ''} ${isSpecial ? 'special-illustrated-card' : ''}`;
 
     const svgPlay = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 
@@ -3868,7 +3999,7 @@ function renderGrid() {
                     codeBadge: `${mod.code} • ${mod.engine}`,
                     methodText: getMethodExplanation(mod.engine),
                     isUnlocked,
-                    isMastered: prog.status === 'mastered',
+                    isMastered: isModuleMasteredStatus(prog.status),
                     canConfigure: mod.engine !== 'REWARD_PORTAL',
                     hasVar,
                     isEidos: true
@@ -3889,7 +4020,7 @@ function renderGrid() {
                     codeBadge: `CONJUNTO ${pm.setNum || 1} • ${pm.isCheckpoint ? 'CHECK-POINT' : 'FONEMA'}`,
                     methodText: getMethodExplanation(eng),
                     isUnlocked,
-                    isMastered: prog.status === 'mastered',
+                    isMastered: isModuleMasteredStatus(prog.status),
                     canConfigure: !pm.isCheckpoint,
                     hasVar: false,
                     isEidos: false
@@ -3916,7 +4047,7 @@ function renderGrid() {
                     codeBadge: getSyllableSetLabel(p),
                     methodText: displayDesc,
                     isUnlocked,
-                    isMastered: prog.status === 'mastered',
+                    isMastered: isModuleMasteredStatus(prog.status),
                     isPivot,
                     canConfigure: true,
                     hasVar: isAdvancedGear,
@@ -3936,7 +4067,7 @@ function renderGrid() {
                     codeBadge: `${drawer.code} • PALAVRÁRIO`,
                     methodText: getMethodExplanation('PALAVRARIO_ENGINE'),
                     isUnlocked,
-                    isMastered: prog.status === 'mastered',
+                    isMastered: isModuleMasteredStatus(prog.status),
                     canConfigure: true,
                     hasVar: true,
                     isEidos: false
@@ -3956,7 +4087,7 @@ function renderGrid() {
                     codeBadge: `${mod.code}`,
                     methodText: getMethodExplanation(mod.engine),
                     isUnlocked,
-                    isMastered: prog.status === 'mastered',
+                    isMastered: isModuleMasteredStatus(prog.status),
                     canConfigure: true,
                     hasVar: isEditable || ['EX_RHYME', 'EX_ALLIT', 'EX_MIN_PAIRS', 'EX_TYPO_GEN'].includes(mod.id),
                     isEidos: true
@@ -3977,7 +4108,7 @@ function renderGrid() {
                     codeBadge: `EXTRA`,
                     methodText: getMethodExplanation('MTS'),
                     isUnlocked,
-                    isMastered: prog.status === 'mastered',
+                    isMastered: isModuleMasteredStatus(prog.status),
                     canConfigure: true,
                     hasVar: false,
                     isEidos: false
@@ -4002,7 +4133,7 @@ function renderGrid() {
                         codeBadge: `PERSONALIZADO • ${(cm.cyclesConfig || []).length} CICLO(S)`,
                         methodText: getMethodExplanation('CUSTOM_STUDIO'),
                         isUnlocked: true,
-                        isMastered: prog.status === 'mastered',
+                        isMastered: isModuleMasteredStatus(prog.status),
                         canConfigure: true,
                         hasVar: false,
                         isEidos: true
@@ -4033,6 +4164,7 @@ function renderGrid() {
         }
     }, 35);
 }
+
 
 /* ============================================================================
    9. PAINEL INTELIGENTE DA TAREFA, CATÁLOGO DE FONTES E ATUALIZAÇÃO PWA
@@ -4967,7 +5099,7 @@ function isModuleEligibleForDefaultPreTestChain(modId) {
 
 function shouldAutoStartPreTestChain(modId) {
     const prog = getModuleProgress(modId);
-    if (prog.status === 'mastered' || prog.streak > 0) return false;
+    if (isModuleMasteredStatus(prog.status) || prog.streak > 0) return false;
     return isModuleEligibleForDefaultPreTestChain(modId);
 }
 
@@ -5766,9 +5898,14 @@ function startResponseTimeoutIfConfigured(overrideTimeoutSec = null) {
         if (blockClicks) return;
         blockClicks = true;
         playSound('click');
-        const cat = getCurrentStatCat();
-        if (!session.isRepeating && session.stats[cat]) session.stats[cat].erro++;
-        if (typeof logCurrentTrialOutcome === 'function') logCurrentTrialOutcome('N');
+ const cat = getCurrentStatCat();
+        if (!session.isRepeating && session.stats[cat]) {
+            session.stats[cat].nr = (session.stats[cat].nr || 0) + 1;
+        }
+        if (typeof logCurrentTrialOutcome === 'function') {
+            logCurrentTrialOutcome('NR', { responseModality: 'TIMEOUT' });
+        }
+
         if (session.isProbeMode && session.eidosMod && session.eidosMod.subType === 'EQUIV_4STEPS_MM' && session.currentCycle === 3) {
             session.probeGateFailed = true;
         }
@@ -6200,7 +6337,13 @@ function renderTrial(restoredOptions = null) {
     compArea.style.display = 'flex';
     compArea.classList.remove('locked-pointer');
     fluencyPill.style.display = 'none';
-    abaDock.style.display = 'none';
+abaDock.style.display = 'none';
+    setupAbaBottomSheetGestures();
+    const lockInd = document.getElementById('aba-dock-lock-indicator');
+    if (lockInd) lockInd.style.display = (state.settings && state.settings.dockSafetyLock) ? 'inline-flex' : 'none';
+    if (!abaDockPinned) setAbaDockExpanded(false);
+    resetAbaDockModifiers();
+    session.currentCrmtsOutcome = null;
     document.getElementById('btn-dock-undo').style.display = undoSnapshot ? 'inline-flex' : 'none';
 
     if (counterPill) counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
@@ -7418,7 +7561,10 @@ function renderSpecializedEidosTrial(subType, target, modelArea, compArea, badge
             });
         }
 
-        function triggerReadingWithoutCueGate() {
+    function triggerReadingWithoutCueGate() {
+            session.currentCrmtsOutcome = (session.attemptsOnCurrent === 0) ? 'I' : 'D';
+            session.attemptsOnCurrent = 0;
+            trialStartTime = Date.now();
             const promptBox = document.getElementById('crmts-top-prompt-box');
             if (promptBox) promptBox.style.display = 'none';
             poolDiv.innerHTML = '';
@@ -8365,7 +8511,7 @@ function bindSyllableFusionSlider(trackId, consId, vowId, fillId, resultId, sylS
    ============================================================================ */
 
 /* ============================================================================
-   14. RESPOSTAS, LOG GRANULAR (itemsLog), PRÉ-TESTE, CICLO 0 ISOLADO E UNDO
+   14. RESPOSTAS, BOTTOM SHEET HORIZONTAL ABA, SCHEMA COMPLETO E UNDO (v3.3.0)
    ============================================================================ */
 function generateComparisons(target) {
     const desiredCount = getEffectiveOptsForCurrentSession();
@@ -8407,12 +8553,119 @@ function extractStimulusKeysFromTrial(trialVal) {
     return clean ? [clean] : [];
 }
 
-function logCurrentTrialOutcome(outcomeCode) {
+let abaDockPinned = false;
+
+function setAbaDockExpanded(expanded) {
+    const dock = document.getElementById('aba-dock');
+    const handle = document.getElementById('aba-dock-handle');
+    if (!dock) return;
+    dock.classList.toggle('collapsed', !expanded);
+    if (handle) handle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
+function toggleAbaDockPin() {
+    abaDockPinned = !abaDockPinned;
+    const btn = document.getElementById('btn-aba-pin');
+    if (btn) {
+        btn.classList.toggle('pinned', abaDockPinned);
+        btn.setAttribute('aria-pressed', abaDockPinned ? 'true' : 'false');
+    }
+    if (abaDockPinned) setAbaDockExpanded(true);
+    playSound('click');
+}
+
+function readAbaDockModifiers() {
+    const accEl = document.getElementById('toggle-prompt-accidental');
+    const repEl = document.getElementById('toggle-instruction-repeated');
+    return {
+        promptPlanned: !(accEl && accEl.checked),
+        instructionRepeated: !!(repEl && repEl.checked)
+    };
+}
+
+function resetAbaDockModifiers() {
+    const accEl = document.getElementById('toggle-prompt-accidental');
+    const repEl = document.getElementById('toggle-instruction-repeated');
+    if (accEl) accEl.checked = false;
+    if (repEl) repEl.checked = false;
+}
+
+function setupAbaBottomSheetGestures() {
+    const handle = document.getElementById('aba-dock-handle');
+    if (!handle || handle.dataset.sheetBound) return;
+    handle.dataset.sheetBound = '1';
+
+    let holdTimer = null;
+    let startY = 0;
+    let triggeredByGesture = false;
+
+    const clearHold = () => {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        handle.classList.remove('dock-btn-armed');
+    };
+
+    handle.addEventListener('pointerdown', (e) => {
+        const dock = document.getElementById('aba-dock');
+        if (!dock) return;
+        const isCollapsed = dock.classList.contains('collapsed');
+        const locked = !!(state && state.settings && state.settings.dockSafetyLock);
+        startY = e.clientY;
+        triggeredByGesture = false;
+
+        if (!isCollapsed || !locked) return;
+
+        handle.classList.add('dock-btn-armed');
+        holdTimer = setTimeout(() => {
+            triggeredByGesture = true;
+            clearHold();
+            playSound('click');
+            setAbaDockExpanded(true);
+        }, 350);
+    });
+
+    handle.addEventListener('pointermove', (e) => {
+        const dock = document.getElementById('aba-dock');
+        if (!dock || !dock.classList.contains('collapsed')) return;
+        if (startY - e.clientY > 24) {
+            triggeredByGesture = true;
+            clearHold();
+            playSound('click');
+            setAbaDockExpanded(true);
+        }
+    });
+
+    handle.addEventListener('pointerup', clearHold);
+    handle.addEventListener('pointercancel', clearHold);
+
+    handle.addEventListener('click', () => {
+        if (triggeredByGesture) { triggeredByGesture = false; return; }
+        const dock = document.getElementById('aba-dock');
+        if (!dock) return;
+        const isCollapsed = dock.classList.contains('collapsed');
+        const locked = !!(state && state.settings && state.settings.dockSafetyLock);
+        if (isCollapsed && locked) return;
+        playSound('click');
+        setAbaDockExpanded(isCollapsed);
+    });
+}
+
+function inferCurrentResponseModality() {
+    if (session && session.eidosMod) {
+        const st = session.eidosMod.subType;
+        if (['SPRINT_3S', 'RECOMB_STT', 'SYNTACTIC_GROUP'].includes(st)) return 'ORAL';
+        if (['COPY_CRMTS', 'DICT_CRMTS', 'SYL_WORD_BUILD', 'SENTENCE_BUILD'].includes(st)) return 'CRMTS';
+    }
+    if (session && session.currentCycle === 3 && !session.isStructuredSyllabary) return 'ORAL';
+    return 'TOUCH';
+}
+
+function logCurrentTrialOutcome(outcomeCode, meta = {}) {
     if (session.isRepeating) return;
     if (!Array.isArray(session.itemsLog)) session.itemsLog = [];
     if (!Array.isArray(session.progressSegments)) session.progressSegments = [];
 
-    session.progressSegments.push(outcomeCode);
+    const barCode = (outcomeCode === 'NR') ? 'N' : outcomeCode;
+    session.progressSegments.push(barCode);
 
     const totalCycles = Math.max(1, Array.isArray(session.activeCycles) ? session.activeCycles.length : 1);
     const curCycleIdx = Math.max(0, session.currentCycleIdx || 0);
@@ -8427,15 +8680,35 @@ function logCurrentTrialOutcome(outcomeCode) {
     const keys = extractStimulusKeysFromTrial(curTrial);
     const isProbeFlag = !!(session.isProbeMode || session.isPreTestChain || session.isFastTrackEntryProbe || session.isPhonemeCheckpoint);
     const cyc = (session.currentCycle !== undefined && session.currentCycle !== null) ? session.currentCycle : 1;
+    const elapsed = (typeof meta.latencySec === 'number')
+        ? meta.latencySec
+        : Number(((Date.now() - trialStartTime) / 1000).toFixed(2));
+
+    const entryMeta = {
+        outcome: outcomeCode,
+        promptLevel: (outcomeCode === 'D') ? (meta.promptLevel || null) : null,
+        promptPlanned: (typeof meta.promptPlanned === 'boolean') ? meta.promptPlanned : true,
+        instructionRepeated: !!meta.instructionRepeated,
+        latencySec: elapsed,
+        responseModality: meta.responseModality || inferCurrentResponseModality(),
+        fluencyTargetMet: (typeof meta.fluencyTargetMet === 'boolean') ? meta.fluencyTargetMet : true,
+        isProbe: isProbeFlag
+    };
+
+    if (session.currentCrmtsOutcome) {
+        entryMeta.crmtsOutcome = session.currentCrmtsOutcome;
+        entryMeta.readingOutcome = outcomeCode;
+    }
 
     keys.forEach(itemKey => {
         session.itemsLog.push({
             item: itemKey,
             cycle: cyc,
-            outcome: outcomeCode,
-            isProbe: isProbeFlag
+            ...entryMeta
         });
     });
+
+    session.currentCrmtsOutcome = null;
 }
 
 function saveUndoSnapshot() {
@@ -8521,7 +8794,7 @@ function handleAnswer(isCorrect, element) {
     const modelCard = document.querySelector('.model-card') || document.querySelector('.model-audio-btn');
     const compArea = document.getElementById('comparisons-area');
     const cat = getCurrentStatCat();
-    if (!session.stats[cat]) session.stats[cat] = { indep: 0, dica: 0, erro: 0, total: 1 };
+    if (!session.stats[cat]) session.stats[cat] = { indep: 0, dica: 0, erro: 0, nr: 0, total: 1 };
 
     const isProbeNow = session.isProbeMode || session.isPreTestChain || (session.isStructuredSyllabary && session.currentCycle === 4);
 
@@ -8535,12 +8808,12 @@ function handleAnswer(isCorrect, element) {
         if (isCorrect) {
             session.preTestErrorsCount = 0;
             if (!session.isRepeating && session.stats[cat]) session.stats[cat].indep++;
-            logCurrentTrialOutcome('I');
+            logCurrentTrialOutcome('I', { latencySec: elapsedSec });
         } else {
             session.preTestErrorsCount = (session.preTestErrorsCount || 0) + 1;
             highlightCurrentTrialStimulusForReview();
             if (!session.isRepeating && session.stats[cat]) session.stats[cat].erro++;
-            logCurrentTrialOutcome('N');
+            logCurrentTrialOutcome('N', { latencySec: elapsedSec });
             saveState();
 
             if (session.preTestErrorsCount >= 3) {
@@ -8562,10 +8835,10 @@ function handleAnswer(isCorrect, element) {
         if (!session.isRepeating && session.stats[cat]) {
             if (isCorrect) {
                 session.stats[cat].indep++;
-                logCurrentTrialOutcome('I');
+                logCurrentTrialOutcome('I', { latencySec: elapsedSec });
             } else {
                 session.stats[cat].erro++;
-                logCurrentTrialOutcome('N');
+                logCurrentTrialOutcome('N', { latencySec: elapsedSec });
                 if (session.eidosMod && session.eidosMod.subType === 'EQUIV_4STEPS_MM' && session.currentCycle === 3) {
                     session.probeGateFailed = true;
                 }
@@ -8589,7 +8862,11 @@ function handleAnswer(isCorrect, element) {
             if (outcome === 'I') session.stats[cat].indep++;
             else session.stats[cat].dica++;
         }
-        logCurrentTrialOutcome(outcome);
+        logCurrentTrialOutcome(outcome, {
+            latencySec: elapsedSec,
+            promptLevel: outcome === 'D' ? 'PG' : null,
+            promptPlanned: true
+        });
         advanceTrial();
     } else {
         session.attemptsOnCurrent++;
@@ -8619,7 +8896,7 @@ function handleAnswer(isCorrect, element) {
         if (session.attemptsOnCurrent >= 2) {
             saveUndoSnapshot();
             if (!session.isRepeating && session.stats[cat]) session.stats[cat].erro++;
-            logCurrentTrialOutcome('N');
+            logCurrentTrialOutcome('N', { latencySec: elapsedSec });
             advanceTrial();
         } else {
             setTimeout(() => {
@@ -8630,7 +8907,7 @@ function handleAnswer(isCorrect, element) {
     }
 }
 
-function recordMediatedTrial(code) {
+function recordMediatedTrial(code, promptLevel = null) {
     if (blockClicks) return;
     blockClicks = true;
     if (responseTimeoutTimer) { clearTimeout(responseTimeoutTimer); responseTimeoutTimer = null; }
@@ -8642,11 +8919,23 @@ function recordMediatedTrial(code) {
     const elapsedSec = Number(((Date.now() - trialStartTime) / 1000).toFixed(2));
     session.latencies.push(elapsedSec);
     const cat = getCurrentStatCat();
-    if (!session.stats[cat]) session.stats[cat] = { indep: 0, dica: 0, erro: 0, total: 1 };
+    if (!session.stats[cat]) session.stats[cat] = { indep: 0, dica: 0, erro: 0, nr: 0, total: 1 };
 
-    if (session.eidosMod && session.eidosMod.subType === 'SPRINT_3S' && code === 'I' && elapsedSec > 3.0) {
-        code = 'D';
-    }
+    const mods = readAbaDockModifiers();
+    const isSprint = !!(session.eidosMod && session.eidosMod.subType === 'SPRINT_3S');
+    // 1.4 Correção Conceitual: leitura independente acima de 3,0s mantém 'I' com fluencyTargetMet: false
+    const fluencyTargetMet = isSprint ? (code === 'I' && elapsedSec <= 3.0) : true;
+    const trialMeta = {
+        promptLevel: (code === 'D') ? (promptLevel || null) : null,
+        promptPlanned: mods.promptPlanned,
+        instructionRepeated: mods.instructionRepeated,
+        latencySec: elapsedSec,
+        responseModality: inferCurrentResponseModality(),
+        fluencyTargetMet
+    };
+
+    if (!abaDockPinned) setAbaDockExpanded(false);
+    resetAbaDockModifiers();
 
     if (session.eidosMod && session.eidosMod.subType === 'PHON_MODELING') {
         const curTrial = session.trials[session.currentTrialIdx] || {};
@@ -8659,6 +8948,7 @@ function recordMediatedTrial(code) {
             if (code === 'I') {
                 playSound('win');
                 state.phonemeMastery[session.phase] = 'RETIDO_SEM_MODELO';
+                logCurrentTrialOutcome('I', trialMeta);
 
                 if (session.stats.c1) session.stats.c1.total = 0;
                 if (session.stats.c2) session.stats.c2.total = 0;
@@ -8677,6 +8967,7 @@ function recordMediatedTrial(code) {
             } else {
                 playSound('click');
                 state.phonemeMastery[session.phase] = 'EM_MODELAGEM';
+                logCurrentTrialOutcome(code, trialMeta);
                 finishCycle();
                 return;
             }
@@ -8705,16 +8996,17 @@ function recordMediatedTrial(code) {
             playSound('click');
             session.preTestErrorsCount = 0;
             if (!session.isRepeating && session.stats[cat]) session.stats[cat].indep++;
-            logCurrentTrialOutcome('I');
+            logCurrentTrialOutcome('I', trialMeta);
         } else {
             playSound('click');
             session.preTestErrorsCount = (session.preTestErrorsCount || 0) + 1;
             highlightCurrentTrialStimulusForReview();
             if (!session.isRepeating && session.stats[cat]) {
                 if (code === 'D') session.stats[cat].dica++;
+                else if (code === 'NR') session.stats[cat].nr = (session.stats[cat].nr || 0) + 1;
                 else session.stats[cat].erro++;
             }
-            logCurrentTrialOutcome(code === 'D' ? 'D' : 'N');
+            logCurrentTrialOutcome(code, trialMeta);
             saveState();
 
             if (session.preTestErrorsCount >= 3) {
@@ -8730,18 +9022,25 @@ function recordMediatedTrial(code) {
         if (code === 'I') {
             playSound(session.isProbeMode ? 'click' : 'win');
             session.stats[cat].indep++;
-            logCurrentTrialOutcome('I');
+            logCurrentTrialOutcome('I', trialMeta);
         } else if (code === 'D') {
             playSound('click');
             session.stats[cat].dica++;
-            logCurrentTrialOutcome('D');
+            logCurrentTrialOutcome('D', trialMeta);
+            if (session.isProbeMode && session.eidosMod && session.eidosMod.subType === 'EQUIV_4STEPS_MM' && session.currentCycle === 3) {
+                session.probeGateFailed = true;
+            }
+        } else if (code === 'NR') {
+            playSound('click');
+            session.stats[cat].nr = (session.stats[cat].nr || 0) + 1;
+            logCurrentTrialOutcome('NR', trialMeta);
             if (session.isProbeMode && session.eidosMod && session.eidosMod.subType === 'EQUIV_4STEPS_MM' && session.currentCycle === 3) {
                 session.probeGateFailed = true;
             }
         } else {
             playSound('click');
             session.stats[cat].erro++;
-            logCurrentTrialOutcome('N');
+            logCurrentTrialOutcome('N', trialMeta);
             if (session.isProbeMode && session.eidosMod && session.eidosMod.subType === 'EQUIV_4STEPS_MM' && session.currentCycle === 3) {
                 session.probeGateFailed = true;
             }
@@ -8761,112 +9060,14 @@ function advanceTrial() {
     }, 520);
 }
 
-/* TRAVA DE SEGURANÇA NO DOCK DO APLICADOR (SEGURAR 200ms + ARRASTAR 20px PARA BAIXO) */
 function syncDockSafetyLockVisual() {
-    const dock = document.getElementById('aba-dock');
-    if (!dock) return;
+    const lockInd = document.getElementById('aba-dock-lock-indicator');
     const isLocked = !!(state && state.settings && state.settings.dockSafetyLock);
-    dock.classList.toggle('dock-locked-mode', isLocked);
-    const lbl = dock.querySelector('.dock-label');
-    if (lbl) {
-        lbl.innerText = isLocked ? 'Segure e puxe para baixo' : 'Registro do Aplicador';
-    }
+    if (lockInd) lockInd.style.display = isLocked ? 'inline-flex' : 'none';
 }
 
 function setupDockSafetyLock() {
-    const dock = document.getElementById('aba-dock');
-    if (!dock) return;
-
-    const mapActionFromBtn = (btn) => {
-        if (btn.id === 'btn-dock-undo' || btn.classList.contains('undo')) return 'UNDO';
-        if (btn.classList.contains('erro')) return 'N';
-        if (btn.classList.contains('dica')) return 'D';
-        if (btn.classList.contains('indep')) return 'I';
-        return '';
-    };
-
-    const runDockAction = (actionCode) => {
-        if (actionCode === 'UNDO') undoLastTrial();
-        else if (['I', 'D', 'N'].includes(actionCode)) recordMediatedTrial(actionCode);
-    };
-
-    dock.querySelectorAll('.btn-aba').forEach(btn => {
-        if (btn.dataset.dockBound === 'true') return;
-        const actionCode = mapActionFromBtn(btn);
-        if (!actionCode) return;
-
-        btn.removeAttribute('onclick');
-        btn.dataset.dockBound = 'true';
-        btn.dataset.dockAction = actionCode;
-
-        let holdTimer = null;
-        let armed = false;
-        let triggered = false;
-        let startX = 0;
-        let startY = 0;
-
-        const resetGesture = () => {
-            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-            armed = false;
-            btn.classList.remove('dock-btn-armed');
-            btn.style.transition = 'transform 0.16s ease';
-            btn.style.transform = '';
-        };
-
-        btn.addEventListener('click', (e) => {
-            if (state && state.settings && state.settings.dockSafetyLock) {
-                e.preventDefault();
-                e.stopPropagation();
-                return;
-            }
-            runDockAction(actionCode);
-        });
-
-        btn.addEventListener('pointerdown', (e) => {
-            if (!state || !state.settings || !state.settings.dockSafetyLock) return;
-            if (blockClicks) return;
-            triggered = false;
-            armed = false;
-            startX = e.clientX;
-            startY = e.clientY;
-            btn.style.transition = 'none';
-            if (btn.setPointerCapture) {
-                try { btn.setPointerCapture(e.pointerId); } catch (err) {}
-            }
-            holdTimer = setTimeout(() => {
-                armed = true;
-                btn.classList.add('dock-btn-armed');
-            }, 200);
-        });
-
-        btn.addEventListener('pointermove', (e) => {
-            if (!state || !state.settings || !state.settings.dockSafetyLock) return;
-            if (triggered) return;
-
-            const dx = Math.abs(e.clientX - startX);
-            const dy = e.clientY - startY;
-
-            if (!armed) {
-                if (holdTimer && Math.hypot(dx, dy) > 14) {
-                    resetGesture();
-                }
-                return;
-            }
-
-            const clampedY = Math.max(0, Math.min(28, dy));
-            btn.style.transform = `translateY(${clampedY}px)`;
-
-            if (dy >= 20) {
-                triggered = true;
-                resetGesture();
-                runDockAction(actionCode);
-            }
-        });
-
-        btn.addEventListener('pointerup', resetGesture);
-        btn.addEventListener('pointercancel', resetGesture);
-    });
-
+    setupAbaBottomSheetGestures();
     syncDockSafetyLockVisual();
 }
 
@@ -8984,7 +9185,7 @@ function processSpeech(transcript) {
 window.receberTextoDoKodular = function(transcript) { processSpeech(transcript); };
 
 /* ============================================================================
-   16. FECHAMENTO DE CICLO, MAESTRIA, TRILHA VIVA E MODAL LÚDICO (v3.0.0)
+   16. FECHAMENTO DE CICLO, MAESTRIA REAL, TRILHA VIVA E MODAL LÚDICO (v3.3.0)
    ============================================================================ */
 function finishCycle() {
     if (session.isPhonemeCheckpoint && session.phonData && !session.phonData.isRetrainingErrors) {
@@ -9001,8 +9202,8 @@ function finishCycle() {
     }
 
     if (session.isProbeMode && session.eidosMod && session.eidosMod.subType === 'EQUIV_4STEPS_MM' && session.currentCycle === 3) {
-        const c3Stats = session.stats.c3 || { indep: 0, total: 0, erro: 0, dica: 0 };
-        if (session.probeGateFailed || c3Stats.erro > 0 || c3Stats.dica > 0 || c3Stats.indep < c3Stats.total) {
+        const c3Stats = session.stats.c3 || { indep: 0, total: 0, erro: 0, dica: 0, nr: 0 };
+        if (session.probeGateFailed || c3Stats.erro > 0 || c3Stats.dica > 0 || (c3Stats.nr || 0) > 0 || c3Stats.indep < c3Stats.total) {
             session.probeGateFailed = true;
             if (session.stats.c4) session.stats.c4.total = 0;
             if (session.stats.c5) session.stats.c5.total = 0;
@@ -9053,11 +9254,12 @@ function checkBlockMastery() {
     }
 
     const s = session.stats;
-    const c6 = s.c6 || { indep: 0, dica: 0, erro: 0, total: 0 };
+    const c6 = s.c6 || { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 };
     const totalTrials = s.c1.total + s.c2.total + s.c3.total + s.c4.total + s.c5.total + c6.total;
     const totalIndep = s.c1.indep + s.c2.indep + s.c3.indep + s.c4.indep + s.c5.indep + c6.indep;
     const totalDica = s.c1.dica + s.c2.dica + s.c3.dica + s.c4.dica + s.c5.dica + c6.dica;
     const totalErro = s.c1.erro + s.c2.erro + s.c3.erro + s.c4.erro + s.c5.erro + c6.erro;
+    const totalNR = (s.c1.nr || 0) + (s.c2.nr || 0) + (s.c3.nr || 0) + (s.c4.nr || 0) + (s.c5.nr || 0) + (c6.nr || 0);
 
     let accuracy = totalTrials > 0 ? Math.round((totalIndep / totalTrials) * 100) : 0;
     if (session.phonemePreTestMastered && totalTrials === 0) {
@@ -9070,7 +9272,7 @@ function checkBlockMastery() {
 
     let prog = getModuleProgress(session.phase);
     const prevStreak = prog.streak || 0;
-    const wasMasteredBefore = (prog.status === 'mastered');
+    const wasMasteredBefore = isModuleMasteredStatus(prog.status);
     const prevUnlockedSnapshot = new Set(state.unlocked || []);
 
     const usedVar = session.activeVar || 1;
@@ -9083,6 +9285,15 @@ function checkBlockMastery() {
         if (isOneShotProbe) {
             if (accuracy > prog.bestAcc) prog.bestAcc = accuracy;
             if (avgLatency > 0) prog.avgLatency = avgLatency;
+            if (prog.status === 'maintenance_due' || prog.maintenanceDue) {
+                const passedMaint = (accuracy >= (state.settings.crit || 90) && !session.probeGateFailed);
+                prog.maintenanceCheck = { date: new Date().toLocaleDateString('pt-BR'), acc: accuracy, passed: passedMaint };
+                prog.maintenanceDue = false;
+                if (passedMaint) {
+                    prog.status = prog.masteryOrigin || 'mastered_trained';
+                    prog.lastDate = new Date().toLocaleDateString('pt-BR');
+                }
+            }
             prog.lastEarnedTokens = 0;
             prog.revertedToTrain = false;
             prog.promotedToProbe = false;
@@ -9103,20 +9314,28 @@ function checkBlockMastery() {
                     return;
                 }
 
-                prog.streak = state.settings.consecDays || 2;
-                prog.status = 'mastered';
+                // 1.1 Fast-track sem fabricar streak multi-sessão
+                prog.baselineAcc = 100;
+                prog.status = 'mastered_pretest';
+                prog.masteryOrigin = 'mastered_pretest';
+                prog.maintenanceDue = false;
                 prog.mode = 'PROBE';
                 prog.bestAcc = 100;
                 prog.lastDate = new Date().toLocaleDateString('pt-BR');
                 if (!state.manualProgressionOverride) unlockNextInSequence(session.phase);
                 saveState();
             } else {
+                prog.baselineAcc = accuracy;
+                saveState();
                 abortPreTestChainAndSwitchToTraining();
                 return;
             }
         } else if (session.phonemePreTestMastered) {
-            prog.streak = state.settings.consecDays || 2;
-            prog.status = 'mastered';
+            // 1.1 Ciclo 0 do Alfabeto Fonológico: mastered_pretest sem fabricar streak
+            prog.baselineAcc = 100;
+            prog.status = 'mastered_pretest';
+            prog.masteryOrigin = 'mastered_pretest';
+            prog.maintenanceDue = false;
             prog.bestAcc = 100;
             prog.lastDate = new Date().toLocaleDateString('pt-BR');
             saveState();
@@ -9127,7 +9346,10 @@ function checkBlockMastery() {
                 const curSet = session.phonData.setObj;
                 curSet.members.forEach(mId => {
                     const mp = getModuleProgress(mId);
-                    mp.status = 'mastered';
+                    if (!isModuleMasteredStatus(mp.status)) {
+                        mp.status = 'mastered_trained';
+                        mp.masteryOrigin = 'mastered_trained';
+                    }
                     if (!state.unlocked.includes(mId)) state.unlocked.push(mId);
                 });
                 const nextSet = getPhonemeSetsCatalog().find(st => st.setNum === curSet.setNum + 1);
@@ -9141,9 +9363,8 @@ function checkBlockMastery() {
             }
         }
 
-        // Captura o delta de progresso para animar a Trilha Viva ao retornar ao menu
         const newlyUnlockedIds = (state.unlocked || []).filter(id => !prevUnlockedSnapshot.has(id));
-        const becameMastered = (!wasMasteredBefore && prog.status === 'mastered');
+        const becameMastered = (!wasMasteredBefore && isModuleMasteredStatus(prog.status));
         const streakAdvanced = ((prog.streak || 0) > prevStreak);
 
         if (streakAdvanced || becameMastered || newlyUnlockedIds.length > 0) {
@@ -9165,6 +9386,19 @@ function checkBlockMastery() {
             ? ' [PRÉ-TESTE]'
             : (isProbeSession ? ' [SONDA]' : ' [TREINO]');
 
+        const itemsArr = Array.isArray(session.itemsLog) ? [...session.itemsLog] : [];
+        const slowIndepCount = itemsArr.filter(it => it.outcome === 'I' && it.fluencyTargetMet === false).length;
+
+        const statusLabel = prog.revertedToTrain
+            ? 'Retorno ao Treino'
+            : (prog.status === 'mastered_pretest'
+                ? 'Domínio Prévio'
+                : (prog.status === 'mastered_trained'
+                    ? 'Consolidado'
+                    : (prog.status === 'maintenance_due'
+                        ? 'Revisão Recomendada'
+                        : (accuracy >= state.settings.crit ? 'Meta Atingida' : 'Em Treino'))));
+
         const dataObj = {
             n: state.student || "ALUNO",
             d: new Date().toLocaleDateString('pt-BR'),
@@ -9176,17 +9410,16 @@ function checkBlockMastery() {
             eidosCode: session.eidosMod ? session.eidosMod.code : null,
             fase: modTitle + modeTag,
             isProbe: isProbeSession,
-            itemsLog: Array.isArray(session.itemsLog) ? [...session.itemsLog] : [],
+            itemsLog: itemsArr,
+            slowIndepCount,
             variacao: usedVar,
             nv: session.eidosMod ? session.eidosMod.level : "SILABARIO",
             crit: state.settings.crit,
             acc: accuracy,
             lat: avgLatency,
-            streak: `${prog.streak}/${state.settings.consecDays}`,
-            status: prog.revertedToTrain
-                ? 'Retorno ao Treino'
-                : (prog.status === 'mastered' ? 'Consolidado' : (accuracy >= state.settings.crit ? 'Meta Atingida' : 'Em Treino')),
-            resumoABA: { I: totalIndep, D: totalDica, N: totalErro, T: totalTrials },
+            streak: prog.status === 'mastered_pretest' ? 'Pré-teste' : `${prog.streak}/${state.settings.consecDays}`,
+            status: statusLabel,
+            resumoABA: { I: totalIndep, D: totalDica, N: totalErro, NR: totalNR, T: totalTrials },
             ciclos: session.stats
         };
         state.log.push(dataObj);
@@ -9210,6 +9443,8 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
     const actions = document.getElementById('result-actions');
     const targetDays = state.settings.consecDays || 2;
     const firstName = getActiveFirstName();
+    const isMasteredAny = isModuleMasteredStatus(prog.status);
+    const isPretestMastery = (prog.status === 'mastered_pretest');
 
     if (avatarStage) {
         avatarStage.classList.remove('is-success', 'is-retry');
@@ -9220,12 +9455,12 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
     }
 
     if (isSuccess) {
-        title.innerText = prog.status === 'mastered'
+        title.innerText = isMasteredAny
             ? `Incrível, ${firstName}!`
             : `Muito bem, ${firstName}!`;
-        desc.innerText = prog.status === 'mastered'
-            ? 'Você concluiu este desafio!'
-            : 'Você mandou muito bem na atividade!';
+        desc.innerText = isPretestMastery
+            ? 'Domínio prévio confirmado! Próximo módulo liberado.'
+            : (isMasteredAny ? 'Você concluiu este desafio!' : 'Você mandou muito bem na atividade!');
     } else {
         title.innerText = `Quase lá, ${firstName}!`;
         desc.innerText = 'Vamos treinar mais um pouquinho juntos!';
@@ -9233,9 +9468,13 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
 
     const starSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
     let starsHTML = '';
-    const filledCount = prog.status === 'mastered' ? targetDays : Math.min(prog.streak || 0, targetDays);
-    for (let i = 0; i < targetDays; i++) {
-        starsHTML += `<span class="result-star-dot ${i < filledCount ? 'filled' : ''}">${starSvg}</span>`;
+    if (isPretestMastery) {
+        starsHTML = `<span class="status-badge-pretest" style="font-size:0.86rem; padding:6px 14px;">Domínio Prévio (100% no Pré-Teste)</span>`;
+    } else {
+        const filledCount = isMasteredAny ? targetDays : Math.min(prog.streak || 0, targetDays);
+        for (let i = 0; i < targetDays; i++) {
+            starsHTML += `<span class="result-star-dot ${i < filledCount ? 'filled' : ''}">${starSvg}</span>`;
+        }
     }
 
     const earnedBadge = (isSuccess && prog.lastEarnedTokens > 0)
@@ -10114,6 +10353,8 @@ function openSettings() {
     document.getElementById('set-name').value = getActiveFirstName();
     document.getElementById('set-crit').value = state.settings.crit;
     document.getElementById('set-consec-days').value = state.settings.consecDays || 2;
+if (document.getElementById('set-maintenance-days')) {document.getElementById('set-maintenance-days').value = state.settings.maintenanceDays || 14;
+    }
     document.getElementById('set-strict-day').checked = state.settings.strictDay !== false;
     document.getElementById('set-errorless').checked = state.settings.errorless !== false;
     document.getElementById('set-topo-mode').value = state.settings.topoMode || 'AUTO';
@@ -10216,6 +10457,9 @@ function saveSettings() {
     state.student = firstName;
     state.settings.crit = parseInt(document.getElementById('set-crit').value) || 90;
     state.settings.consecDays = parseInt(document.getElementById('set-consec-days').value) || 2;
+if (document.getElementById('set-maintenance-days')) {
+        state.settings.maintenanceDays = Math.max(3, Math.min(90, parseInt(document.getElementById('set-maintenance-days').value) || 14));
+    }
     state.settings.strictDay = document.getElementById('set-strict-day').checked;
     state.settings.errorless = document.getElementById('set-errorless').checked;
     state.settings.topoMode = document.getElementById('set-topo-mode').value || 'AUTO';
