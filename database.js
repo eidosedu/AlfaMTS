@@ -1,7 +1,7 @@
 /* ============================================================================
-   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js — v3.5.0)
-   6 EIXOS FUNCIONAIS • DUAS ROTAS • FONOLÓGICO REORDENADO • 4 GEARS COM PIVÔS
-   WORD_BANK MULTIDIMENSIONAL • PSEUDOPALAVRAS • GANCHO TEMÁTICO • CRF/FR/VR
+   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js — v3.6.0)
+   6 EIXOS FUNCIONAIS • DUAS ROTAS • 5 MECÂNICAS FONÊMICAS • ELKONIN & OMISSÃO
+   WORD_BANK MULTIDIMENSIONAL • PSEUDOPALAVRAS • MOTOR SINTÁTICO COMBINATÓRIO
    ============================================================================ */
 
 const vowels = ['A', 'E', 'I', 'O', 'U'];
@@ -32,7 +32,7 @@ const FUNCTIONAL_AXES = [
         id: 'EIXO_SILABAS',
         num: 3,
         shortTitle: 'Sílabas',
-        title: 'Sílabas (4 Gears)',
+        title: 'Sílabas • 4 Gears',
         desc: 'Fusão silábica, Silabário Cumulativo em 4 Gears com pivôs e decodificação recombinativa.',
         color: '#F59E0B'
     },
@@ -41,7 +41,7 @@ const FUNCTIONAL_AXES = [
         num: 4,
         shortTitle: 'Palavras',
         title: 'Palavras & Equivalência',
-        desc: 'Classes de equivalência (leitura compreensiva), Palavrário, CRMTS e ortografia.',
+        desc: 'Classes de equivalência, Palavrário, escrita construída e ortografia.',
         color: '#10B981'
     },
     {
@@ -65,9 +65,9 @@ const FUNCTIONAL_AXES = [
 const ENTRY_ROUTES = {
     EQUIVALENCIA: {
         id: 'EQUIVALENCIA',
-        title: 'Rota Equivalência (Camila Gomes)',
+        title: 'Rota Equivalência',
         shortTitle: 'Equivalência',
-        desc: 'Inicia por Base & Requisitos + Palavras & Equivalência (BC → C com figuras) antes de decodificação abstrata.',
+        desc: 'Inicia por Base & Requisitos + Palavras & Equivalência com figuras antes de decodificação abstrata.',
         primaryAxes: ['EIXO_BASE', 'EIXO_PALAVRAS'],
         defaultQueue: ['E1_1', 'E1_5', 'E1_6']
     },
@@ -75,11 +75,31 @@ const ENTRY_ROUTES = {
         id: 'FONICA',
         title: 'Rota Fônica Sistemática',
         shortTitle: 'Fônica',
-        desc: 'Inicia por Sons & Fonemas + Sílabas (Gear 1), mantendo Palavras & Equivalência como suporte paralelo.',
+        desc: 'Inicia por Sons & Fonemas + Sílabas Gear 1, mantendo Palavras & Equivalência como suporte paralelo.',
         primaryAxes: ['EIXO_FONEMAS', 'EIXO_SILABAS'],
         defaultQueue: ['FA_A_1', 'E2_2', 'T']
     }
 };
+
+function getInitialUnlockedByRoute(entryRoute = 'FONICA') {
+    const baseCommon = [
+        'E1_1', 'E1_2', 'E1_4',
+        'EX_SYL_COUNT', 'EX_RHYME',
+        'VOGAIS', 'ENCONTROS',
+        'PALAVRAS'
+    ];
+    if (entryRoute === 'EQUIVALENCIA') {
+        return [...new Set([
+            ...baseCommon,
+            'E1_5', 'E1_6', 'EX_FIG_WORD', 'PAL_1'
+        ])];
+    }
+    return [...new Set([
+        ...baseCommon,
+        'FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1', 'FA_CHK_1',
+        'E2_PHON_ID', 'E2_1', 'E2_2', 'T', 'PAL_1'
+    ])];
+}
 
 /* ============================================================================
    2. ÁUDIOS FONÊMICOS, PONTE PHONEME_TO_AUDIO_KEY E RESOLVEDOR SILÁBICO
@@ -229,7 +249,7 @@ const preReqTerms = {
 };
 
 /* ============================================================================
-   3. CLASSIFICADOR E TRANSCRITOR FONÊMICO AUDITADO (PORTUGUÊS BRASILEIRO)
+   3. CLASSIFICADOR, TRANSCRITOR FONÊMICO E EXTRATOR DE GRAFEMAS (ELKONIN)
    ============================================================================ */
 const PHONEME_OVERRIDES_PB = {
     'TÁXI':     { phonemes: ['t', 'a', 'k', 's', 'i'], orthoFeatures: ['CONTEXTUAL_X'], regularity: 'IRREGULAR' },
@@ -249,6 +269,35 @@ function toCleanWordSlug(str) {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '');
+}
+
+/* Extrai grafemas/dígrafos alinhados 1:1 aos fonemas (para Caixas de Elkonin) */
+function extractGraphemeUnits(rawWord) {
+    const w = String(rawWord || '').trim().toUpperCase().replace(/[^A-ZÁÉÍÓÚÂÊÔÃÕÇ]/g, '');
+    const isVowel = (ch) => /[AEIOUÁÉÍÓÚÂÊÔÃÕ]/.test(ch || '');
+    const units = [];
+
+    for (let i = 0; i < w.length; i++) {
+        const ch = w[i];
+        const next = i + 1 < w.length ? w[i + 1] : '';
+        const next2 = i + 2 < w.length ? w[i + 2] : '';
+
+        if (ch === 'C' && next === 'H') { units.push('CH'); i++; continue; }
+        if (ch === 'L' && next === 'H') { units.push('LH'); i++; continue; }
+        if (ch === 'N' && next === 'H') { units.push('NH'); i++; continue; }
+        if (ch === 'R' && next === 'R') { units.push('RR'); i++; continue; }
+        if (ch === 'S' && next === 'S') { units.push('SS'); i++; continue; }
+        if (ch === 'Q' && next === 'U' && /[EIÉÊÍ]/.test(next2)) { units.push('QU'); i++; continue; }
+        if (ch === 'G' && next === 'U' && /[EIÉÊÍ]/.test(next2)) { units.push('GU'); i++; continue; }
+
+        if (isVowel(ch) && (next === 'M' || next === 'N') && (!next2 || !isVowel(next2))) {
+            units.push(ch + next);
+            i++;
+            continue;
+        }
+        units.push(ch);
+    }
+    return units;
 }
 
 function classifySingleSyllablePattern(syl) {
@@ -472,7 +521,7 @@ function registerBankWords(entries, defaultFamiliarity = 1, defaultCat = 'OBJETO
     });
 }
 
-// 4.1 Base Infantil Alta Familiaridade (CV puras, Ditongos, Nasais, Contextuais e Irregulares)
+// 4.1 Base Infantil Alta Familiaridade
 registerBankWords([
     ['BO-LA', 'OBJETO', 1], ['GA-TO', 'ANIMAL', 1], ['BO-LO', 'COMIDA', 1],
     ['SA-PO', 'ANIMAL', 1], ['FA-CA', 'OBJETO', 1], ['MA-LA', 'OBJETO', 1],
@@ -825,75 +874,107 @@ function generatePseudowords(options = {}) {
 
 /* ============================================================================
    6. ALFABETO FONOLÓGICO REORDENADO (CONTÍNUAS ANTES DE OCLUSIVAS — EIXO 2)
-   100% dos IDs originais preservados (FA_M_1, FA_F_1, etc.)
    ============================================================================ */
 const PHONEME_SETS = [
-    { setNum: 1, id: 'FA_CHK_1', title: '★ Check-point 1 (Vogais Orais)', members: ['FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1'] },
-    { setNum: 2, id: 'FA_CHK_2', title: '★ Check-point 2 (Fechadas e Nasais)', members: ['FA_A_2', 'FA_E_2', 'FA_O_2'] },
-    { setNum: 3, id: 'FA_CHK_3', title: '★ Check-point 3 (Contínuas M, N, F, V)', members: ['FA_M_1', 'FA_N_1', 'FA_F_1', 'FA_V_1'] },
-    { setNum: 4, id: 'FA_CHK_4', title: '★ Check-point 4 (Contínuas S, Z, L)', members: ['FA_S_1', 'FA_S_2', 'FA_Z_1', 'FA_L_1', 'FA_L_2'] },
-    { setNum: 5, id: 'FA_CHK_5', title: '★ Check-point 5 (Contínuas X, J, R)', members: ['FA_X_1', 'FA_J_1', 'FA_R_1', 'FA_R_2'] },
-    { setNum: 6, id: 'FA_CHK_6', title: '★ Check-point 6 (Oclusivas P, B, T, D)', members: ['FA_P_1', 'FA_B_1', 'FA_T_1', 'FA_D_1'] },
-    { setNum: 7, id: 'FA_CHK_7', title: '★ Check-point 7 (Velares K, C, G, Q, W)', members: ['FA_K_1', 'FA_C_1', 'FA_C_2', 'FA_G_1', 'FA_G_2', 'FA_Q_1', 'FA_W_1'] }
+    { setNum: 1, id: 'FA_CHK_1', title: '★ Check-point 1 • Vogais Orais', members: ['FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1'] },
+    { setNum: 2, id: 'FA_CHK_2', title: '★ Check-point 2 • Fechadas e Nasais', members: ['FA_A_2', 'FA_E_2', 'FA_O_2'] },
+    { setNum: 3, id: 'FA_CHK_3', title: '★ Check-point 3 • M, N, F, V', members: ['FA_M_1', 'FA_N_1', 'FA_F_1', 'FA_V_1'] },
+    { setNum: 4, id: 'FA_CHK_4', title: '★ Check-point 4 • S, Z, L', members: ['FA_S_1', 'FA_S_2', 'FA_Z_1', 'FA_L_1', 'FA_L_2'] },
+    { setNum: 5, id: 'FA_CHK_5', title: '★ Check-point 5 • X, J, R', members: ['FA_X_1', 'FA_J_1', 'FA_R_1', 'FA_R_2'] },
+    { setNum: 6, id: 'FA_CHK_6', title: '★ Check-point 6 • P, B, T, D', members: ['FA_P_1', 'FA_B_1', 'FA_T_1', 'FA_D_1'] },
+    { setNum: 7, id: 'FA_CHK_7', title: '★ Check-point 7 • K, C, G, Q, W', members: ['FA_K_1', 'FA_C_1', 'FA_C_2', 'FA_G_1', 'FA_G_2', 'FA_Q_1', 'FA_W_1'] }
 ];
 
 const PHONOLOGICAL_ALPHABET_MODULES = [
-    // Conjunto 1: Vogais Orais
-    { id: 'FA_A_1', setNum: 1, letter: 'A', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'A (Oral /a/)', desc: 'Conjunto 1 • Vogal oral aberta /a/.' },
-    { id: 'FA_I_1', setNum: 1, letter: 'I', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'I (Oral /i/)', desc: 'Conjunto 1 • Vogal oral anterior /i/.' },
-    { id: 'FA_O_1', setNum: 1, letter: 'O', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'O (Aberto /ɔ/)', desc: 'Conjunto 1 • Vogal oral aberta /ɔ/.' },
-    { id: 'FA_E_1', setNum: 1, letter: 'E', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'E (Aberto /ɛ/)', desc: 'Conjunto 1 • Vogal oral aberta /ɛ/.' },
-    { id: 'FA_U_1', setNum: 1, letter: 'U', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'U (Oral /u/)', desc: 'Conjunto 1 • Vogal oral posterior /u/.' },
-    { id: 'FA_CHK_1', setNum: 1, letter: 'A', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 1 (Vogais)', desc: 'Sondagem mista sem modelo das Vogais Orais.' },
+    { id: 'FA_A_1', setNum: 1, letter: 'A', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'A • /a/', desc: 'Conjunto 1 • Vogal oral aberta /a/.' },
+    { id: 'FA_I_1', setNum: 1, letter: 'I', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'I • /i/', desc: 'Conjunto 1 • Vogal oral anterior /i/.' },
+    { id: 'FA_O_1', setNum: 1, letter: 'O', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'O • /ɔ/', desc: 'Conjunto 1 • Vogal oral aberta /ɔ/.' },
+    { id: 'FA_E_1', setNum: 1, letter: 'E', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'E • /ɛ/', desc: 'Conjunto 1 • Vogal oral aberta /ɛ/.' },
+    { id: 'FA_U_1', setNum: 1, letter: 'U', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: [], repertoireType: 'PHONEMIC', title: 'U • /u/', desc: 'Conjunto 1 • Vogal oral posterior /u/.' },
+    { id: 'FA_CHK_1', setNum: 1, letter: 'A', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 1', desc: 'Sondagem mista sem modelo das Vogais Orais.' },
 
-    // Conjunto 2: Vogais Fechadas e Nasais
-    { id: 'FA_A_2', setNum: 2, letter: 'A', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'A (Nasal /ã/)', desc: 'Conjunto 2 • Vogal nasalizada /ã/.' },
-    { id: 'FA_E_2', setNum: 2, letter: 'E', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'E (Fechado /e/)', desc: 'Conjunto 2 • Vogal fechada /e/.' },
-    { id: 'FA_O_2', setNum: 2, letter: 'O', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'O (Fechado /o/)', desc: 'Conjunto 2 • Vogal fechada /o/.' },
-    { id: 'FA_CHK_2', setNum: 2, letter: 'E', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_A_2', 'FA_E_2', 'FA_O_2'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 2 (Fechadas/Nasais)', desc: 'Sondagem cumulativa dos Conjuntos 1 e 2.' },
+    { id: 'FA_A_2', setNum: 2, letter: 'A', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'A • Nasal', desc: 'Conjunto 2 • Vogal nasalizada /ã/.' },
+    { id: 'FA_E_2', setNum: 2, letter: 'E', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'E • Fechado', desc: 'Conjunto 2 • Vogal fechada /e/.' },
+    { id: 'FA_O_2', setNum: 2, letter: 'O', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'O • Fechado', desc: 'Conjunto 2 • Vogal fechada /o/.' },
+    { id: 'FA_CHK_2', setNum: 2, letter: 'E', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_A_2', 'FA_E_2', 'FA_O_2'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 2', desc: 'Sondagem cumulativa dos Conjuntos 1 e 2.' },
 
-    // Conjunto 3: Consoantes Contínuas Nasais e Labiodentais (M, N, F, V)
-    { id: 'FA_M_1', setNum: 3, letter: 'M', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'M (/m/)', desc: 'Conjunto 3 • Contínua nasal bilabial /m/.' },
-    { id: 'FA_N_1', setNum: 3, letter: 'N', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'N (/n/)', desc: 'Conjunto 3 • Contínua nasal alveolar /n/.' },
-    { id: 'FA_F_1', setNum: 3, letter: 'F', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'F (/f/)', desc: 'Conjunto 3 • Contínua fricativa labiodental surda /f/.' },
-    { id: 'FA_V_1', setNum: 3, letter: 'V', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_F_1'], repertoireType: 'PHONEMIC', title: 'V (/v/)', desc: 'Conjunto 3 • Contínua fricativa labiodental sonora /v/.' },
-    { id: 'FA_CHK_3', setNum: 3, letter: 'M', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_M_1', 'FA_N_1', 'FA_F_1', 'FA_V_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 3 (M, N, F, V)', desc: 'Sondagem mista de contínuas nasais e labiodentais.' },
+    { id: 'FA_M_1', setNum: 3, letter: 'M', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'M • /m/', desc: 'Conjunto 3 • Contínua nasal bilabial /m/.' },
+    { id: 'FA_N_1', setNum: 3, letter: 'N', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'N • /n/', desc: 'Conjunto 3 • Contínua nasal alveolar /n/.' },
+    { id: 'FA_F_1', setNum: 3, letter: 'F', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'F • /f/', desc: 'Conjunto 3 • Contínua fricativa labiodental surda /f/.' },
+    { id: 'FA_V_1', setNum: 3, letter: 'V', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_F_1'], repertoireType: 'PHONEMIC', title: 'V • /v/', desc: 'Conjunto 3 • Contínua fricativa labiodental sonora /v/.' },
+    { id: 'FA_CHK_3', setNum: 3, letter: 'M', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_M_1', 'FA_N_1', 'FA_F_1', 'FA_V_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 3', desc: 'Sondagem mista de contínuas nasais e labiodentais.' },
 
-    // Conjunto 4: Consoantes Contínuas Alveolares e Laterais (S, Z, L)
-    { id: 'FA_S_1', setNum: 4, letter: 'S', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'S (Surdo /s/)', desc: 'Conjunto 4 • Contínua fricativa alveolar surda /s/.' },
-    { id: 'FA_S_2', setNum: 4, letter: 'S', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_S_1'], repertoireType: 'PHONEMIC', title: 'S (Intervocálico /z/)', desc: 'Conjunto 4 • S intervocálico sonoro /z/.' },
-    { id: 'FA_Z_1', setNum: 4, letter: 'Z', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_S_1'], repertoireType: 'PHONEMIC', title: 'Z (/z/)', desc: 'Conjunto 4 • Contínua fricativa alveolar sonora /z/.' },
-    { id: 'FA_L_1', setNum: 4, letter: 'L', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'L (Inicial /l/)', desc: 'Conjunto 4 • Contínua lateral alveolar /l/.' },
-    { id: 'FA_L_2', setNum: 4, letter: 'L', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_L_1'], repertoireType: 'PHONEMIC', title: 'L (Final /w/)', desc: 'Conjunto 4 • L em coda silábica /w/.' },
-    { id: 'FA_CHK_4', setNum: 4, letter: 'S', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_S_1', 'FA_Z_1', 'FA_L_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 4 (S, Z, L)', desc: 'Sondagem mista de contínuas alveolares e laterais.' },
+    { id: 'FA_S_1', setNum: 4, letter: 'S', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'S • /s/', desc: 'Conjunto 4 • Contínua fricativa alveolar surda /s/.' },
+    { id: 'FA_S_2', setNum: 4, letter: 'S', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_S_1'], repertoireType: 'PHONEMIC', title: 'S • Som Z', desc: 'Conjunto 4 • S intervocálico sonoro /z/.' },
+    { id: 'FA_Z_1', setNum: 4, letter: 'Z', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_S_1'], repertoireType: 'PHONEMIC', title: 'Z • /z/', desc: 'Conjunto 4 • Contínua fricativa alveolar sonora /z/.' },
+    { id: 'FA_L_1', setNum: 4, letter: 'L', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'L • /l/', desc: 'Conjunto 4 • Contínua lateral alveolar /l/.' },
+    { id: 'FA_L_2', setNum: 4, letter: 'L', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_L_1'], repertoireType: 'PHONEMIC', title: 'L • Final', desc: 'Conjunto 4 • L em coda silábica /w/.' },
+    { id: 'FA_CHK_4', setNum: 4, letter: 'S', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_S_1', 'FA_Z_1', 'FA_L_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 4', desc: 'Sondagem mista de contínuas alveolares e laterais.' },
 
-    // Conjunto 5: Consoantes Contínuas Palatais e Vibrantes (X, J, R)
-    { id: 'FA_X_1', setNum: 5, letter: 'X', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_4'], repertoireType: 'PHONEMIC', title: 'X (/ʃ/)', desc: 'Conjunto 5 • Contínua fricativa palatal surda /ʃ/.' },
-    { id: 'FA_J_1', setNum: 5, letter: 'J', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_X_1'], repertoireType: 'PHONEMIC', title: 'J (/ʒ/)', desc: 'Conjunto 5 • Contínua fricativa palatal sonora /ʒ/.' },
-    { id: 'FA_R_1', setNum: 5, letter: 'R', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_4'], repertoireType: 'PHONEMIC', title: 'R (Forte /x/)', desc: 'Conjunto 5 • R inicial ou duplo forte /x/.' },
-    { id: 'FA_R_2', setNum: 5, letter: 'R', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_R_1'], repertoireType: 'PHONEMIC', title: 'R (Brando /ɾ/)', desc: 'Conjunto 5 • Tepe alveolar intervocálico /ɾ/.' },
-    { id: 'FA_CHK_5', setNum: 5, letter: 'X', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_X_1', 'FA_J_1', 'FA_R_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 5 (X, J, R)', desc: 'Sondagem mista de contínuas palatais e vibrantes.' },
+    { id: 'FA_X_1', setNum: 5, letter: 'X', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_4'], repertoireType: 'PHONEMIC', title: 'X • /ʃ/', desc: 'Conjunto 5 • Contínua fricativa palatal surda /ʃ/.' },
+    { id: 'FA_J_1', setNum: 5, letter: 'J', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_X_1'], repertoireType: 'PHONEMIC', title: 'J • /ʒ/', desc: 'Conjunto 5 • Contínua fricativa palatal sonora /ʒ/.' },
+    { id: 'FA_R_1', setNum: 5, letter: 'R', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_4'], repertoireType: 'PHONEMIC', title: 'R • Forte', desc: 'Conjunto 5 • R inicial ou duplo forte /x/.' },
+    { id: 'FA_R_2', setNum: 5, letter: 'R', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_R_1'], repertoireType: 'PHONEMIC', title: 'R • Brando', desc: 'Conjunto 5 • Tepe alveolar intervocálico /ɾ/.' },
+    { id: 'FA_CHK_5', setNum: 5, letter: 'X', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_X_1', 'FA_J_1', 'FA_R_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 5', desc: 'Sondagem mista de contínuas palatais e vibrantes.' },
 
-    // Conjunto 6: Consoantes Oclusivas Bilabiais e Dentais (P, B, T, D)
-    { id: 'FA_P_1', setNum: 6, letter: 'P', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'P (/p/)', desc: 'Conjunto 6 • Oclusiva bilabial surda /p/.' },
-    { id: 'FA_B_1', setNum: 6, letter: 'B', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_P_1'], repertoireType: 'PHONEMIC', title: 'B (/b/)', desc: 'Conjunto 6 • Oclusiva bilabial sonora /b/.' },
-    { id: 'FA_T_1', setNum: 6, letter: 'T', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'T (/t/)', desc: 'Conjunto 6 • Oclusiva dental surda /t/.' },
-    { id: 'FA_D_1', setNum: 6, letter: 'D', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_T_1'], repertoireType: 'PHONEMIC', title: 'D (/d/)', desc: 'Conjunto 6 • Oclusiva dental sonora /d/.' },
-    { id: 'FA_CHK_6', setNum: 6, letter: 'P', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_P_1', 'FA_B_1', 'FA_T_1', 'FA_D_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 6 (P, B, T, D)', desc: 'Sondagem mista de oclusivas bilabiais e dentais.' },
+    { id: 'FA_P_1', setNum: 6, letter: 'P', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'P • /p/', desc: 'Conjunto 6 • Oclusiva bilabial surda /p/.' },
+    { id: 'FA_B_1', setNum: 6, letter: 'B', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_P_1'], repertoireType: 'PHONEMIC', title: 'B • /b/', desc: 'Conjunto 6 • Oclusiva bilabial sonora /b/.' },
+    { id: 'FA_T_1', setNum: 6, letter: 'T', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'T • /t/', desc: 'Conjunto 6 • Oclusiva dental surda /t/.' },
+    { id: 'FA_D_1', setNum: 6, letter: 'D', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_T_1'], repertoireType: 'PHONEMIC', title: 'D • /d/', desc: 'Conjunto 6 • Oclusiva dental sonora /d/.' },
+    { id: 'FA_CHK_6', setNum: 6, letter: 'P', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_P_1', 'FA_B_1', 'FA_T_1', 'FA_D_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 6', desc: 'Sondagem mista de oclusivas bilabiais e dentais.' },
 
-    // Conjunto 7: Consoantes Oclusivas Velares e Contextuais (K, C, G, Q, W)
-    { id: 'FA_K_1', setNum: 7, letter: 'K', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_6'], repertoireType: 'PHONEMIC', title: 'K (/k/)', desc: 'Conjunto 7 • Oclusiva velar surda /k/.' },
-    { id: 'FA_C_1', setNum: 7, letter: 'C', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_6'], repertoireType: 'PHONEMIC', title: 'C (Forte /k/)', desc: 'Conjunto 7 • Oclusiva velar surda /k/ antes de A, O, U.' },
-    { id: 'FA_C_2', setNum: 7, letter: 'C', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1'], repertoireType: 'PHONEMIC', title: 'C (Brando /s/)', desc: 'Conjunto 7 • Fricativa surda /s/ antes de E, I.' },
-    { id: 'FA_G_1', setNum: 7, letter: 'G', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1'], repertoireType: 'PHONEMIC', title: 'G (Forte /g/)', desc: 'Conjunto 7 • Oclusiva velar sonora /g/ antes de A, O, U.' },
-    { id: 'FA_G_2', setNum: 7, letter: 'G', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_G_1'], repertoireType: 'PHONEMIC', title: 'G (Brando /ʒ/)', desc: 'Conjunto 7 • Fricativa sonora /ʒ/ antes de E, I.' },
-    { id: 'FA_Q_1', setNum: 7, letter: 'Q', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1'], repertoireType: 'PHONEMIC', title: 'Q (/k/)', desc: 'Conjunto 7 • Oclusiva velar /k/ em QU.' },
-    { id: 'FA_W_1', setNum: 7, letter: 'W', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_6'], repertoireType: 'PHONEMIC', title: 'W (/w/)', desc: 'Conjunto 7 • Aproximante labiovelar /w/.' },
-    { id: 'FA_CHK_7', setNum: 7, letter: 'C', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1', 'FA_G_1', 'FA_Q_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 7 (Domínio Total)', desc: 'Sondagem final de todos os 7 Conjuntos Fonêmicos.' }
+    { id: 'FA_K_1', setNum: 7, letter: 'K', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_6'], repertoireType: 'PHONEMIC', title: 'K • /k/', desc: 'Conjunto 7 • Oclusiva velar surda /k/.' },
+    { id: 'FA_C_1', setNum: 7, letter: 'C', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_6'], repertoireType: 'PHONEMIC', title: 'C • Forte', desc: 'Conjunto 7 • Oclusiva velar surda /k/ antes de A, O, U.' },
+    { id: 'FA_C_2', setNum: 7, letter: 'C', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1'], repertoireType: 'PHONEMIC', title: 'C • Brando', desc: 'Conjunto 7 • Fricativa surda /s/ antes de E, I.' },
+    { id: 'FA_G_1', setNum: 7, letter: 'G', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1'], repertoireType: 'PHONEMIC', title: 'G • Forte', desc: 'Conjunto 7 • Oclusiva velar sonora /g/ antes de A, O, U.' },
+    { id: 'FA_G_2', setNum: 7, letter: 'G', varIdx: '2', axis: 'EIXO_FONEMAS', prereqs: ['FA_G_1'], repertoireType: 'PHONEMIC', title: 'G • Brando', desc: 'Conjunto 7 • Fricativa sonora /ʒ/ antes de E, I.' },
+    { id: 'FA_Q_1', setNum: 7, letter: 'Q', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1'], repertoireType: 'PHONEMIC', title: 'Q • /k/', desc: 'Conjunto 7 • Oclusiva velar /k/ em QU.' },
+    { id: 'FA_W_1', setNum: 7, letter: 'W', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_CHK_6'], repertoireType: 'PHONEMIC', title: 'W • /w/', desc: 'Conjunto 7 • Aproximante labiovelar /w/.' },
+    { id: 'FA_CHK_7', setNum: 7, letter: 'C', varIdx: '1', axis: 'EIXO_FONEMAS', prereqs: ['FA_C_1', 'FA_G_1', 'FA_Q_1'], repertoireType: 'PHONEMIC', isCheckpoint: true, title: '★ Avaliar Conjunto 7', desc: 'Sondagem final de todos os 7 Conjuntos Fonêmicos.' }
 ];
 
-/* Slot estrutural reservado para as 5 mecânicas fonêmicas avançadas (Pacote 4) */
-const PHONEMIC_MANIPULATION_MODULES = [];
+/* ============================================================================
+   6.1 BANCOS DAS 5 MECÂNICAS FONÊMICAS (PACOTE 4 — v3.6.0)
+   ============================================================================ */
+const PHONEME_OMISSION_BANK = [
+    { baseWord: 'PATO',  removePhoneme: 'p', removeGrapheme: 'P', position: 'INITIAL', result: 'ATO',  distractors: ['PATO', 'TATO', 'MATO'], var: 1 },
+    { baseWord: 'BOLA',  removePhoneme: 'b', removeGrapheme: 'B', position: 'INITIAL', result: 'OLA',  distractors: ['BOLA', 'MOLA', 'COLA'], var: 1 },
+    { baseWord: 'FACA',  removePhoneme: 'f', removeGrapheme: 'F', position: 'INITIAL', result: 'ACA',  distractors: ['FACA', 'VACA', 'MACA'], var: 1 },
+    { baseWord: 'MAR',   removePhoneme: 'ɾ', removeGrapheme: 'R', position: 'FINAL',   result: 'MA',   distractors: ['MAR', 'PAR', 'LAR'],    var: 1 },
+    { baseWord: 'SOL',   removePhoneme: 'w', removeGrapheme: 'L', position: 'FINAL',   result: 'SO',   distractors: ['SOL', 'SAL', 'SUL'],    var: 1 },
+    { baseWord: 'LUA',   removePhoneme: 'l', removeGrapheme: 'L', position: 'INITIAL', result: 'UA',   distractors: ['LUA', 'RUA', 'SUA'],    var: 1 },
+    { baseWord: 'PORTA', removePhoneme: 'p', removeGrapheme: 'P', position: 'INITIAL', result: 'ORTA', distractors: ['PORTA', 'TORTA', 'CORTA'], var: 2 },
+    { baseWord: 'FLOR',  removePhoneme: 'f', removeGrapheme: 'F', position: 'INITIAL', result: 'LOR',  distractors: ['FLOR', 'DOR', 'COR'],   var: 2 },
+    { baseWord: 'MEL',   removePhoneme: 'w', removeGrapheme: 'L', position: 'FINAL',   result: 'ME',   distractors: ['MEL', 'MAL', 'MIL'],    var: 2 },
+    { baseWord: 'PAZ',   removePhoneme: 's', removeGrapheme: 'Z', position: 'FINAL',   result: 'PA',   distractors: ['PAZ', 'FAZ', 'GAZ'],    var: 2 },
+    { baseWord: 'CAMA',  removePhoneme: 'k', removeGrapheme: 'C', position: 'INITIAL', result: 'AMA',  distractors: ['CAMA', 'LAMA', 'FAMA'], var: 2 },
+    { baseWord: 'VELA',  removePhoneme: 'v', removeGrapheme: 'V', position: 'INITIAL', result: 'ELA',  distractors: ['VELA', 'TELA', 'MELA'], var: 2 }
+];
+
+const WORD_FORMER_CHAINS = [
+    { var: 1, base: 'PATO', target: 'MATO', slotIdx: 0, targetLetter: 'M', distractors: ['B', 'L', 'S'] },
+    { var: 1, base: 'MATO', target: 'GATO', slotIdx: 0, targetLetter: 'G', distractors: ['F', 'V', 'N'] },
+    { var: 1, base: 'GATO', target: 'RATO', slotIdx: 0, targetLetter: 'R', distractors: ['D', 'P', 'L'] },
+    { var: 1, base: 'BOLA', target: 'BOLO', slotIdx: 3, targetLetter: 'O', distractors: ['E', 'I', 'U'] },
+    { var: 1, base: 'BOLA', target: 'MOLA', slotIdx: 0, targetLetter: 'M', distractors: ['T', 'P', 'V'] },
+    { var: 1, base: 'MALA', target: 'FALA', slotIdx: 0, targetLetter: 'F', distractors: ['D', 'P', 'R'] },
+    { var: 2, base: 'FACA', target: 'VACA', slotIdx: 0, targetLetter: 'V', distractors: ['P', 'L', 'T'] },
+    { var: 2, base: 'LATA', target: 'PATA', slotIdx: 0, targetLetter: 'P', distractors: ['B', 'V', 'S'] },
+    { var: 2, base: 'PATO', target: 'POTE', slotIdx: 1, targetLetter: 'O', distractors: ['E', 'I', 'U'], fullReplace: false, overrideTarget: 'POTO' },
+    { var: 2, base: 'DADO', target: 'DEDO', slotIdx: 1, targetLetter: 'E', distractors: ['I', 'O', 'U'] },
+    { var: 2, base: 'BOTA', target: 'BOTE', slotIdx: 3, targetLetter: 'E', distractors: ['I', 'O', 'U'] },
+    { var: 2, base: 'VELA', target: 'TELA', slotIdx: 0, targetLetter: 'T', distractors: ['F', 'B', 'G'] }
+];
+
+// Garante coerência 1-grafema em todos os itens de WORD_FORMER_CHAINS
+WORD_FORMER_CHAINS.forEach(item => {
+    if (item.overrideTarget) {
+        item.target = item.overrideTarget;
+        delete item.overrideTarget;
+    }
+});
+
+const PHONEMIC_MANIPULATION_MODULES = ['E2_PHON_ID', 'E2_PHON_SYNTH', 'E2_ELKONIN', 'E2_PHON_OMIT', 'E2_WORD_FORMER'];
 
 /* ============================================================================
    7. SILABÁRIO CUMULATIVO — 4 GEARS COM BLOCOS E PIVÔS DE REVISÃO (EIXO 3)
@@ -919,12 +1000,12 @@ const SYLLABARY_CUMULATIVE_WORDS = {
 };
 
 const SYLLABARY_PIVOTS = {
-    'SIL_G1_P1': { id: 'SIL_G1_P1', gear: 'GEAR_1', title: 'Pivô 1 (Bloco 1A)', desc: 'Revisão cumulativa das famílias T, L, M, F, B e R.', members: ['T', 'L', 'M', 'F', 'B', 'R'], axis: 'EIXO_SILABAS', prereqs: ['T', 'L', 'M', 'F', 'B', 'R'], repertoireType: 'RECOMBINATIVE' },
-    'SIL_G1_P2': { id: 'SIL_G1_P2', gear: 'GEAR_1', title: 'Pivô 2 (Bloco 1B)', desc: 'Revisão cumulativa das famílias P, N, V, S, D e J.', members: ['P', 'N', 'V', 'S', 'D', 'J'], axis: 'EIXO_SILABAS', prereqs: ['P', 'N', 'V', 'S', 'D', 'J'], repertoireType: 'RECOMBINATIVE' },
+    'SIL_G1_P1': { id: 'SIL_G1_P1', gear: 'GEAR_1', title: 'Pivô 1 • Bloco 1A', desc: 'Revisão cumulativa das famílias T, L, M, F, B e R.', members: ['T', 'L', 'M', 'F', 'B', 'R'], axis: 'EIXO_SILABAS', prereqs: ['T', 'L', 'M', 'F', 'B', 'R'], repertoireType: 'RECOMBINATIVE' },
+    'SIL_G1_P2': { id: 'SIL_G1_P2', gear: 'GEAR_1', title: 'Pivô 2 • Bloco 1B', desc: 'Revisão cumulativa das famílias P, N, V, S, D e J.', members: ['P', 'N', 'V', 'S', 'D', 'J'], axis: 'EIXO_SILABAS', prereqs: ['P', 'N', 'V', 'S', 'D', 'J'], repertoireType: 'RECOMBINATIVE' },
     'SIL_G1_PF': { id: 'SIL_G1_PF', gear: 'GEAR_1', title: 'Pivô Final CV', desc: 'Revisão geral de todas as famílias CV da Gear 1.', members: ['T', 'L', 'M', 'F', 'B', 'R', 'P', 'N', 'V', 'S', 'D', 'J', 'X', 'Z', 'C', 'G', 'Q'], axis: 'EIXO_SILABAS', prereqs: ['SIL_G1_P1', 'SIL_G1_P2'], repertoireType: 'RECOMBINATIVE' },
-    'SIL_G2_PF': { id: 'SIL_G2_PF', gear: 'GEAR_2', title: 'Pivô Final Gear 2 (R/L)', desc: 'Revisão cumulativa de palavras CVC travadas em R e L.', members: ['T', 'M', 'B', 'P', 'R', 'F', 'C', 'G', 'D', 'S', 'J', 'L'], axis: 'EIXO_SILABAS', prereqs: ['R', 'L'], repertoireType: 'RECOMBINATIVE' },
-    'SIL_G3_PF': { id: 'SIL_G3_PF', gear: 'GEAR_3', title: 'Pivô Final Gear 3 (M/N/S)', desc: 'Revisão cumulativa de palavras CVC travadas em M, N e S.', members: ['T', 'B', 'P', 'M', 'L', 'F', 'D', 'N', 'C', 'G', 'V', 'R', 'J', 'S'], axis: 'EIXO_SILABAS', prereqs: ['M', 'N', 'S'], repertoireType: 'RECOMBINATIVE' },
-    'SIL_G4_PF': { id: 'SIL_G4_PF', gear: 'GEAR_4', title: 'Pivô Final Gear 4 (CCV)', desc: 'Revisão cumulativa de grupos consonantais CCV/CCVC com R e L.', members: ['T', 'P', 'B', 'R', 'F', 'C', 'G', 'D', 'V', 'L'], axis: 'EIXO_SILABAS', prereqs: ['R', 'L'], repertoireType: 'RECOMBINATIVE' }
+    'SIL_G2_PF': { id: 'SIL_G2_PF', gear: 'GEAR_2', title: 'Pivô Final Gear 2', desc: 'Revisão cumulativa de palavras CVC travadas em R e L.', members: ['T', 'M', 'B', 'P', 'R', 'F', 'C', 'G', 'D', 'S', 'J', 'L'], axis: 'EIXO_SILABAS', prereqs: ['R', 'L'], repertoireType: 'RECOMBINATIVE' },
+    'SIL_G3_PF': { id: 'SIL_G3_PF', gear: 'GEAR_3', title: 'Pivô Final Gear 3', desc: 'Revisão cumulativa de palavras CVC travadas em M, N e S.', members: ['T', 'B', 'P', 'M', 'L', 'F', 'D', 'N', 'C', 'G', 'V', 'R', 'J', 'S'], axis: 'EIXO_SILABAS', prereqs: ['M', 'N', 'S'], repertoireType: 'RECOMBINATIVE' },
+    'SIL_G4_PF': { id: 'SIL_G4_PF', gear: 'GEAR_4', title: 'Pivô Final Gear 4', desc: 'Revisão cumulativa de grupos consonantais CCV/CCVC com R e L.', members: ['T', 'P', 'B', 'R', 'F', 'C', 'G', 'D', 'V', 'L'], axis: 'EIXO_SILABAS', prereqs: ['R', 'L'], repertoireType: 'RECOMBINATIVE' }
 };
 
 const SYLLABARY_GEARS = {
@@ -933,7 +1014,7 @@ const SYLLABARY_GEARS = {
         shortLabel: 'Gear 1',
         shortTag: 'CV • CVV',
         title: 'Gear 1 — Sílabas CV Canônicas',
-        desc: 'Bloco 1A (T–R) → Pivô 1 → Bloco 1B (P–J) → Pivô 2 → Bloco 1C (X–Q) → Pivô Final CV.',
+        desc: 'Bloco 1A → Pivô 1 → Bloco 1B → Pivô 2 → Bloco 1C → Pivô Final CV.',
         order: ['VOGAIS', 'ENCONTROS', 'T', 'L', 'M', 'F', 'B', 'R', 'SIL_G1_P1', 'P', 'N', 'V', 'S', 'D', 'J', 'SIL_G1_P2', 'X', 'Z', 'C', 'G', 'Q', 'SIL_G1_PF'],
         pivots: ['SIL_G1_P1', 'SIL_G1_P2', 'SIL_G1_PF'],
         initialUnlocked: ['VOGAIS', 'ENCONTROS', 'T'],
@@ -943,7 +1024,7 @@ const SYLLABARY_GEARS = {
         id: 'GEAR_2',
         shortLabel: 'Gear 2',
         shortTag: 'CVC • R / L',
-        title: 'Gear 2 — Coda Líquida (R e L)',
+        title: 'Gear 2 — Coda Líquida R e L',
         desc: 'Sílabas e vocábulos CVC travadas em R e L + Pivô Gear 2.',
         order: ['T', 'M', 'B', 'P', 'R', 'F', 'C', 'G', 'D', 'S', 'J', 'L', 'SIL_G2_PF'],
         pivots: ['R', 'L', 'SIL_G2_PF'],
@@ -967,7 +1048,7 @@ const SYLLABARY_GEARS = {
         id: 'GEAR_3',
         shortLabel: 'Gear 3',
         shortTag: 'CVC • M/N / S',
-        title: 'Gear 3 — Coda Nasal e Sibilante (M/N/S)',
+        title: 'Gear 3 — Coda Nasal e Sibilante',
         desc: 'Sílabas e vocábulos CVC travadas em M, N e S + Pivô Gear 3.',
         order: ['T', 'B', 'P', 'M', 'L', 'F', 'D', 'N', 'C', 'G', 'V', 'R', 'J', 'S', 'SIL_G3_PF'],
         pivots: ['M', 'N', 'S', 'SIL_G3_PF'],
@@ -993,8 +1074,8 @@ const SYLLABARY_GEARS = {
         id: 'GEAR_4',
         shortLabel: 'Gear 4',
         shortTag: 'CCV • CCVC',
-        title: 'Gear 4 — Encontros Consonantais (CCV/CCVC)',
-        desc: 'Grupos consonantais com R e L (BR–PL) + Pivô Gear 4.',
+        title: 'Gear 4 — Encontros Consonantais',
+        desc: 'Grupos consonantais com R e L + Pivô Gear 4.',
         order: ['T', 'P', 'B', 'R', 'F', 'C', 'G', 'D', 'V', 'L', 'SIL_G4_PF'],
         pivots: ['R', 'L', 'SIL_G4_PF'],
         initialUnlocked: ['T'],
@@ -1017,86 +1098,76 @@ const SYLLABARY_GEARS = {
    8. PALAVRÁRIO (8 GAVETAS LEXICAIS — EIXO 4: PALAVRAS & EQUIVALÊNCIA)
    ============================================================================ */
 const PALAVRARIO_DRAWERS = [
-    { id: 'PAL_1', code: 'GAVETA 1', axis: 'EIXO_PALAVRAS', prereqs: ['E1_6'], repertoireType: 'COMPREHENSION', title: 'Dissílabas CV (Bloco 1A)', desc: 'Palavras dissílabas regulares formadas por T, L, M, F, B, R.', variations: { 1: ['TATU', 'LATA', 'MALA', 'FACA', 'BOLA', 'RATO'], 2: ['TELA', 'MOLA', 'FOCA', 'BOLO', 'BOTA', 'RODA'] } },
-    { id: 'PAL_2', code: 'GAVETA 2', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_1'], repertoireType: 'COMPREHENSION', title: 'Dissílabas CV (Blocos 1B/1C)', desc: 'Palavras dissílabas regulares com P, N, V, S, D, J, C, G.', variations: { 1: ['PATO', 'VACA', 'SAPO', 'DADO', 'CAMA', 'GATO'], 2: ['PIPA', 'LUVA', 'SUCO', 'DEDO', 'COPO', 'GALO'] } },
+    { id: 'PAL_1', code: 'GAVETA 1', axis: 'EIXO_PALAVRAS', prereqs: ['E1_6'], repertoireType: 'COMPREHENSION', title: 'Dissílabas CV • Bloco 1A', desc: 'Palavras dissílabas regulares formadas por T, L, M, F, B, R.', variations: { 1: ['TATU', 'LATA', 'MALA', 'FACA', 'BOLA', 'RATO'], 2: ['TELA', 'MOLA', 'FOCA', 'BOLO', 'BOTA', 'RODA'] } },
+    { id: 'PAL_2', code: 'GAVETA 2', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_1'], repertoireType: 'COMPREHENSION', title: 'Dissílabas CV • Blocos 1B/1C', desc: 'Palavras dissílabas regulares com P, N, V, S, D, J, C, G.', variations: { 1: ['PATO', 'VACA', 'SAPO', 'DADO', 'CAMA', 'GATO'], 2: ['PIPA', 'LUVA', 'SUCO', 'DEDO', 'COPO', 'GALO'] } },
     { id: 'PAL_3', code: 'GAVETA 3', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_2'], repertoireType: 'COMPREHENSION', title: 'Trissílabas Simples', desc: 'Palavras de 3 sílabas abertas controladas por extensão.', variations: { 1: ['TOMATE', 'PANELA', 'CAVALO', 'MACACO', 'SAPATO', 'BONECA'], 2: ['JANELA', 'TAPETE', 'BATATA', 'SALADA', 'CANECA', 'TUCANO'] } },
     { id: 'PAL_4', code: 'GAVETA 4', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_3'], repertoireType: 'COMPREHENSION', title: 'Encontros Vocálicos e Nasais', desc: 'Vocábulos com ditongos orais e vogais ou ditongos nasais.', variations: { 1: ['MÃO', 'PÃO', 'LEÃO', 'AVIÃO', 'VIOLÃO', 'LIMÃO'], 2: ['MEIA', 'TEIA', 'LEITE', 'CAIXA', 'PEIXE', 'MELÃO'] } },
-    { id: 'PAL_5', code: 'GAVETA 5', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_3'], repertoireType: 'COMPREHENSION', title: 'Sílabas Travadas (CVC)', desc: 'Palavras com coda silábica em R, S, L, M, N.', variations: { 1: ['PORTA', 'BARCO', 'GARFO', 'URSO', 'SOL', 'PASTA'], 2: ['ESCOVA', 'FORMIGA', 'TAMBOR', 'PENTE', 'PONTE', 'NUVEM'] } },
-    { id: 'PAL_6', code: 'GAVETA 6', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_5'], repertoireType: 'COMPREHENSION', title: 'Encontros Consonantais (CCV)', desc: 'Sílabas complexas com grupos consonantais em R e L.', variations: { 1: ['PRATO', 'BRUXA', 'LIVRO', 'PLANTA', 'BLUSA', 'ZEBRA'], 2: ['TREM', 'TRATOR', 'TIGRE', 'COBRA', 'FLOR', 'FLAUTA'] } },
+    { id: 'PAL_5', code: 'GAVETA 5', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_3'], repertoireType: 'COMPREHENSION', title: 'Sílabas Travadas CVC', desc: 'Palavras com coda silábica em R, S, L, M, N.', variations: { 1: ['PORTA', 'BARCO', 'GARFO', 'URSO', 'SOL', 'PASTA'], 2: ['ESCOVA', 'FORMIGA', 'TAMBOR', 'PENTE', 'PONTE', 'NUVEM'] } },
+    { id: 'PAL_6', code: 'GAVETA 6', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_5'], repertoireType: 'COMPREHENSION', title: 'Encontros Consonantais CCV', desc: 'Sílabas complexas com grupos consonantais em R e L.', variations: { 1: ['PRATO', 'BRUXA', 'LIVRO', 'PLANTA', 'BLUSA', 'ZEBRA'], 2: ['TREM', 'TRATOR', 'TIGRE', 'COBRA', 'FLOR', 'FLAUTA'] } },
     { id: 'PAL_7', code: 'GAVETA 7', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_4'], repertoireType: 'COMPREHENSION', title: 'Dígrafos', desc: 'Palavras com CH, LH, NH, RR, SS, QU e GU.', variations: { 1: ['CHAVE', 'ABELHA', 'NINHO', 'CARRO', 'OSSO', 'QUEIJO'], 2: ['CHUVA', 'MILHO', 'GALINHA', 'VASSOURA', 'PÁSSARO', 'FOGUETE'] } },
     { id: 'PAL_8', code: 'GAVETA 8', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_7'], repertoireType: 'COMPREHENSION', title: 'Irregulares e Contextuais', desc: 'Casos de CE/CI, GE/GI, Ç, S com som de Z e valores do X.', variations: { 1: ['MAÇÃ', 'LAÇO', 'GELO', 'GIRAFA', 'XÍCARA', 'CASA'], 2: ['DOCE', 'CEBOLA', 'RELÓGIO', 'PEIXE', 'TÁXI', 'ROSA'] } }
 ];
 
 /* ============================================================================
-   9. MATRIZ COMPLETA DE MÓDULOS POR EIXO FUNCIONAL (SEM N1-N5 E SEM PORTAIS)
-   Propriedades obrigatórias: axis, prereqs, repertoireType, sectionGroup
+   9. MATRIZ COMPLETA DE MÓDULOS POR EIXO FUNCIONAL (COM 5 NOVAS FONÊMICAS)
    ============================================================================ */
 const EIDOS_MODULES = [
     // EIXO 1 — BASE & REQUISITOS
     { id: 'E1_1', code: '1.1', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: [], repertoireType: 'VISUAL_REC', title: 'Rastreio Visual', desc: 'Leitura direcional da esquerda para a direita com ponto verde inicial e quadrado vermelho final.', engine: 'DTT', subType: 'TRACKING' },
-    { id: 'E1_2', code: '1.2', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: [], repertoireType: 'VISUAL_REC', title: 'Discriminação de Símbolos', desc: 'Diferenciar letras (A, B, E, M, P, S) de números e símbolos gráficos.', engine: 'MTS', subType: 'SYM_DISC' },
-    { id: 'E1_3', code: '1.3', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: ['E1_2'], repertoireType: 'VISUAL_REC', title: 'Orientação Espacial', desc: 'Discriminação fina de grafemas espelhados (b, d, p, q, E, S) preservando caixa exata.', engine: 'MTS', subType: 'MIRROR_GRAPH' },
+    { id: 'E1_2', code: '1.2', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: [], repertoireType: 'VISUAL_REC', title: 'Discriminação de Símbolos', desc: 'Diferenciar letras de números e símbolos gráficos.', engine: 'MTS', subType: 'SYM_DISC' },
+    { id: 'E1_3', code: '1.3', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: ['E1_2'], repertoireType: 'VISUAL_REC', title: 'Orientação Espacial', desc: 'Discriminação fina de grafemas espelhados preservando caixa exata.', engine: 'MTS', subType: 'MIRROR_GRAPH' },
     { id: 'E1_4', code: '1.4', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: ['E1_2'], repertoireType: 'VISUAL_REC', title: 'Vogais Puras', desc: 'Identidade visual, discriminação auditiva e leitura de A, E, I, O, U.', engine: 'MTS', subType: 'VOWELS_PURE' },
-    { id: 'E1_5', code: '1.5', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['E1_1'], repertoireType: 'VISUAL_REC', title: 'Identidade de Palavras', desc: 'Pareamento visual simples (1x3) e multimodelo (3x3) de dissílabas e trissílabas.', engine: 'MULTIMTS', subType: 'WORD_IDENT_MM' },
+    { id: 'E1_5', code: '1.5', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['E1_1'], repertoireType: 'VISUAL_REC', title: 'Identidade de Palavras', desc: 'Pareamento visual simples e multimodelo de dissílabas e trissílabas.', engine: 'MULTIMTS', subType: 'WORD_IDENT_MM' },
     { id: 'EX_VC', code: '1.6', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['E1_4'], repertoireType: 'VISUAL_REC', title: 'Vogal vs. Consoante', desc: 'Classificação visual e auditiva entre vogais e consoantes.', engine: 'MTS', subType: 'CLASS_VC' },
     { id: 'EX_CLASS_SP', code: '1.7', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['E1_5'], repertoireType: 'VISUAL_REC', title: 'Sílaba vs. Palavra', desc: 'Classificação estrutural entre sílabas isoladas e palavras inteiras.', engine: 'MTS', subType: 'CLASS_SP' },
     { id: 'EX_TOTAL_MM', code: '1.8', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['EX_VC', 'EX_CLASS_SP'], repertoireType: 'VISUAL_REC', title: 'Estrutura Total 4×4', desc: 'Classificação simultânea de Vogal, Consoante, Sílaba e Palavra.', engine: 'MULTIMTS', subType: 'CLASS_TOTAL_MM' },
 
-    // EIXO 2 — SONS & FONEMAS (Consciência Fonológica; Alfabeto Fonológico renderizado a partir de PHONOLOGICAL_ALPHABET_MODULES)
+    // EIXO 2 — SONS & FONEMAS (Consciência Fonológica + 5 Mecânicas Fonêmicas do Pacote 4)
     { id: 'EX_SYL_COUNT', code: '2.1', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: [], repertoireType: 'PHONEMIC', title: 'Segmentação Silábica', desc: 'Contagem rítmica do número de sílabas em palavras ditadas.', engine: 'DTT', subType: 'SYL_COUNT' },
     { id: 'EX_RHYME', code: '2.2', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: [], repertoireType: 'PHONEMIC', title: 'Rimas', desc: 'Identificar figuras cujos nomes terminam com o mesmo som.', engine: 'MTS', subType: 'RHYME' },
     { id: 'EX_ALLIT', code: '2.3', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: ['EX_RHYME'], repertoireType: 'PHONEMIC', title: 'Aliteração', desc: 'Identificar figuras cujos nomes começam com a mesma sílaba.', engine: 'MTS', subType: 'ALLITERATION' },
     { id: 'EX_MIN_PAIRS', code: '2.4', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: ['FA_CHK_3'], repertoireType: 'PHONEMIC', title: 'Pares Mínimos', desc: 'Discriminação auditiva fina entre F/V, P/B, T/D e C/G.', engine: 'MTS', subType: 'MIN_PAIRS' },
+    { id: 'E2_PHON_ID', code: '2.5', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonêmica', prereqs: ['FA_CHK_1'], repertoireType: 'PHONEMIC', title: 'Fonema Inicial e Final', desc: 'Ouvir o fonema isolado e selecionar a figura que começa ou termina com esse som.', engine: 'MTS', subType: 'PHON_ID' },
+    { id: 'E2_PHON_SYNTH', code: '2.6', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonêmica', prereqs: ['E2_PHON_ID'], repertoireType: 'PHONEMIC', title: 'Síntese Fonêmica', desc: 'Ouvir os fonemas pausadamente e selecionar a figura ou palavra resultante.', engine: 'MTS', subType: 'PHON_SYNTH' },
+    { id: 'E2_ELKONIN', code: '2.7', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonêmica', prereqs: ['E2_PHON_SYNTH'], repertoireType: 'PHONEMIC', title: 'Caixas de Elkonin', desc: 'Contagem de fonemas com fichas coloridas seguida de encaixe dos grafemas.', engine: 'CRMTS', subType: 'ELKONIN_BOXES' },
+    { id: 'E2_PHON_OMIT', code: '2.8', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonêmica', prereqs: ['E2_ELKONIN'], repertoireType: 'PHONEMIC', title: 'Omissão Fonêmica', desc: 'Excluir o fonema inicial ou final indicado e identificar a nova palavra.', engine: 'MTS', subType: 'PHON_OMISSION' },
+    { id: 'E2_WORD_FORMER', code: '2.9', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonêmica', prereqs: ['E2_PHON_OMIT'], repertoireType: 'PHONEMIC', title: 'Formador de Palavras', desc: 'Trocar um único grafema de uma palavra-base para formar e ler novas palavras.', engine: 'CRMTS', subType: 'WORD_FORMER' },
 
     // EIXO 3 — SÍLABAS (4 GEARS)
-    { id: 'E2_1', code: '3.1', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E1_4'], repertoireType: 'DECODING', title: 'Encontros Vocálicos', desc: 'Fusão e leitura dos ditongos orais e nasais (AI, EI, OI, UI, AU, EU, OU, ÃO).', engine: 'MTS', subType: 'VOCAL_ENCOUNTERS' },
-    { id: 'E2_2', code: '3.2', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E1_4', 'FA_CHK_3'], repertoireType: 'DECODING', title: 'Fusão: Contínuas', desc: 'Slide silábico progressivo com consoantes contínuas (F, M, L, S, V, N) + vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
-    { id: 'E2_3', code: '3.3', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E2_2'], repertoireType: 'DECODING', title: 'Fusão: Oclusivas', desc: 'Slide silábico progressivo com consoantes oclusivas (P, B, T, D, C, G) + vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
+    { id: 'E2_1', code: '3.1', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E1_4'], repertoireType: 'DECODING', title: 'Encontros Vocálicos', desc: 'Fusão e leitura dos ditongos orais e nasais.', engine: 'MTS', subType: 'VOCAL_ENCOUNTERS' },
+    { id: 'E2_2', code: '3.2', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E1_4', 'FA_CHK_3'], repertoireType: 'DECODING', title: 'Fusão: Contínuas', desc: 'Slide silábico progressivo com consoantes contínuas e vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
+    { id: 'E2_3', code: '3.3', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E2_2'], repertoireType: 'DECODING', title: 'Fusão: Oclusivas', desc: 'Slide silábico progressivo com consoantes oclusivas e vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
     { id: 'E2_4', code: '3.4', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E2_2'], repertoireType: 'DECODING', title: 'Reconhecimento CV', desc: 'Identificação visual, discriminação auditiva e leitura de sílabas simples CV.', engine: 'MTS', subType: 'SYL_RECOG_CV' },
-    { id: 'E3_6', code: '3.5', axis: 'EIXO_SILABAS', sectionGroup: 'Generalização Recombinativa', prereqs: ['SIL_G1_P1'], repertoireType: 'RECOMBINATIVE', title: 'Leitura Recombinativa', desc: 'Leitura oral de palavras novas recombinadas a partir de sílabas já consolidadas.', engine: 'DTT', subType: 'RECOMB_STT' },
+    { id: 'E3_6', code: '3.5', axis: 'EIXO_SILABAS', sectionGroup: 'Generalização Recombinativa', prereqs: ['SIL_G1_P1'], repertoireType: 'RECOMBINATIVE', title: 'Leitura Recombinativa', desc: 'Leitura oral de palavras novas recombinadas a partir de sílabas consolidadas.', engine: 'DTT', subType: 'RECOMB_STT' },
 
     // EIXO 4 — PALAVRAS & EQUIVALÊNCIA
-    { id: 'E1_6', code: '4.1', axis: 'EIXO_PALAVRAS', sectionGroup: 'Equivalência e Compreensão Inicial', prereqs: ['E1_5'], repertoireType: 'COMPREHENSION', title: 'Leitura Rudimentar', desc: 'Treino composto (BC→C) e sondagem condicional de equivalência em 4 passos.', engine: 'MULTIMTS', subType: 'EQUIV_4STEPS_MM' },
+    { id: 'E1_6', code: '4.1', axis: 'EIXO_PALAVRAS', sectionGroup: 'Equivalência e Compreensão Inicial', prereqs: ['E1_5'], repertoireType: 'COMPREHENSION', title: 'Leitura Rudimentar', desc: 'Treino composto BC→C e sondagem condicional de equivalência em 4 passos.', engine: 'MULTIMTS', subType: 'EQUIV_4STEPS_MM' },
     { id: 'EX_FIG_WORD', code: '4.2', axis: 'EIXO_PALAVRAS', sectionGroup: 'Equivalência e Compreensão Inicial', prereqs: ['E1_6'], repertoireType: 'COMPREHENSION', title: 'Pareamento Figura-Palavra', desc: 'Pareamento horizontal entre figuras e palavras escritas.', engine: 'MULTIMTS', subType: 'FIG_WORD_MM' },
     { id: 'EX_SEM_CAT', code: '4.3', axis: 'EIXO_PALAVRAS', sectionGroup: 'Equivalência e Compreensão Inicial', prereqs: ['E1_6'], repertoireType: 'VOCAB_SEMANTIC', title: 'Categorização Semântica', desc: 'Agrupar palavras lidas conforme sua categoria semântica.', engine: 'MULTIMTS', subType: 'SEMANTIC_CAT_MM' },
-    { id: 'E3_1', code: '4.4', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção (CRMTS), Desmame e Tipografia', prereqs: ['E2_4'], repertoireType: 'DECODING', title: 'Construção por Sílabas', desc: 'Montagem ativa de palavras por sílabas móveis (CRMTS) seguida de leitura limpa.', engine: 'CRMTS', subType: 'SYL_WORD_BUILD' },
-    { id: 'E3_2', code: '4.5', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção (CRMTS), Desmame e Tipografia', prereqs: ['E3_1'], repertoireType: 'DECODING', title: 'Desmame de Cor', desc: 'Transferência de controle da palavra colorida para texto preto puro (Cor → Preto).', engine: 'MULTIMTS', subType: 'FADEOUT_COLOR_MM' },
-    { id: 'E3_3', code: '4.6', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção (CRMTS), Desmame e Tipografia', prereqs: ['E3_2'], repertoireType: 'VISUAL_REC', title: 'MAIÚSCULA ↔ minúscula', desc: 'Generalização de caixa tipográfica em pareamento horizontal.', engine: 'MULTIMTS', subType: 'CASE_GEN_MM' },
-    { id: 'EX_TYPO_GEN', code: '4.7', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção (CRMTS), Desmame e Tipografia', prereqs: ['E3_3'], repertoireType: 'VISUAL_REC', title: 'Generalização Tipográfica', desc: 'Transferência de controle entre Bastão Maiúscula, imprensa minúscula e Cursiva.', engine: 'MULTIMTS', subType: 'TYPO_GEN_MM' },
-    { id: 'E3_4', code: '4.8', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção (CRMTS), Desmame e Tipografia', prereqs: ['E3_1'], repertoireType: 'DECODING', title: 'Transcrição e Cópia', desc: 'Construção letra a letra (CRMTS) a partir do modelo visual impresso.', engine: 'CRMTS', subType: 'COPY_CRMTS' },
-    { id: 'E3_5', code: '4.9', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção (CRMTS), Desmame e Tipografia', prereqs: ['E3_4'], repertoireType: 'DECODING', title: 'Escrita sob Ditado', desc: 'Construção letra a letra (CRMTS) a partir do estímulo puramente auditivo.', engine: 'CRMTS', subType: 'DICT_CRMTS' },
-    { id: 'E4_1', code: '4.10', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_2'], repertoireType: 'DECODING', title: 'Regras de C e G', desc: 'Discriminação dos valores sonoros contextuais de CA/CO/CU vs. CE/CI e GA/GO/GU vs. GE/GI.', engine: 'MTS', subType: 'CG_ALL_SOUNDS', queryCriteria: { orthoFeatures: ['CONTEXTUAL_CG'] } },
+    { id: 'E3_1', code: '4.4', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E2_4'], repertoireType: 'DECODING', title: 'Construção por Sílabas', desc: 'Escada CRMTS com construção, leitura limpa, palavra inédita e pseudopalavra.', engine: 'CRMTS', subType: 'SYL_WORD_BUILD' },
+    { id: 'E3_2', code: '4.5', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_1'], repertoireType: 'DECODING', title: 'Desmame de Cor', desc: 'Transferência de controle da palavra colorida para texto preto puro.', engine: 'MULTIMTS', subType: 'FADEOUT_COLOR_MM' },
+    { id: 'E3_3', code: '4.6', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_2'], repertoireType: 'VISUAL_REC', title: 'MAIÚSCULA ↔ minúscula', desc: 'Generalização de caixa tipográfica em pareamento horizontal.', engine: 'MULTIMTS', subType: 'CASE_GEN_MM' },
+    { id: 'EX_TYPO_GEN', code: '4.7', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_3'], repertoireType: 'VISUAL_REC', title: 'Generalização Tipográfica', desc: 'Transferência entre Bastão Maiúscula, imprensa minúscula e Cursiva.', engine: 'MULTIMTS', subType: 'TYPO_GEN_MM' },
+    { id: 'E3_4', code: '4.8', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_1'], repertoireType: 'DECODING', title: 'Transcrição e Cópia', desc: 'Construção letra a letra a partir do modelo visual impresso.', engine: 'CRMTS', subType: 'COPY_CRMTS' },
+    { id: 'E3_5', code: '4.9', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_4'], repertoireType: 'DECODING', title: 'Escrita sob Ditado', desc: 'Construção letra a letra a partir do estímulo puramente auditivo.', engine: 'CRMTS', subType: 'DICT_CRMTS' },
+    { id: 'E4_1', code: '4.10', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_2'], repertoireType: 'DECODING', title: 'Regras de C e G', desc: 'Discriminação dos valores sonoros contextuais de C e G.', engine: 'MTS', subType: 'CG_ALL_SOUNDS', queryCriteria: { orthoFeatures: ['CONTEXTUAL_CG'] } },
     { id: 'E4_2', code: '4.11', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['E4_1'], repertoireType: 'DECODING', title: 'Grupos QU e GU', desc: 'Leitura e discriminação dos dígrafos e encontros com QU e GU.', engine: 'MTS', subType: 'QU_GU_SOUNDS' },
     { id: 'E4_3', code: '4.12', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_3'], repertoireType: 'DECODING', title: 'Dígrafos', desc: 'Domínio de CH, LH, NH, RR e SS em palavras concretas.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'DIGR', queryCriteria: { orthoFeatures: ['DIGRAFO_INSEP', 'DIGRAFO_SEP'], familiarityMax: 2 } },
-    { id: 'E4_4', code: '4.13', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['E4_1'], repertoireType: 'DECODING', title: 'Irregulares (Ç, S=Z, X)', desc: 'Leitura e compreensão de palavras com Ç, S intervocálico e valores do X.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'IRREG', queryCriteria: { orthoFeatures: ['CEDILHA', 'CONTEXTUAL_X', 'S_SONORO'], familiarityMax: 2 } },
-    { id: 'E4_5', code: '4.14', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_5'], repertoireType: 'DECODING', title: 'Sílabas Travadas (CVC)', desc: 'Ciclos completos de leitura e equivalência em palavras com coda R, L, S, M/N.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CVC', queryCriteria: { syllableStructure: ['CVC', 'CVVC'], familiarityMax: 2 } },
-    { id: 'E4_6', code: '4.15', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_6'], repertoireType: 'DECODING', title: 'Encontros Consonantais (CCV)', desc: 'Leitura e compreensão de palavras com grupos consonantais em R e L.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CCV', queryCriteria: { syllableStructure: ['CCV', 'CCVC'], familiarityMax: 2 } },
+    { id: 'E4_4', code: '4.13', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['E4_1'], repertoireType: 'DECODING', title: 'Irregulares • Ç, S=Z, X', desc: 'Leitura e compreensão de palavras com Ç, S intervocálico e valores do X.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'IRREG', queryCriteria: { orthoFeatures: ['CEDILHA', 'CONTEXTUAL_X', 'S_SONORO'], familiarityMax: 2 } },
+    { id: 'E4_5', code: '4.14', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_5'], repertoireType: 'DECODING', title: 'Sílabas Travadas CVC', desc: 'Ciclos completos de leitura e equivalência em palavras com coda R, L, S, M/N.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CVC', queryCriteria: { syllableStructure: ['CVC', 'CVVC'], familiarityMax: 2 } },
+    { id: 'E4_6', code: '4.15', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_6'], repertoireType: 'DECODING', title: 'Encontros Consonantais CCV', desc: 'Leitura e compreensão de palavras com grupos consonantais em R e L.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CCV', queryCriteria: { syllableStructure: ['CCV', 'CCVC'], familiarityMax: 2 } },
 
     // EIXO 5 — FRASES, FLUÊNCIA & SENTIDO
-    { id: 'E5_1', code: '5.1', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E3_2'], repertoireType: 'FLUENCY', title: 'Fluência (< 3s)', desc: 'Decodificação rápida sob controle de latência inferior a 3 segundos.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
-    { id: 'E5_2', code: '5.2', axis: 'EIXO_FRASES', sectionGroup: 'Sintaxe e Segmentação', prereqs: ['E3_4'], repertoireType: 'COMPREHENSION', title: 'Espaços na Frase', desc: 'Inserir espaços separando palavras aglutinadas em uma sentença.', engine: 'CRMTS', subType: 'WORD_SPACE' },
+    { id: 'E5_1', code: '5.1', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E3_2'], repertoireType: 'FLUENCY', title: 'Fluência • < 3s', desc: 'Decodificação rápida sob controle de latência inferior a 3 segundos.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
+    { id: 'E5_2', code: '5.2', axis: 'EIXO_FRASES', sectionGroup: 'Sintaxe e Segmentação', prereqs: ['E3_4'], repertoireType: 'COMPREHENSION', title: 'Segmentação Lexical', desc: 'Ciclo 1 com apoio visual e Ciclo 2 em frase aglutinada sem dica.', engine: 'CRMTS', subType: 'WORD_SPACE' },
     { id: 'E5_3', code: '5.3', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E5_1'], repertoireType: 'FLUENCY', title: 'Agrupamento Sintático', desc: 'Leitura prosódica de frases curtas com pausas naturais.', engine: 'DTT', subType: 'SYNTACTIC_GROUP' },
     { id: 'E5_4', code: '5.4', axis: 'EIXO_FRASES', sectionGroup: 'Sintaxe e Segmentação', prereqs: ['E5_2'], repertoireType: 'COMPREHENSION', title: 'Composição de Frases', desc: 'Montagem ordenada de frases ditadas com marcação de espaço.', engine: 'CRMTS', subType: 'SENTENCE_BUILD' },
-    { id: 'E5_5', code: '5.5', axis: 'EIXO_FRASES', sectionGroup: 'Compreensão Leitora', prereqs: ['E5_3'], repertoireType: 'COMPREHENSION', title: 'Compreensão (WH)', desc: 'Responder Quem, O quê e Onde a partir de sentenças lidas.', engine: 'MTS', subType: 'SYNTACTIC_WH' },
+    { id: 'E5_5', code: '5.5', axis: 'EIXO_FRASES', sectionGroup: 'Compreensão Leitora', prereqs: ['E5_3'], repertoireType: 'COMPREHENSION', title: 'Compreensão WH', desc: 'Responder Quem, O que fez, O quê e Onde em frases geradas dinamicamente.', engine: 'MTS', subType: 'SYNTACTIC_WH' },
     { id: 'E5_6', code: '5.6', axis: 'EIXO_FRASES', sectionGroup: 'Compreensão Leitora', prereqs: ['E5_5'], repertoireType: 'COMPREHENSION', title: 'Coerência e Narrativa', desc: 'Identificar palavra intrusa e ordenar sequência cronológica.', engine: 'CRMTS', subType: 'NARRATIVE_COHERENCE' }
 ];
 
 /* ============================================================================
-   10. GANCHO ESTRUTURAL PARA UNIDADES TEMÁTICAS (SALA DE AULA — PACOTE 6)
-   Schema documentado de cada unidade em THEMATIC_UNITS:
-   {
-     id: 'TU_ANIMAIS',
-     code: 'TEM.1',
-     axis: 'EIXO_OFICINA',
-     repertoireType: 'VOCAB_SEMANTIC',
-     title: 'Animais Domésticos e Selvagens',
-     desc: 'Vocabulário temático e categorização.',
-     bnccTag: 'EF01LP05',
-     categories: ['ANIMAL'],
-     subCategories: ['DOMESTICO', 'SELVAGEM'],
-     modes: ['EQUIVALENCIA', 'FONICA'],
-     words: [] // opcional ou resolvido via queryWordBank({ cat, subCat })
-   }
+   10. GANCHO ESTRUTURAL PARA UNIDADES TEMÁTICAS (PACOTE 6)
    ============================================================================ */
 const THEMATIC_UNITS = [];
 
@@ -1129,6 +1200,8 @@ const DEFAULT_MODULE_VARIATIONS = {
     'E2_2': { editable: true, min: 3, max: 12, variations: { 1: ['FA', 'MA', 'LA', 'SA', 'VA', 'NA'], 2: ['FE', 'MO', 'LU', 'SI', 'VO', 'NE'] } },
     'E2_3': { editable: true, min: 3, max: 12, variations: { 1: ['PA', 'BA', 'TA', 'DA', 'CA', 'GA'], 2: ['PO', 'BU', 'TE', 'DI', 'CO', 'GU'] } },
     'E2_4': { editable: true, min: 3, max: 12, variations: { 1: ['BA', 'LA', 'MA', 'PA', 'SA', 'TA'], 2: ['BO', 'LE', 'MI', 'PO', 'SU', 'TU'] } },
+    'E2_PHON_SYNTH': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'FACA', 'SAPO', 'MALA', 'PATO'], 2: ['VELA', 'DADO', 'RATO', 'VACA', 'BOLO', 'CAMA'] } },
+    'E2_ELKONIN': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'SAPO', 'MALA', 'PATO', 'FACA'], 2: ['CHAVE', 'NINHO', 'CARRO', 'OSSO', 'MILHO', 'FOLHA'] } },
     'E3_1': { editable: true, min: 3, max: 12, variations: { 1: ['BO-LA', 'MA-LA', 'GA-TO', 'SA-PO', 'PA-TO', 'FA-CA'], 2: ['CA-MA', 'BO-LO', 'VE-LA', 'DA-DO', 'RA-TO', 'VA-CA'] } },
     'E3_2': { editable: true, min: 3, max: 12, variations: { 1: ['BO-LA', 'MA-LA', 'SA-PO', 'GA-TO', 'FA-CA', 'PA-TO'], 2: ['CA-MA', 'BO-LO', 'DA-DO', 'RA-TO', 'VE-LA', 'VA-CA'] } },
     'E3_3': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'SAPO', 'MALA', 'FACA', 'PATO'], 2: ['CAMA', 'BOLO', 'DADO', 'RATO', 'VELA', 'VACA'] } },
@@ -1152,7 +1225,7 @@ const DEFAULT_MODULE_VARIATIONS = {
 };
 
 /* ============================================================================
-   12. BANCOS AUXILIARES (RIMAS, ALITERAÇÃO, PARES MÍNIMOS, NARRATIVAS E WH)
+   12. BANCOS AUXILIARES & MOTOR GERADOR SINTÁTICO COMBINATÓRIO (v3.6.0)
    ============================================================================ */
 const RHYME_VARIATIONS = {
     1: [
@@ -1225,15 +1298,177 @@ const NARRATIVES_DB = [
     }
 ];
 
-function generateLogicalSentenceTrial() {
-    const scenarios = [
-        { sentence: 'O menino comeu o bolo na cozinha.', question: 'O que o menino comeu?', correct: 'O BOLO', distractors: ['A BOLA', 'O SAPATO', 'A MALA'] },
-        { sentence: 'A menina chutou a bola no parque.', question: 'Onde a menina chutou a bola?', correct: 'NO PARQUE', distractors: ['NA CAMA', 'NO LAGO', 'NO TETO'] },
-        { sentence: 'O gato bebeu o leite na sala.', question: 'Quem bebeu o leite?', correct: 'O GATO', distractors: ['O SAPO', 'O PATO', 'A VACA'] },
-        { sentence: 'O pato nadou no lago azul.', question: 'Onde o pato nadou?', correct: 'NO LAGO', distractors: ['NA MESA', 'NA CAIXA', 'NO SOFÁ'] },
-        { sentence: 'O sapo pulou na folha verde.', question: 'Quem pulou na folha?', correct: 'O SAPO', distractors: ['O LOBO', 'O RATO', 'O GALO'] }
-    ];
-    return scenarios[Math.floor(Math.random() * scenarios.length)];
+/* MATRIZ SINTÁTICO-SEMÂNTICA PARA GERAÇÃO DINÂMICA DE FRASES E PERGUNTAS WH */
+const SYNTACTIC_MATRIX = {
+    subjects: [
+        { word: 'menino',   gender: 'M', num: 'S', tags: ['HUMANO', 'TERRESTRE'] },
+        { word: 'menina',   gender: 'F', num: 'S', tags: ['HUMANO', 'TERRESTRE'] },
+        { word: 'tia',      gender: 'F', num: 'S', tags: ['HUMANO', 'TERRESTRE'] },
+        { word: 'tio',      gender: 'M', num: 'S', tags: ['HUMANO', 'TERRESTRE'] },
+        { word: 'gato',     gender: 'M', num: 'S', tags: ['ANIMAL', 'TERRESTRE'] },
+        { word: 'cachorro', gender: 'M', num: 'S', tags: ['ANIMAL', 'TERRESTRE'] },
+        { word: 'macaco',   gender: 'M', num: 'S', tags: ['ANIMAL', 'TERRESTRE'] },
+        { word: 'pato',     gender: 'M', num: 'S', tags: ['ANIMAL', 'AQUATICO', 'TERRESTRE'] },
+        { word: 'sapo',     gender: 'M', num: 'S', tags: ['ANIMAL', 'AQUATICO', 'TERRESTRE'] },
+        { word: 'vaca',     gender: 'F', num: 'S', tags: ['ANIMAL', 'TERRESTRE'] }
+    ],
+    verbs: [
+        { past: 'comeu',   actionLabel: 'COMEU',   reqSubject: ['HUMANO', 'ANIMAL'], reqObject: ['COMESTIVEL_SOLIDO'], reqLocative: ['INTERIOR', 'EXTERIOR'] },
+        { past: 'bebeu',   actionLabel: 'BEBEU',   reqSubject: ['HUMANO', 'ANIMAL'], reqObject: ['LIQUIDO'],           reqLocative: ['INTERIOR', 'EXTERIOR'] },
+        { past: 'chutou',  actionLabel: 'CHUTOU',  reqSubject: ['HUMANO'],           reqObject: ['BRINQUEDO_CHUTAVEL'],reqLocative: ['EXTERIOR'] },
+        { past: 'guardou', actionLabel: 'GUARDOU', reqSubject: ['HUMANO'],           reqObject: ['OBJETO_PEQUENO'],    reqLocative: ['INTERIOR'] },
+        { past: 'achou',   actionLabel: 'ACHOU',   reqSubject: ['HUMANO', 'ANIMAL'], reqObject: ['OBJETO_PEQUENO', 'COMESTIVEL_SOLIDO'], reqLocative: ['INTERIOR', 'EXTERIOR'] },
+        { past: 'nadou',   actionLabel: 'NADOU',   reqSubject: ['AQUATICO', 'HUMANO'], reqObject: null,                reqLocative: ['AQUATICO'] },
+        { past: 'pulou',   actionLabel: 'PULOU',   reqSubject: ['TERRESTRE'],        reqObject: null,                  reqLocative: ['EXTERIOR', 'AQUATICO'] }
+    ],
+    objects: [
+        { word: 'bolo',    gender: 'M', tags: ['COMESTIVEL_SOLIDO'] },
+        { word: 'banana',  gender: 'F', tags: ['COMESTIVEL_SOLIDO'] },
+        { word: 'pão',     gender: 'M', tags: ['COMESTIVEL_SOLIDO'] },
+        { word: 'tomate',  gender: 'M', tags: ['COMESTIVEL_SOLIDO'] },
+        { word: 'queijo',  gender: 'M', tags: ['COMESTIVEL_SOLIDO'] },
+        { word: 'leite',   gender: 'M', tags: ['LIQUIDO'] },
+        { word: 'suco',    gender: 'M', tags: ['LIQUIDO'] },
+        { word: 'água',    gender: 'F', tags: ['LIQUIDO'] },
+        { word: 'bola',    gender: 'F', tags: ['BRINQUEDO_CHUTAVEL'] },
+        { word: 'peteca',  gender: 'F', tags: ['BRINQUEDO_CHUTAVEL', 'OBJETO_PEQUENO'] },
+        { word: 'dado',    gender: 'M', tags: ['OBJETO_PEQUENO'] },
+        { word: 'chave',   gender: 'F', tags: ['OBJETO_PEQUENO'] },
+        { word: 'fita',    gender: 'F', tags: ['OBJETO_PEQUENO'] },
+        { word: 'boneca',  gender: 'F', tags: ['OBJETO_PEQUENO'] }
+    ],
+    locatives: [
+        { phrase: 'na cozinha', tags: ['INTERIOR'] },
+        { phrase: 'na sala',    tags: ['INTERIOR'] },
+        { phrase: 'na escola',  tags: ['INTERIOR'] },
+        { phrase: 'no quarto',  tags: ['INTERIOR'] },
+        { phrase: 'no parque',  tags: ['EXTERIOR'] },
+        { phrase: 'no jardim',  tags: ['EXTERIOR'] },
+        { phrase: 'no campo',   tags: ['EXTERIOR'] },
+        { phrase: 'no lago',    tags: ['AQUATICO'] },
+        { phrase: 'no rio',     tags: ['AQUATICO'] },
+        { phrase: 'na piscina', tags: ['AQUATICO'] }
+    ]
+};
+
+function generateLogicalSentenceTrial(forceTargetWord = null) {
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const art = (item) => (item.gender === 'F' ? 'a' : 'o');
+    const npUpper = (item) => `${art(item).toUpperCase()} ${item.word.toUpperCase()}`;
+
+    let chosenObj = null;
+    let chosenVerb = null;
+    let chosenSubj = null;
+
+    if (forceTargetWord) {
+        const cleanW = String(forceTargetWord).trim().toLowerCase();
+        const objMatch = SYNTACTIC_MATRIX.objects.find(o => o.word === cleanW);
+        const subjMatch = SYNTACTIC_MATRIX.subjects.find(s => s.word === cleanW);
+        if (objMatch) {
+            chosenObj = objMatch;
+            const compatVerbs = SYNTACTIC_MATRIX.verbs.filter(v => v.reqObject && v.reqObject.some(t => objMatch.tags.includes(t)));
+            chosenVerb = compatVerbs.length > 0 ? pick(compatVerbs) : SYNTACTIC_MATRIX.verbs[4];
+        } else if (subjMatch) {
+            chosenSubj = subjMatch;
+            const compatVerbs = SYNTACTIC_MATRIX.verbs.filter(v => v.reqSubject.some(t => subjMatch.tags.includes(t)));
+            chosenVerb = compatVerbs.length > 0 ? pick(compatVerbs) : SYNTACTIC_MATRIX.verbs[0];
+        }
+    }
+
+    if (!chosenVerb) chosenVerb = pick(SYNTACTIC_MATRIX.verbs);
+
+    if (!chosenSubj) {
+        const compatSubjs = SYNTACTIC_MATRIX.subjects.filter(s => chosenVerb.reqSubject.some(t => s.tags.includes(t)));
+        chosenSubj = pick(compatSubjs.length > 0 ? compatSubjs : SYNTACTIC_MATRIX.subjects);
+    }
+
+    if (chosenVerb.reqObject && !chosenObj) {
+        const compatObjs = SYNTACTIC_MATRIX.objects.filter(o => chosenVerb.reqObject.some(t => o.tags.includes(t)));
+        chosenObj = pick(compatObjs.length > 0 ? compatObjs : SYNTACTIC_MATRIX.objects);
+    }
+
+    const compatLocs = SYNTACTIC_MATRIX.locatives.filter(l => chosenVerb.reqLocative.some(t => l.tags.includes(t)));
+    const chosenLoc = pick(compatLocs.length > 0 ? compatLocs : SYNTACTIC_MATRIX.locatives);
+
+    const subjPhrase = `${art(chosenSubj).toUpperCase()} ${chosenSubj.word}`;
+    const objPhrase = chosenObj ? ` ${art(chosenObj)} ${chosenObj.word}` : '';
+    const sentence = `${subjPhrase.charAt(0).toUpperCase()}${subjPhrase.slice(1)} ${chosenVerb.past}${objPhrase} ${chosenLoc.phrase}.`;
+
+    const qTypes = chosenObj ? ['QUEM', 'O_QUE_FEZ', 'O_QUE', 'ONDE'] : ['QUEM', 'O_QUE_FEZ', 'ONDE'];
+    const qType = pick(qTypes);
+
+    if (qType === 'QUEM') {
+        const correct = npUpper(chosenSubj);
+        const dists = SYNTACTIC_MATRIX.subjects
+            .filter(s => s.word !== chosenSubj.word)
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 3)
+            .map(npUpper);
+        return {
+            sentence,
+            question: `Quem ${chosenVerb.past}${objPhrase}?`,
+            correct,
+            distractors: dists
+        };
+    }
+
+    if (qType === 'O_QUE_FEZ') {
+        const correct = chosenVerb.actionLabel;
+        const dists = SYNTACTIC_MATRIX.verbs
+            .filter(v => v.past !== chosenVerb.past)
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 3)
+            .map(v => v.actionLabel);
+        return {
+            sentence,
+            question: `O que ${art(chosenSubj)} ${chosenSubj.word} fez?`,
+            correct,
+            distractors: dists
+        };
+    }
+
+    if (qType === 'O_QUE' && chosenObj) {
+        const correct = npUpper(chosenObj);
+        const dists = SYNTACTIC_MATRIX.objects
+            .filter(o => o.word !== chosenObj.word)
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 3)
+            .map(npUpper);
+        return {
+            sentence,
+            question: `O que ${art(chosenSubj)} ${chosenSubj.word} ${chosenVerb.past}?`,
+            correct,
+            distractors: dists
+        };
+    }
+
+    const correct = chosenLoc.phrase.toUpperCase();
+    const dists = SYNTACTIC_MATRIX.locatives
+        .filter(l => l.phrase !== chosenLoc.phrase)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map(l => l.phrase.toUpperCase());
+    return {
+        sentence,
+        question: `Onde ${art(chosenSubj)} ${chosenSubj.word} ${chosenVerb.past}${objPhrase}?`,
+        correct,
+        distractors: dists
+    };
+}
+
+function buildContextSentenceForWord(rawWord) {
+    const clean = String(rawWord || '').trim().toUpperCase();
+    const lower = clean.toLowerCase();
+    const inMatrix = SYNTACTIC_MATRIX.objects.some(o => o.word === lower) || SYNTACTIC_MATRIX.subjects.some(s => s.word === lower);
+    if (inMatrix) {
+        return generateLogicalSentenceTrial(lower).sentence;
+    }
+    const entry = WORD_BANK[clean];
+    const cat = entry ? entry.cat : 'OBJETO';
+    if (cat === 'ANIMAL') return `O menino viu o ${lower} no parque.`;
+    if (cat === 'COMIDA') return `A menina gostou de ${lower} na cozinha.`;
+    if (cat === 'NATUREZA') return `A criança olhou para ${lower} no jardim.`;
+    return `O menino pegou ${lower} na sala.`;
 }
 
 /* ============================================================================
@@ -1244,9 +1479,9 @@ const DEFAULT_TOKEN_STATE = {
     totalEarned: 0,
     rules: {
         enabled: true,
-        schedule: 'AUTO',              // 'AUTO' (CRF->FR->VR) | 'BLOCK' | 'CRF' | 'FR' | 'VR'
-        frRatio: 3,                    // Razão Fixa padrão (FR-3)
-        vrRange: [2, 4],               // Faixa Razão Variável padrão (VR-3: 2 a 4)
+        schedule: 'AUTO',
+        frRatio: 3,
+        vrRange: [2, 4],
         pointsPerMasteryBlock: 2,
         bonusConsecutiveStreak: 5,
         enableImmediateMiniReward: false,
