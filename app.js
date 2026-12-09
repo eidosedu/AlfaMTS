@@ -436,7 +436,7 @@ function hasValidVisualRepresentation(wordKey) {
 }
 
 /* ============================================================================
-   5. ESTADO GLOBAL, 6 EIXOS, DUAS ROTAS, FILA PEI, AVATAR E MULTI-TENANT (v3.5.0)
+   5. ESTADO GLOBAL, 6 EIXOS, PROGRESSÃO REAL, c1..c6 E MULTI-TENANT (v3.6.0)
    ============================================================================ */
 let activeRole = 'ANALYST';
 let pendingTrailAnimation = null;
@@ -448,7 +448,7 @@ function getEffectiveFunctionalAxes() {
     return [
         { id: 'EIXO_BASE',     num: 1, shortTitle: 'Base',     title: 'Base & Requisitos',          color: '#0EA5E9' },
         { id: 'EIXO_FONEMAS',  num: 2, shortTitle: 'Sons',     title: 'Sons & Fonemas',             color: '#8B5CF6' },
-        { id: 'EIXO_SILABAS',  num: 3, shortTitle: 'Sílabas',  title: 'Sílabas (4 Gears)',          color: '#F59E0B' },
+        { id: 'EIXO_SILABAS',  num: 3, shortTitle: 'Sílabas',  title: 'Sílabas • 4 Gears',          color: '#F59E0B' },
         { id: 'EIXO_PALAVRAS', num: 4, shortTitle: 'Palavras', title: 'Palavras & Equivalência',    color: '#10B981' },
         { id: 'EIXO_FRASES',   num: 5, shortTitle: 'Frases',   title: 'Frases, Fluência & Sentido', color: '#EC4899' },
         { id: 'EIXO_OFICINA',  num: 6, shortTitle: 'Oficina',  title: 'Oficina & Livres',           color: '#64748B' }
@@ -460,8 +460,8 @@ function getEffectiveEntryRoutes() {
         return ENTRY_ROUTES;
     }
     return {
-        EQUIVALENCIA: { id: 'EQUIVALENCIA', title: 'Rota Equivalência (Camila Gomes)', shortTitle: 'Equivalência', defaultQueue: ['E1_1', 'E1_5', 'E1_6'] },
-        FONICA:       { id: 'FONICA',       title: 'Rota Fônica Sistemática',          shortTitle: 'Fônica',       defaultQueue: ['FA_A_1', 'E2_2', 'T'] }
+        EQUIVALENCIA: { id: 'EQUIVALENCIA', title: 'Rota Equivalência',        shortTitle: 'Equivalência', defaultQueue: ['E1_1', 'E1_5', 'E1_6'] },
+        FONICA:       { id: 'FONICA',       title: 'Rota Fônica Sistemática',  shortTitle: 'Fônica',       defaultQueue: ['FA_A_1', 'E2_2', 'T'] }
     };
 }
 
@@ -575,7 +575,14 @@ function getAllUnlockableModuleIds() {
     return Array.from(ids);
 }
 
-/* METADADOS UNIFICADOS DE QUALQUER MÓDULO (PARA FILA PEI, PRÉ-REQUISITOS E EIXOS) */
+function getEffectiveInitialUnlocked(entryRoute = 'FONICA') {
+    if (typeof getInitialUnlockedByRoute === 'function') {
+        return getInitialUnlockedByRoute(entryRoute);
+    }
+    return ['E1_1', 'E1_2', 'E1_4', 'FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1', 'FA_CHK_1', 'VOGAIS', 'ENCONTROS', 'T', 'PAL_1', 'PALAVRAS'];
+}
+
+/* METADADOS UNIFICADOS DE QUALQUER MÓDULO */
 function getModuleDescriptorById(modId) {
     const id = String(modId || '');
     const eMod = getEffectiveEidosModules().find(m => m.id === id);
@@ -657,59 +664,31 @@ function getModuleDescriptorById(modId) {
 
     if (id === 'PSEUDOPALAVRAS') {
         return {
-            id,
-            title: 'Pseudopalavras',
-            desc: 'Decodificação fonológica de pseudopalavras por Gear.',
-            axis: 'EIXO_SILABAS',
-            prereqs: ['E2_4'],
-            repertoireType: 'RECOMBINATIVE',
-            engine: 'MTS',
-            code: 'RECOMB',
-            isEidos: false
+            id, title: 'Pseudopalavras', desc: 'Decodificação fonológica de pseudopalavras por Gear.',
+            axis: 'EIXO_SILABAS', prereqs: ['E2_4'], repertoireType: 'RECOMBINATIVE', engine: 'MTS', code: 'RECOMB', isEidos: false
         };
     }
 
     if (id === 'PALAVRAS') {
         return {
-            id,
-            title: 'Palavras Livres',
-            desc: 'Treino customizado com lista aberta de palavras.',
-            axis: 'EIXO_OFICINA',
-            prereqs: [],
-            repertoireType: 'DECODING',
-            engine: 'MTS',
-            code: 'LIVRE',
-            isEidos: false
+            id, title: 'Palavras Livres', desc: 'Treino customizado com lista aberta de palavras.',
+            axis: 'EIXO_OFICINA', prereqs: [], repertoireType: 'DECODING', engine: 'MTS', code: 'LIVRE', isEidos: false
         };
     }
 
     const cust = (state && Array.isArray(state.customModules)) ? state.customModules.find(m => m.id === id) : null;
     if (cust) {
         return {
-            id: cust.id,
-            title: cust.title,
-            desc: cust.desc || 'Tarefa personalizada.',
-            axis: 'EIXO_OFICINA',
-            prereqs: [],
-            repertoireType: 'DECODING',
-            engine: 'CUSTOM_STUDIO',
-            code: 'PERS',
-            isEidos: true
+            id: cust.id, title: cust.title, desc: cust.desc || 'Tarefa personalizada.',
+            axis: 'EIXO_OFICINA', prereqs: [], repertoireType: 'DECODING', engine: 'CUSTOM_STUDIO', code: 'PERS', isEidos: true
         };
     }
 
     const tu = getEffectiveThematicUnits().find(t => t.id === id);
     if (tu) {
         return {
-            id: tu.id,
-            title: tu.title,
-            desc: tu.desc || 'Unidade temática escolar.',
-            axis: 'EIXO_OFICINA',
-            prereqs: [],
-            repertoireType: tu.repertoireType || 'VOCAB_SEMANTIC',
-            engine: 'THEMATIC_UNIT',
-            code: tu.code || 'TEMA',
-            isEidos: false
+            id: tu.id, title: tu.title, desc: tu.desc || 'Unidade temática escolar.',
+            axis: 'EIXO_OFICINA', prereqs: [], repertoireType: tu.repertoireType || 'VOCAB_SEMANTIC', engine: 'THEMATIC_UNIT', code: tu.code || 'TEMA', isEidos: false
         };
     }
 
@@ -719,10 +698,7 @@ function getModuleDescriptorById(modId) {
 function getMissingPrereqsForModule(modId) {
     const desc = getModuleDescriptorById(modId);
     if (!desc || !Array.isArray(desc.prereqs) || desc.prereqs.length === 0) return [];
-    return desc.prereqs.filter(reqId => {
-        const p = getModuleProgress(reqId);
-        return !isModuleMasteredStatus(p.status);
-    });
+    return desc.prereqs.filter(reqId => !isModuleMasteredStatus(getModuleProgress(reqId).status));
 }
 
 function getDefaultAvatarClone() {
@@ -779,7 +755,7 @@ function createFreshStudentState(firstName = 'ALUNO', entryRoute = 'FONICA') {
         manualProgressionOverride: false,
         activeSyllabaryGear: 'GEAR_1',
         gearSnapshots: {},
-        unlocked: getAllUnlockableModuleIds(),
+        unlocked: getEffectiveInitialUnlocked(safeRoute),
         moduleProgress: {},
         phonemeMastery: {},
         customCurriculum: {},
@@ -879,9 +855,7 @@ function normalizeStudentState(st) {
     if (!st.activeSyllabaryGear || !getEffectiveSyllabaryGears()[st.activeSyllabaryGear]) {
         st.activeSyllabaryGear = 'GEAR_1';
     }
-    if (!st.gearSnapshots || typeof st.gearSnapshots !== 'object') {
-        st.gearSnapshots = {};
-    }
+    if (!st.gearSnapshots || typeof st.gearSnapshots !== 'object') st.gearSnapshots = {};
     if (!st.moduleProgress) st.moduleProgress = {};
     if (!st.phonemeMastery) st.phonemeMastery = {};
     if (!st.customCurriculum) st.customCurriculum = {};
@@ -947,11 +921,20 @@ function normalizeStudentState(st) {
         if (typeof p.maintenanceDue !== 'boolean') p.maintenanceDue = false;
     });
 
-    // Fim da escada linear N1–N5: libera todos os 6 Eixos quando não houver trava manual do analista
+    // Hotfix v3.5.1 / v3.6.0: restaura desbloqueio progressivo real (sem liberar tudo à força)
+    st.unlocked = st.unlocked.filter(id => !String(id).startsWith('R_'));
     if (!st.manualProgressionOverride) {
-        getAllUnlockableModuleIds().forEach(id => {
-            if (!st.unlocked.includes(id)) st.unlocked.push(id);
-        });
+        const baseRouteUnlocks = getEffectiveInitialUnlocked(st.entryRoute);
+        // Se um save v3.5.0 foi poluído com 100% desbloqueado sem progresso, recolhe para a base + já iniciados
+        const allIdsCount = getAllUnlockableModuleIds().length;
+        const hasAnyProgress = Object.keys(st.moduleProgress || {}).length > 0;
+        if (st.unlocked.length >= allIdsCount - 3 && !hasAnyProgress) {
+            st.unlocked = [...baseRouteUnlocks];
+        } else {
+            baseRouteUnlocks.forEach(id => {
+                if (!st.unlocked.includes(id)) st.unlocked.push(id);
+            });
+        }
     }
     st.customModules.forEach(cm => {
         if (cm && cm.id && !st.unlocked.includes(cm.id)) st.unlocked.push(cm.id);
@@ -1023,15 +1006,9 @@ function switchSyllabaryGear(newGearId) {
     }
 
     const gearOrder = targetGear.order || [];
-    if (!state.manualProgressionOverride) {
-        gearOrder.forEach(k => {
-            if (k && !state.unlocked.includes(k)) state.unlocked.push(k);
-        });
-    } else {
-        (targetGear.initialUnlocked || [gearOrder[0]]).forEach(k => {
-            if (k && !state.unlocked.includes(k)) state.unlocked.push(k);
-        });
-    }
+    (targetGear.initialUnlocked || [gearOrder[0]]).forEach(k => {
+        if (k && !state.unlocked.includes(k)) state.unlocked.push(k);
+    });
 
     saveState();
     playSound('win');
@@ -1239,7 +1216,21 @@ function deleteStudentTenant(studentId) {
     renderStudentSwitcherModalList();
 }
 
+function getDefaultStagesForModule(modId) {
+    const idStr = String(modId || '');
+    if (idStr === 'E3_1') {
+        // Preset E3_1: Degraus 2, 3, 4 e 5 ativos; Degrau 1 (modelo) e Degrau 6 (frase) opcionais
+        return { c1: false, c2: true, c3: true, c4: true, c5: true, c6: false };
+    }
+    if (idStr.startsWith('PAL_')) {
+        // Preset Palavrário: 3 etapas clássicas ativas; Degraus 4, 5 e 6 de transferência opcionais
+        return { c1: true, c2: true, c3: true, c4: false, c5: false, c6: false };
+    }
+    return { c1: true, c2: true, c3: true, c4: true, c5: true, c6: true };
+}
+
 function getTaskConfig(modId) {
+    const defStages = getDefaultStagesForModule(modId);
     if (!state.taskSettings[modId]) {
         state.taskSettings[modId] = {
             font: 'GLOBAL',
@@ -1250,7 +1241,7 @@ function getTaskConfig(modId) {
             rewardTokens: -1,
             opts: 0,
             forceProbeMode: 'AUTO',
-            stages: { c1: true, c2: true, c3: true, c4: true }
+            stages: { ...defStages }
         };
     }
     const cfg = state.taskSettings[modId];
@@ -1258,7 +1249,11 @@ function getTaskConfig(modId) {
     if (typeof cfg.opts !== 'number') cfg.opts = 0;
     if (!cfg.forceProbeMode) cfg.forceProbeMode = 'AUTO';
     if (!cfg.stages || typeof cfg.stages !== 'object') {
-        cfg.stages = { c1: true, c2: true, c3: true, c4: true };
+        cfg.stages = { ...defStages };
+    } else {
+        ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].forEach(k => {
+            if (typeof cfg.stages[k] !== 'boolean') cfg.stages[k] = defStages[k];
+        });
     }
     return cfg;
 }
@@ -1291,10 +1286,7 @@ function getTaskCapabilities(modId) {
     };
 
     if (isPivot || isThematic) {
-        cap.canEditStimuli = false;
-        cap.canColorCV = false;
-        cap.canSylBox = false;
-        cap.canUseDMTS = false;
+        cap.canEditStimuli = false; cap.canColorCV = false; cap.canSylBox = false; cap.canUseDMTS = false;
         cap.cyclesLabels = [
             { key: 'c1', label: 'Ciclo 1: Desmame / Categorização' },
             { key: 'c2', label: 'Ciclo 2: Sondagem Limpa' }
@@ -1303,14 +1295,9 @@ function getTaskCapabilities(modId) {
     }
 
     if (isPhon) {
-        cap.canEditStimuli = false;
-        cap.canColorCV = false;
-        cap.canSylBox = false;
-        cap.canUseDMTS = false;
+        cap.canEditStimuli = false; cap.canColorCV = false; cap.canSylBox = false; cap.canUseDMTS = false;
         if (idStr.startsWith('FA_CHK_')) {
-            cap.canChangeOpts = false;
-            cap.canUseProbeMode = false;
-            cap.cyclesLabels = [];
+            cap.canChangeOpts = false; cap.canUseProbeMode = false; cap.cyclesLabels = [];
         } else {
             cap.cyclesLabels = [
                 { key: 'c1', label: 'C0 & C1: Sonda a Frio + Modelagem com Slide' },
@@ -1323,8 +1310,7 @@ function getTaskCapabilities(modId) {
     }
 
     if (isSyl) {
-        cap.canColorCV = false;
-        cap.canSylBox = false;
+        cap.canColorCV = false; cap.canSylBox = false;
         cap.cyclesLabels = [
             { key: 'c1', label: 'Passo 1: Sílabas Estruturadas' },
             { key: 'c2', label: 'Passo 2: Palavras Cumulativas Estruturadas' },
@@ -1335,13 +1321,14 @@ function getTaskCapabilities(modId) {
     }
 
     if (isPal) {
-        cap.canColorCV = false;
-        cap.canSylBox = false;
-        cap.canUseDMTS = false;
+        cap.canColorCV = false; cap.canSylBox = false; cap.canUseDMTS = false;
         cap.cyclesLabels = [
             { key: 'c1', label: 'Etapa 1: Pareamento Composto (BC → C)' },
             { key: 'c2', label: 'Etapa 2: Construção por Sílabas (CRMTS)' },
-            { key: 'c3', label: 'Etapa 3: Desmame para Texto Preto (3x3)' }
+            { key: 'c3', label: 'Etapa 3: Desmame para Texto Preto (3x3)' },
+            { key: 'c4', label: 'Opcional 4: Leitura de Palavra Inédita' },
+            { key: 'c5', label: 'Opcional 5: Leitura de Pseudopalavra' },
+            { key: 'c6', label: 'Opcional 6: Palavra em Frase Contextualizada' }
         ];
         return cap;
     }
@@ -1386,8 +1373,51 @@ function getTaskCapabilities(modId) {
         case 'SYL_WORD_BUILD':
             cap.canSylBox = false; cap.canChangeOpts = false; cap.canUseDMTS = false;
             cap.cyclesLabels = [
-                { key: 'c1', label: 'Ciclo 1: Montagem por Sílabas (CRMTS)' },
-                { key: 'c2', label: 'Ciclo 2: Sondagem de Leitura Limpa (C → D)' }
+                { key: 'c1', label: 'Degrau 1 (Opcional): Construção com Modelo Visual' },
+                { key: 'c2', label: 'Degrau 2: Construção sem Modelo (Áudio/Figura)' },
+                { key: 'c3', label: 'Degrau 3: Leitura Limpa da Palavra Construída' },
+                { key: 'c4', label: 'Degrau 4: Leitura de Palavra Inédita' },
+                { key: 'c5', label: 'Degrau 5: Leitura de Pseudopalavra da Gear' },
+                { key: 'c6', label: 'Degrau 6 (Opcional): Palavra em Frase Contextualizada' }
+            ];
+            break;
+        case 'PHON_ID':
+            cap.canColorCV = false; cap.canSylBox = false; cap.canUseDMTS = false;
+            cap.cyclesLabels = [
+                { key: 'c1', label: 'Ciclo 1: Fonema Inicial (Áudio → Figura)' },
+                { key: 'c2', label: 'Ciclo 2: Fonema Final (Áudio → Figura)' }
+            ];
+            break;
+        case 'PHON_SYNTH':
+            cap.canColorCV = false; cap.canSylBox = false; cap.canUseDMTS = false;
+            cap.cyclesLabels = [
+                { key: 'c1', label: 'Ciclo 1: Síntese Fonêmica → Figura' },
+                { key: 'c2', label: 'Ciclo 2: Síntese Fonêmica → Palavra Escrita' }
+            ];
+            break;
+        case 'ELKONIN_BOXES':
+            cap.canColorCV = false; cap.canSylBox = false; cap.canChangeOpts = false; cap.canUseDMTS = false;
+            cap.cyclesLabels = [
+                { key: 'c1', label: 'Etapa 1: Fichas nas Caixas de Elkonin' },
+                { key: 'c2', label: 'Etapa 2: Encaixe de Grafemas por Fonema' }
+            ];
+            break;
+        case 'PHON_OMISSION':
+            cap.canColorCV = false; cap.canSylBox = false; cap.canChangeOpts = false; cap.canUseDMTS = false;
+            cap.cyclesLabels = [
+                { key: 'c1', label: 'Ciclo 1: Omissão com Apoio Visual' },
+                { key: 'c2', label: 'Ciclo 2: Omissão em Fading' }
+            ];
+            break;
+        case 'WORD_FORMER':
+            cap.canColorCV = false; cap.canSylBox = false; cap.canChangeOpts = false; cap.canUseDMTS = false;
+            cap.cyclesLabels = [];
+            break;
+        case 'WORD_SPACE':
+            cap.canSylBox = false; cap.canChangeOpts = false; cap.canUseDMTS = false;
+            cap.cyclesLabels = [
+                { key: 'c1', label: 'Ciclo 1: Modelagem com Espaços Marcados' },
+                { key: 'c2', label: 'Ciclo 2: Frase Aglutinada sem Dica Visual' }
             ];
             break;
         case 'FADEOUT_COLOR_MM':
@@ -1408,7 +1438,6 @@ function getTaskCapabilities(modId) {
         case 'SYNTACTIC_GROUP':
             cap.canColorCV = false; cap.canSylBox = false; cap.canChangeOpts = false; cap.canUseDMTS = false; cap.cyclesLabels = [];
             break;
-        case 'WORD_SPACE':
         case 'SENTENCE_BUILD':
         case 'INTRUDER_WORD':
         case 'CHRONO_SEQ':
@@ -1446,11 +1475,11 @@ function getEffectiveOptsForCurrentSession() {
 }
 
 function getEffectiveStagesForModule(modId, isSyllabary = false) {
-    if (isSyllabary || ALL_SYLLABARY_KEYS.includes(modId)) {
+    if (isSyllabary || (ALL_SYLLABARY_KEYS.includes(modId) && !isSyllabaryPivotId(modId))) {
         return state.settings.stages || { c1: true, c2: true, c3: true, c4: true };
     }
     const tCfg = getTaskConfig(modId);
-    return tCfg.stages || { c1: true, c2: true, c3: true, c4: true };
+    return tCfg.stages || getDefaultStagesForModule(modId);
 }
 
 function getModuleVariationsMap(modId) {
@@ -1598,7 +1627,7 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
     const isGeneralizationTask = !!(
         modId === 'PSEUDOPALAVRAS' ||
         isSyllabaryPivotId(modId) ||
-        (session && session.eidosMod && ['RECOMB_STT', 'CASE_GEN_MM', 'TYPO_GEN_MM'].includes(session.eidosMod.subType))
+        (session && session.eidosMod && ['RECOMB_STT', 'CASE_GEN_MM', 'TYPO_GEN_MM', 'SYL_WORD_BUILD'].includes(session.eidosMod.subType))
     );
     const todayStr = new Date().toLocaleDateString('pt-BR');
     const targetDays = state.settings.consecDays || 2;
@@ -1642,6 +1671,7 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
                 prog.status = 'mastered_pretest';
                 prog.masteryOrigin = 'mastered_pretest';
                 prog.maintenanceDue = false;
+                if (!state.manualProgressionOverride) unlockNextInSequence(modId);
             }
         } else if (wasMaintenanceDue) {
             prog.maintenanceCheck = { date: todayStr, acc: roundedAcc, passed: true };
@@ -1675,6 +1705,7 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
                 prog.status = 'mastered_trained';
                 prog.masteryOrigin = 'mastered_trained';
                 prog.maintenanceDue = false;
+                if (!state.manualProgressionOverride) unlockNextInSequence(modId);
             }
         }
 
@@ -1709,19 +1740,55 @@ function registerMasteryAttempt(modId, accuracy, avgLatencySec, probeGateFailed 
     return prog;
 }
 
+/* DESBLOQUEIO PROGRESSIVO REAL BASEADO EM PRÉ-REQUISITOS E SEQUÊNCIA POR EIXO */
 function unlockNextInSequence(modId) {
-    if (!state.manualProgressionOverride) return;
+    if (state.manualProgressionOverride) return;
+    const ensureUnlock = (id) => {
+        if (id && !state.unlocked.includes(id)) state.unlocked.push(id);
+    };
+
+    // 1. Libera qualquer módulo cujo conjunto de prereqs foi satisfeito agora
+    const allDescriptors = [
+        ...getEffectiveEidosModules(),
+        ...getEffectivePhonologicalModules(),
+        ...getEffectivePalavrarioDrawers(),
+        ...Object.values(getEffectiveSyllabaryPivots())
+    ];
+    allDescriptors.forEach(item => {
+        if (!item || !item.id || state.unlocked.includes(item.id)) return;
+        const reqs = Array.isArray(item.prereqs) ? item.prereqs : [];
+        if (reqs.length > 0 && reqs.every(r => isModuleMasteredStatus(getModuleProgress(r).status))) {
+            ensureUnlock(item.id);
+        }
+    });
+
+    // 2. Próximo módulo dentro do mesmo Eixo Funcional
+    const eidos = getEffectiveEidosModules();
+    const curEidos = eidos.find(m => m.id === modId);
+    if (curEidos) {
+        const sameAxis = eidos.filter(m => m.axis === curEidos.axis);
+        const idx = sameAxis.findIndex(m => m.id === modId);
+        if (idx >= 0 && idx < sameAxis.length - 1) ensureUnlock(sameAxis[idx + 1].id);
+    }
+
+    // 3. Próxima família/pivô no Silabário da Gear ativa
     const sylList = getEffectiveSyllabaryOrder();
     const sIdx = sylList.indexOf(modId);
-    if (sIdx >= 0 && sIdx < sylList.length - 1) {
-        const nextSyl = sylList[sIdx + 1];
-        if (!state.unlocked.includes(nextSyl)) state.unlocked.push(nextSyl);
-    }
+    if (sIdx >= 0 && sIdx < sylList.length - 1) ensureUnlock(sylList[sIdx + 1]);
+
+    // 4. Próxima gaveta do Palavrário
     const palList = getEffectivePalavrarioDrawers().map(d => d.id);
     const pIdx = palList.indexOf(modId);
-    if (pIdx >= 0 && pIdx < palList.length - 1) {
-        const nextPal = palList[pIdx + 1];
-        if (!state.unlocked.includes(nextPal)) state.unlocked.push(nextPal);
+    if (pIdx >= 0 && pIdx < palList.length - 1) ensureUnlock(palList[pIdx + 1]);
+
+    // 5. Próximo conjunto no Alfabeto Fonológico
+    const phonSet = getPhonemeSetsCatalog().find(st => st.id === modId);
+    if (phonSet) {
+        const nextSet = getPhonemeSetsCatalog().find(st => st.setNum === phonSet.setNum + 1);
+        if (nextSet) {
+            ensureUnlock(nextSet.id);
+            (nextSet.members || []).forEach(ensureUnlock);
+        }
     }
 }
 
@@ -1746,6 +1813,7 @@ let session = {
     consecIndepForToken: 0,
     nextVrTarget: 3,
     scheduleTokensEarned: 0,
+    crmtsStepStats: null,
     sylData: null,
     phonData: null,
     pool: [],
@@ -1772,6 +1840,7 @@ let session = {
         c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
     }
 };
+
 
 /* ============================================================================
    6. ÁUDIO SINTÉTICO, TTS COM ONDA SONORA, AVATARES, MOEDA 3D E HOLD-TO-SELECT
@@ -4044,7 +4113,6 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const cardIsPretest = (cardProg.status === 'mastered_pretest');
     const cardIsMaint = (cardProg.status === 'maintenance_due' || !!cardProg.maintenanceDue);
     const inDailyQueue = Array.isArray(state.dailyQueue) && state.dailyQueue.includes(itemData.id);
-    const missingPrereqs = getMissingPrereqsForModule(itemData.id);
 
     const card = document.createElement('div');
     card.dataset.modId = itemData.id;
@@ -4055,6 +4123,7 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const lockBadgeHTML = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
     const artHTML = isSpecial ? getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard, isPivot) : '';
 
+    // Hotfix v3.5.1: removido o chip "Pré-req." da face dos cartões (mantido apenas em Informações no Bottom Sheet)
     let topBadges = '';
     const leftChips = [];
     if (itemData.queueOrder) {
@@ -4065,12 +4134,8 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     } else if (inDailyQueue && !itemData.queueOrder) {
         leftChips.push(`<span class="card-pei-chip">PEI</span>`);
     }
-    const rightChips = [];
-    if (missingPrereqs.length > 0 && !visualMastered) {
-        rightChips.push(`<span class="card-prereq-chip" title="Pré-requisito recomendado pendente">Pré-req.</span>`);
-    }
-    if (leftChips.length > 0 || rightChips.length > 0) {
-        topBadges = `<div class="card-top-badges"><div style="display:flex; gap:5px; align-items:center;">${leftChips.join('')}</div><div>${rightChips.join('')}</div></div>`;
+    if (leftChips.length > 0) {
+        topBadges = `<div class="card-top-badges"><div style="display:flex; gap:5px; align-items:center;">${leftChips.join('')}</div></div>`;
     }
 
     card.innerHTML = `
@@ -4117,9 +4182,9 @@ function getSyllableSetLabel(sylKey) {
         const isPivot = Array.isArray(activeGear.pivots) && activeGear.pivots.includes(sylKey);
         return isPivot ? `${activeGear.shortLabel} • Pivô de Revisão` : `${activeGear.title}`;
     }
-    if (['T', 'L', 'M', 'F', 'B', 'R'].includes(sylKey)) return 'Gear 1 • Bloco 1A (CV)';
-    if (['P', 'N', 'V', 'S', 'D', 'J'].includes(sylKey)) return 'Gear 1 • Bloco 1B (CV)';
-    if (['X', 'Z', 'C', 'G', 'Q'].includes(sylKey)) return 'Gear 1 • Bloco 1C (CV)';
+    if (['T', 'L', 'M', 'F', 'B', 'R'].includes(sylKey)) return 'Gear 1 • Bloco 1A';
+    if (['P', 'N', 'V', 'S', 'D', 'J'].includes(sylKey)) return 'Gear 1 • Bloco 1B';
+    if (['X', 'Z', 'C', 'G', 'Q'].includes(sylKey)) return 'Gear 1 • Bloco 1C';
     return 'Base Vocal';
 }
 
@@ -4144,7 +4209,7 @@ function buildItemDataFromEidosMod(mod) {
         isUnlocked,
         isMastered: isModuleMasteredStatus(prog.status),
         canConfigure: true,
-        hasVar: isEditable || ['E5_6', 'EX_RHYME', 'EX_ALLIT', 'EX_MIN_PAIRS'].includes(mod.id),
+        hasVar: isEditable || ['E5_6', 'EX_RHYME', 'EX_ALLIT', 'EX_MIN_PAIRS', 'E2_PHON_OMIT', 'E2_WORD_FORMER'].includes(mod.id),
         isEidos: true
     };
 }
@@ -4193,7 +4258,7 @@ function renderGrid() {
             if (queue.length === 0) {
                 const emptyBox = document.createElement('div');
                 emptyBox.style.cssText = 'grid-column:1/-1; background:rgba(255,255,255,0.92); border:2px dashed var(--border); border-radius:20px; padding:32px 20px; text-align:center; color:var(--text); font-weight:800;';
-                emptyBox.innerHTML = `Nenhum alvo configurado na Fila do Dia (PEI).<br>${activeRole === 'ANALYST' ? '<button type="button" class="btn-action" style="margin-top:14px;" onclick="requireAuth(openDailyQueueModal)">Montar Fila do Dia (PEI)</button>' : '<span style="font-size:0.84rem; color:var(--text-light); display:block; margin-top:6px;">Navegue pelos 6 Eixos na barra inferior.</span>'}`;
+                emptyBox.innerHTML = `Nenhum alvo configurado na Fila do Dia.<br>${activeRole === 'ANALYST' ? '<button type="button" class="btn-action" style="margin-top:14px;" onclick="requireAuth(openDailyQueueModal)">Montar Fila do Dia</button>' : '<span style="font-size:0.84rem; color:var(--text-light); display:block; margin-top:6px;">Navegue pelos 6 Eixos na barra inferior.</span>'}`;
                 page.appendChild(emptyBox);
             } else {
                 const qItems = queue.map((modId, idx) => {
@@ -4230,11 +4295,19 @@ function renderGrid() {
             appendSectionHeaderToPage(page, 'Discriminação e Categorias Estruturais');
             appendGroupedItems(page, g2, false);
         } else if (lvl.key === 'EIXO_FONEMAS') {
-            const cfMods = allEidos.filter(m => m.axis === 'EIXO_FONEMAS').map(buildItemDataFromEidosMod);
+            const fonMods = allEidos.filter(m => m.axis === 'EIXO_FONEMAS');
+            const cfMods = fonMods.filter(m => m.sectionGroup === 'Consciência Fonológica').map(buildItemDataFromEidosMod);
+            const cmMods = fonMods.filter(m => m.sectionGroup === 'Consciência Fonêmica').map(buildItemDataFromEidosMod);
+
             appendSectionHeaderToPage(page, 'Consciência Fonológica');
             appendGroupedItems(page, cfMods, false);
 
-            appendSectionHeaderToPage(page, 'Alfabeto Fonológico (Contínuas → Oclusivas)');
+            if (cmMods.length > 0) {
+                appendSectionHeaderToPage(page, 'Consciência Fonêmica');
+                appendGroupedItems(page, cmMods, false);
+            }
+
+            appendSectionHeaderToPage(page, 'Alfabeto Fonológico • Contínuas → Oclusivas');
             const phonItems = getEffectivePhonologicalModules().map(pm => {
                 const prog = getModuleProgress(pm.id);
                 const eng = pm.isCheckpoint ? 'PHON_CHECKPOINT' : 'PHON_MODEL';
@@ -4291,8 +4364,8 @@ function renderGrid() {
             const psProg = getModuleProgress('PSEUDOPALAVRAS');
             recombItems.push({
                 id: 'PSEUDOPALAVRAS',
-                title: 'Pseudopalavras (por Gear)',
-                desc: 'Decodificação fonológica de pseudopalavras por Gear (1–4) e posição.',
+                title: 'Pseudopalavras',
+                desc: 'Decodificação fonológica de pseudopalavras por Gear e posição.',
                 engine: 'MTS',
                 codeBadge: 'RECOMB • GEAR',
                 methodText: getMethodExplanation('MTS'),
@@ -4306,16 +4379,16 @@ function renderGrid() {
         } else if (lvl.key === 'EIXO_PALAVRAS') {
             const pMods = allEidos.filter(m => m.axis === 'EIXO_PALAVRAS');
             const gEq = pMods.filter(m => m.sectionGroup === 'Equivalência e Compreensão Inicial').map(buildItemDataFromEidosMod);
-            const gCrm = pMods.filter(m => m.sectionGroup === 'Construção (CRMTS), Desmame e Tipografia').map(buildItemDataFromEidosMod);
+            const gCrm = pMods.filter(m => m.sectionGroup === 'Construção, Desmame e Tipografia').map(buildItemDataFromEidosMod);
             const gOrt = pMods.filter(m => m.sectionGroup === 'Dificuldades Ortográficas e Contextuais').map(buildItemDataFromEidosMod);
 
             appendSectionHeaderToPage(page, 'Equivalência e Compreensão Inicial');
             appendGroupedItems(page, gEq, true);
 
-            appendSectionHeaderToPage(page, 'Construção (CRMTS), Desmame e Tipografia');
+            appendSectionHeaderToPage(page, 'Construção, Desmame e Tipografia');
             appendGroupedItems(page, gCrm, false);
 
-            appendSectionHeaderToPage(page, 'Palavrário (8 Gavetas Lexicais)');
+            appendSectionHeaderToPage(page, 'Palavrário • 8 Gavetas Lexicais');
             const palItems = getEffectivePalavrarioDrawers().map(drawer => {
                 const prog = getModuleProgress(drawer.id);
                 return {
@@ -4341,7 +4414,7 @@ function renderGrid() {
             appendSectionHeaderToPage(page, 'Fluência, Sintaxe e Compreensão Leitora');
             appendGroupedItems(page, fMods, true);
         } else if (lvl.key === 'EIXO_OFICINA') {
-            appendSectionHeaderToPage(page, 'Tarefas Personalizadas (Oficina)');
+            appendSectionHeaderToPage(page, 'Tarefas Personalizadas');
             const customList = state.customModules || [];
             if (customList.length === 0) {
                 const emptyBox = document.createElement('div');
@@ -4384,10 +4457,9 @@ function renderGrid() {
                 isEidos: false
             }], false);
 
-            // Gancho pronto para Unidades Temáticas (Sala de Aula — Pacote 6)
             const thematicList = getEffectiveThematicUnits();
             if (thematicList.length > 0) {
-                appendSectionHeaderToPage(page, 'Unidades Temáticas (Sala de Aula)');
+                appendSectionHeaderToPage(page, 'Unidades Temáticas');
                 const tItems = thematicList.map(tu => {
                     const prog = getModuleProgress(tu.id);
                     return {
@@ -4423,9 +4495,8 @@ function renderGrid() {
     }, 35);
 }
 
-
 /* ============================================================================
-   9. PAINEL INTELIGENTE DA TAREFA, CATÁLOGO DE FONTES E ATUALIZAÇÃO PWA
+   9. PAINEL INTELIGENTE DA TAREFA (ESTÍMULOS, CICLOS c1..c6, FIGURAS E PEEK)
    ============================================================================ */
 let editorSession = {
     modId: null,
@@ -4500,14 +4571,84 @@ function ensureProbeModeSelectorInTaskModal(modId) {
     if (sel) sel.value = tCfg.forceProbeMode || 'AUTO';
 }
 
+/* RENDERIZADOR DINÂMICO DE CICLOS c1..c6 NO MODAL DE CONFIGURAÇÃO */
+function renderDynamicCyclesInTaskEditor(modId, cap, tCfg) {
+    let gridBox = document.getElementById('task-cycles-dynamic-grid');
+    if (!gridBox) {
+        const c1El = document.getElementById('task-cfg-c1');
+        if (c1El && c1El.parentElement && c1El.parentElement.parentElement) {
+            gridBox = c1El.parentElement.parentElement;
+            gridBox.id = 'task-cycles-dynamic-grid';
+        }
+    }
+    if (!gridBox) return;
+
+    const wrapperBox = gridBox.closest('div[style*="background:#F8FAFC"]') || gridBox.parentElement;
+    const list = (cap && Array.isArray(cap.cyclesLabels)) ? cap.cyclesLabels : [];
+
+    if (list.length === 0) {
+        if (wrapperBox) wrapperBox.style.display = 'none';
+        return;
+    }
+
+    if (wrapperBox) wrapperBox.style.display = 'block';
+    gridBox.style.gridTemplateColumns = list.length > 4 ? '1fr' : 'repeat(auto-fit, minmax(180px, 1fr))';
+
+    const defStages = (typeof getDefaultStagesForModule === 'function')
+        ? getDefaultStagesForModule(modId)
+        : { c1: true, c2: true, c3: true, c4: true, c5: true, c6: true };
+    const stg = (tCfg && tCfg.stages) ? tCfg.stages : defStages;
+
+    gridBox.innerHTML = list.map(item => {
+        const checked = (typeof stg[item.key] === 'boolean') ? stg[item.key] : (defStages[item.key] !== false);
+        return `
+            <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; cursor:pointer;">
+                <input type="checkbox" id="task-cfg-${item.key}" ${checked ? 'checked' : ''} style="width:18px; height:18px; flex-shrink:0;">
+                <span>${item.label}</span>
+            </label>
+        `;
+    }).join('');
+}
+
+function readDynamicCyclesFromTaskEditor(modId) {
+    const def = (typeof getDefaultStagesForModule === 'function')
+        ? getDefaultStagesForModule(modId)
+        : { c1: true, c2: true, c3: true, c4: true, c5: true, c6: true };
+    const out = { ...def };
+    let foundAnyInput = false;
+    let checkedAnyInput = false;
+
+    ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].forEach(k => {
+        const el = document.getElementById(`task-cfg-${k}`);
+        if (el) {
+            foundAnyInput = true;
+            out[k] = !!el.checked;
+            if (out[k]) checkedAnyInput = true;
+        }
+    });
+
+    if (foundAnyInput && !checkedAnyInput) {
+        const firstInput = document.querySelector('#task-cycles-dynamic-grid input[type="checkbox"]');
+        if (firstInput && firstInput.id) {
+            const firstKey = firstInput.id.replace('task-cfg-', '');
+            out[firstKey] = true;
+        } else {
+            out.c1 = true;
+        }
+    }
+    return out;
+}
+
 function openStimuliEditor(modId) {
     const customMod = (state.customModules || []).find(m => m.id === modId);
     const palDrawer = getEffectivePalavrarioDrawers().find(d => d.id === modId);
     const chkSet = getPhonemeSetsCatalog().find(s => s.id === modId);
+    const pivObj = (typeof getEffectiveSyllabaryPivots === 'function') ? getEffectiveSyllabaryPivots()[modId] : null;
     const mod = getEffectiveEidosModules().find(m => m.id === modId)
         || getEffectivePhonologicalModules().find(m => m.id === modId)
         || chkSet
         || palDrawer
+        || pivObj
         || customMod
         || { id: modId, title: String(modId), isAudioModel: false };
 
@@ -4569,46 +4710,13 @@ function openStimuliEditor(modId) {
         `;
     }
 
-    const c1El = document.getElementById('task-cfg-c1');
-    const c2El = document.getElementById('task-cfg-c2');
-    const c3El = document.getElementById('task-cfg-c3');
-    const c4El = document.getElementById('task-cfg-c4');
-    const cyclesWrapper = c1El ? c1El.closest('div[style*="background:#F8FAFC"]') : null;
-
-    if (cyclesWrapper) {
-        if (!cap.cyclesLabels || cap.cyclesLabels.length === 0) {
-            cyclesWrapper.style.display = 'none';
-        } else {
-            cyclesWrapper.style.display = 'block';
-            [
-                { el: c1El, key: 'c1' },
-                { el: c2El, key: 'c2' },
-                { el: c3El, key: 'c3' },
-                { el: c4El, key: 'c4' }
-            ].forEach(item => {
-                if (!item.el || !item.el.parentElement) return;
-                const match = cap.cyclesLabels.find(cl => cl.key === item.key);
-                if (match) {
-                    item.el.parentElement.style.display = 'flex';
-                    item.el.parentElement.innerHTML = `<input type="checkbox" id="task-cfg-${item.key}" checked style="width:18px; height:18px;"> <span>${match.label}</span>`;
-                } else {
-                    item.el.parentElement.style.display = 'none';
-                }
-            });
-        }
-    }
-
     const tCfg = getTaskConfig(modId);
+    renderDynamicCyclesInTaskEditor(modId, cap, tCfg);
+
     if (fontSel) fontSel.value = tCfg.font || 'GLOBAL';
     if (chkCV) chkCV.checked = !!tCfg.colorCV;
     if (chkBox) chkBox.checked = !!tCfg.sylBox;
     if (optsSel) optsSel.value = String(tCfg.opts || 0);
-
-    const stg = tCfg.stages || { c1: true, c2: true, c3: true, c4: true };
-    if (document.getElementById('task-cfg-c1')) document.getElementById('task-cfg-c1').checked = stg.c1 !== false;
-    if (document.getElementById('task-cfg-c2')) document.getElementById('task-cfg-c2').checked = stg.c2 !== false;
-    if (document.getElementById('task-cfg-c3')) document.getElementById('task-cfg-c3').checked = stg.c3 !== false;
-    if (document.getElementById('task-cfg-c4')) document.getElementById('task-cfg-c4').checked = stg.c4 !== false;
 
     document.getElementById('task-cfg-dmts').value = tCfg.dmtsDelay || 0;
     document.getElementById('dmts-val-label').innerText = (tCfg.dmtsDelay > 0) ? `${tCfg.dmtsDelay}s` : '0s';
@@ -4988,11 +5096,7 @@ function saveStimuliEditorChanges() {
     const probeSel = document.getElementById('task-cfg-probe-mode');
     const forceProbeMode = (cap.canUseProbeMode && probeSel) ? probeSel.value : 'AUTO';
 
-    let c1 = document.getElementById('task-cfg-c1') ? document.getElementById('task-cfg-c1').checked : true;
-    let c2 = document.getElementById('task-cfg-c2') ? document.getElementById('task-cfg-c2').checked : true;
-    let c3 = document.getElementById('task-cfg-c3') ? document.getElementById('task-cfg-c3').checked : true;
-    let c4 = document.getElementById('task-cfg-c4') ? document.getElementById('task-cfg-c4').checked : true;
-    if (!c1 && !c2 && !c3 && !c4) c1 = true;
+    const stagesObj = readDynamicCyclesFromTaskEditor(modId);
 
     state.taskSettings[modId] = {
         font: cap.canChangeFont ? (document.getElementById('task-cfg-font').value || 'GLOBAL') : 'GLOBAL',
@@ -5000,7 +5104,7 @@ function saveStimuliEditorChanges() {
         sylBox: (cap.canSylBox && chkBox) ? chkBox.checked : false,
         opts: optsVal,
         forceProbeMode,
-        stages: { c1, c2, c3, c4 },
+        stages: stagesObj,
         dmtsDelay: cap.canUseDMTS ? (parseInt(document.getElementById('task-cfg-dmts').value) || 0) : 0,
         responseTimeout: parseInt(document.getElementById('task-cfg-timeout').value) || 0,
         rewardTokens: isNaN(tokVal) ? -1 : tokVal
@@ -5048,6 +5152,18 @@ function openQuickPeekModal() {
         if (t.letter && t.varIdx) {
             stimText = `Fonema ${t.title || t.letter}`;
             ansText = `Emitir ou identificar o som de ${t.letter}`;
+        } else if (t.target && t.targetPhoneme) {
+            stimText = `Fonema ${t.mode === 'FINAL' ? 'final' : 'inicial'} /${t.targetPhoneme}/`;
+            ansText = t.target;
+        } else if (t.baseWord && t.result) {
+            stimText = `${t.baseWord} sem "${t.removeGrapheme}"`;
+            ansText = t.result;
+        } else if (t.base && t.target && t.targetLetter) {
+            stimText = `${t.base} → trocar posição ${t.slotIdx + 1}`;
+            ansText = `${t.target} (letra ${t.targetLetter})`;
+        } else if (t.targetWord && t.sentence) {
+            stimText = t.sentence;
+            ansText = `Palavra-alvo: ${t.targetWord}`;
         } else if (t.target && t.match) {
             stimText = `Alvo: ${t.target}`;
             ansText = `Correto: ${t.match}`;
@@ -5139,6 +5255,8 @@ function hardResetAppCache() {
         true
     );
 }
+
+
 /* ============================================================================
    ALFAMTS - MOTOR PRINCIPAL (app.js - PARTE 2 DE 3: SEÇÕES 10 A 13)
    GEARS DO SILABÁRIO • SYLBOX HORIZONTAL • DRAG SEM A->C • FUSÃO • EX_TYPO_GEN
@@ -5330,98 +5448,228 @@ function resetSessionStats(activeCycles, trialCount) {
 function filterCyclesByTaskConfig(modId, candidateCycles, isSyllabary = false) {
     const stg = getEffectiveStagesForModule(modId, isSyllabary);
     const filtered = candidateCycles.filter(c => {
-        if (c === 0 || c === 1) return stg.c1 !== false;
-        if (c === 2) return stg.c2 !== false;
-        if (c === 3) return stg.c3 !== false;
-        if (c >= 4) return stg.c4 !== false;
+        const key = `c${c}`;
+        if (typeof stg[key] === 'boolean') return stg[key];
         return true;
     });
-    return filtered.length > 0 ? filtered : [candidateCycles[0] || 1];
+    return filtered.length > 0 ? filtered : [candidateCycles[0]];
 }
 
-/* ESCOPO CLÍNICO DO PRÉ-TESTE EM CADEIA POR VARIAÇÃO (VAR 1 -> VAR N) */
-function isModuleEligibleForDefaultPreTestChain(modId) {
-    const idStr = String(modId || '');
-    const tCfg = getTaskConfig(idStr);
-    if (tCfg && tCfg.forceProbeMode === 'TRAIN') return false;
-    if (tCfg && tCfg.forceProbeMode === 'PROBE') return true;
-
-    if (/^E1_/.test(idStr) || /^E5_/.test(idStr) || ['E3_2', 'E3_3', 'E3_6', 'VOGAIS', 'ENCONTROS', 'EX_TYPO_GEN'].includes(idStr)) {
-        return false;
+function buildE31StepTrials(stepNum, baseWords, activeGearId) {
+    const cleanBase = baseWords.map(w => String(w).replace(/-/g, '').trim().toUpperCase());
+    if (stepNum === 1 || stepNum === 2) {
+        return [...baseWords];
     }
-    const isSylCons = ALL_SYLLABARY_KEYS.includes(idStr) && !['VOGAIS', 'ENCONTROS'].includes(idStr);
-    const isPal = idStr.startsWith('PAL_');
-    const isN4 = /^E4_/.test(idStr);
-    return isSylCons || isPal || isN4;
-}
-
-function shouldAutoStartPreTestChain(modId) {
-    const prog = getModuleProgress(modId);
-    if (isModuleMasteredStatus(prog.status) || prog.streak > 0) return false;
-    return isModuleEligibleForDefaultPreTestChain(modId);
-}
-
-/* SONDA RÁPIDA / PRÉ-TESTE EM CADEIA (VAR 1 -> VAR 2 -> ... -> VAR N) */
-function startFastTrackEntryProbe(modId, specificVarKey = null) {
-    closeModals();
-    const isEidos = getEffectiveEidosModules().some(m => m.id === modId);
-    const tCfg = getTaskConfig(modId);
-    const prevForce = tCfg.forceProbeMode;
-    tCfg.forceProbeMode = 'PROBE';
-
-    if (specificVarKey !== null) {
-        getModuleProgress(modId).activeVar = specificVarKey;
+    if (stepNum === 3) {
+        return [...cleanBase];
     }
+    if (stepNum === 4) {
+        const gearNum = Number(String(activeGearId || 'GEAR_1').replace(/\D+/g, '')) || 1;
+        const criteria = gearNum === 1
+            ? { syllableStructure: ['CV'], regularity: ['REGULAR'], familiarityMax: 2, minSyllables: 2, maxSyllables: 3 }
+            : (gearNum <= 3 ? { syllableStructure: ['CVC', 'CVVC'], familiarityMax: 2 } : { syllableStructure: ['CCV', 'CCVC'], familiarityMax: 2 });
+        const bankCandidates = (typeof queryWordBank === 'function')
+            ? queryWordBank(criteria).map(e => e.word).filter(w => !cleanBase.includes(w))
+            : [];
+        const novel = shuffleArray(bankCandidates).slice(0, Math.max(5, cleanBase.length));
+        return novel.length >= 3 ? novel.slice(0, 5) : ['BULE', 'LATA', 'MOLA', 'TELA', 'FITA'];
+    }
+    if (stepNum === 5) {
+        const gearNum = Number(String(activeGearId || 'GEAR_1').replace(/\D+/g, '')) || 1;
+        return (typeof generatePseudowords === 'function')
+            ? generatePseudowords({ gear: gearNum, targetPosition: 'MIXED', count: 5 })
+            : ['BATO', 'LOME', 'FIPA', 'MADO', 'PULO'];
+    }
+    if (stepNum === 6) {
+        return cleanBase.slice(0, 5).map(w => ({
+            targetWord: w,
+            sentence: (typeof buildContextSentenceForWord === 'function')
+                ? buildContextSentenceForWord(w)
+                : `O menino viu ${w.toLowerCase()} na sala.`
+        }));
+    }
+    return [...baseWords];
+}
 
-    if (String(modId).startsWith('FA_')) {
-        startPhonologicalModelingModule(modId, true);
-    } else if (String(modId).startsWith('PAL_')) {
-        startPalavrarioDrawer(modId, true);
-    } else if (isEidos) {
-        startEidosModule(modId, true);
+function buildPhonIdTrials(mode = 'INITIAL', count = 5) {
+    const valid = Object.values(WORD_BANK).filter(e =>
+        e.familiarity <= 2 && e.count >= 2 && e.count <= 3 && Array.isArray(e.phonemes) && e.phonemes.length >= 3
+    );
+    const chosen = shuffleArray(valid);
+    const trials = [];
+    const usedTargets = new Set();
+
+    for (let i = 0; i < chosen.length && trials.length < count; i++) {
+        const entry = chosen[i];
+        const ph = mode === 'FINAL' ? entry.phonemes[entry.phonemes.length - 1] : entry.phonemes[0];
+        if (!ph || !PHONEME_TO_AUDIO_KEY[ph] || usedTargets.has(entry.word)) continue;
+
+        const dists = shuffleArray(valid.filter(other => {
+            if (other.word === entry.word) return false;
+            const otherPh = mode === 'FINAL' ? other.phonemes[other.phonemes.length - 1] : other.phonemes[0];
+            return otherPh !== ph;
+        })).slice(0, 2).map(d => d.word);
+
+        if (dists.length >= 2) {
+            usedTargets.add(entry.word);
+            trials.push({
+                mode,
+                target: entry.word,
+                targetPhoneme: ph,
+                distractors: dists
+            });
+        }
+    }
+    return trials;
+}
+
+function startEidosModule(modId, forcePreTest = false) {
+    const mod = getEffectiveEidosModules().find(m => m.id === modId);
+    if (!mod || !ensureSessionTimerStarted()) return;
+
+    const autoPreTest = forcePreTest || shouldAutoStartPreTestChain(modId);
+    const inProbe = autoPreTest || isModuleInProbeMode(modId);
+    const activeVar = getActiveVariationForModule(modId);
+    const activeGearId = getActiveSyllabaryGearId();
+
+    let pool = getPhasePool(modId, activeVar);
+    let trials = [];
+    let activeCycles = [1];
+
+    if (mod.subType === 'TRACKING') {
+        trials = shuffleArray(pool).slice(0, 5);
+        activeCycles = [1];
+    } else if (mod.subType === 'SYM_DISC' || mod.subType === 'MIRROR_GRAPH') {
+        trials = shuffleArray(pool);
+        activeCycles = [1];
+    } else if (mod.subType === 'VOWELS_PURE' || mod.subType === 'VOCAL_ENCOUNTERS' || mod.subType === 'SYL_RECOG_CV') {
+        trials = shuffleArray(pool).slice(0, 6);
+        activeCycles = inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, [1, 2, 3]);
+    } else if (mod.subType === 'WORD_IDENT_MM') {
+        const w = shuffleArray(pool).slice(0, 6);
+        trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
+        activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
+    } else if (mod.subType === 'EQUIV_4STEPS_MM') {
+        const w = shuffleArray(pool).slice(0, 6);
+        if (inProbe) {
+            trials = [...w];
+            activeCycles = [3, 4, 5, 6];
+        } else {
+            trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
+            activeCycles = filterCyclesByTaskConfig(modId, [1, 2]);
+        }
+    } else if (mod.subType === 'SYL_BUILD_SLIDER') {
+        trials = shuffleArray(pool).slice(0, 6);
+        activeCycles = inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, [1, 2, 3]);
+    } else if (mod.subType === 'SYL_WORD_BUILD') {
+        // Escada CRMTS de 6 Degraus (Preset: [2, 3, 4, 5]; 1 e 6 opcionais; 5 itens por degrau)
+        const baseWords = shuffleArray(pool).slice(0, 5);
+        pool = [...baseWords];
+        activeCycles = inProbe ? [3, 4, 5] : filterCyclesByTaskConfig(modId, [1, 2, 3, 4, 5, 6]);
+        trials = buildE31StepTrials(activeCycles[0], baseWords, activeGearId);
+    } else if (mod.subType === 'PHON_ID') {
+        activeCycles = inProbe ? [1, 2] : filterCyclesByTaskConfig(modId, [1, 2]);
+        trials = buildPhonIdTrials(activeCycles[0] === 2 ? 'FINAL' : 'INITIAL', 5);
+        pool = trials.map(t => t.target);
+    } else if (mod.subType === 'PHON_SYNTH') {
+        trials = shuffleArray(pool).slice(0, 5);
+        activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
+    } else if (mod.subType === 'ELKONIN_BOXES') {
+        const cleanElkonin = pool.filter(w => {
+            const k = getNormalizedWordKey(w);
+            const e = WORD_BANK[k];
+            const g = (typeof extractGraphemeUnits === 'function') ? extractGraphemeUnits(k) : [];
+            return e && Array.isArray(e.phonemes) && g.length === e.phonemes.length;
+        });
+        trials = shuffleArray(cleanElkonin.length >= 3 ? cleanElkonin : ['BOLA', 'GATO', 'SAPO', 'MALA', 'PATO']).slice(0, 5);
+        activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
+    } else if (mod.subType === 'PHON_OMISSION') {
+        const omList = (typeof PHONEME_OMISSION_BANK !== 'undefined')
+            ? PHONEME_OMISSION_BANK.filter(x => x.var === activeVar)
+            : [];
+        trials = shuffleArray(omList.length > 0 ? omList : PHONEME_OMISSION_BANK).slice(0, 5);
+        pool = trials.map(t => t.result);
+        activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
+    } else if (mod.subType === 'WORD_FORMER') {
+        const wfList = (typeof WORD_FORMER_CHAINS !== 'undefined')
+            ? WORD_FORMER_CHAINS.filter(x => x.var === activeVar)
+            : [];
+        trials = [...(wfList.length > 0 ? wfList : WORD_FORMER_CHAINS)].slice(0, 5);
+        pool = trials.map(t => t.target);
+        activeCycles = [1];
+    } else if (mod.subType === 'WORD_SPACE') {
+        // 5.2 Segmentação Lexical em 2 ciclos: Ciclo 1 (espaços marcados) + Ciclo 2 (frase aglutinada sem dica)
+        trials = shuffleArray(pool).slice(0, 4);
+        activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
+    } else if (['FADEOUT_COLOR_MM', 'CASE_GEN_MM', 'TYPO_GEN_MM', 'FIG_WORD_MM', 'SEMANTIC_CAT_MM'].includes(mod.subType)) {
+        const w = shuffleArray(pool).slice(0, 6);
+        trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
+        activeCycles = [1];
+    } else if (mod.subType === 'COPY_CRMTS' || mod.subType === 'DICT_CRMTS' || mod.subType === 'RECOMB_STT' || mod.subType === 'SPRINT_3S' || mod.subType === 'SYNTACTIC_GROUP' || mod.subType === 'SENTENCE_BUILD' || mod.subType === 'SYL_COUNT') {
+        trials = shuffleArray(pool).slice(0, mod.subType === 'SPRINT_3S' ? 8 : 5);
+        activeCycles = [1];
+    } else if (mod.subType === 'SYNTACTIC_WH') {
+        trials = [];
+        for (let i = 0; i < 5; i++) trials.push(generateLogicalSentenceTrial());
+        activeCycles = [1];
+    } else if (mod.subType === 'NARRATIVE_COHERENCE') {
+        trials = shuffleArray(NARRATIVES_DB).slice(0, 3);
+        activeCycles = activeVar === 2 ? [2] : [1];
+    } else if (mod.subType === 'CLASS_VC') {
+        trials = shuffleArray(pool).slice(0, 6);
+        activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
+    } else if (mod.subType === 'RHYME') {
+        trials = shuffleArray(RHYME_VARIATIONS[activeVar] || RHYME_VARIATIONS[1]).slice(0, 5);
+        activeCycles = [1];
+    } else if (mod.subType === 'ALLITERATION') {
+        trials = shuffleArray(ALLIT_VARIATIONS[activeVar] || ALLIT_VARIATIONS[1]).slice(0, 5);
+        activeCycles = [1];
+    } else if (mod.subType === 'MIN_PAIRS') {
+        const mp = MINIMAL_PAIRS_DB.filter(p => !p.var || p.var === activeVar);
+        trials = shuffleArray(mp.length > 0 ? mp : MINIMAL_PAIRS_DB).slice(0, 5);
+        activeCycles = [1];
+    } else if (mod.subType === 'CLASS_SP') {
+        trials = shuffleArray(pool).slice(0, 6);
+        activeCycles = [1];
+    } else if (mod.subType === 'CLASS_TOTAL_MM') {
+        trials = [['A', 'M', 'FA', 'BOLA'], ['E', 'P', 'LA', 'GATO']];
+        activeCycles = [1];
+    } else if (mod.subType === 'WORDS_EQ' || mod.subType === 'CG_ALL_SOUNDS' || mod.subType === 'QU_GU_SOUNDS') {
+        trials = shuffleArray(pool).slice(0, 6);
+        const baseCyc = (mod.subType === 'WORDS_EQ') ? [1, 2, 3, 4, 5] : [1, 2, 3];
+        activeCycles = inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, baseCyc);
     } else {
-        startStructuredSyllabary(modId, true);
+        trials = shuffleArray(pool).slice(0, 5);
+        activeCycles = [1];
     }
-
-    session.isFastTrackEntryProbe = true;
-    session.isPreTestChain = true;
-    session.preTestErrorsCount = 0;
-    tCfg.forceProbeMode = prevForce;
-}
-
-function startCustomStudioModule(modId) {
-    const customMod = (state.customModules || []).find(m => m.id === modId);
-    if (!customMod) return;
-    if (!ensureSessionTimerStarted()) return;
-
-    const inProbe = isModuleInProbeMode(modId);
-    const pool = getPhasePool(modId);
-    const targets = shuffleArray(pool).slice(0, 6);
-    const cyclesCfg = Array.isArray(customMod.cyclesConfig) && customMod.cyclesConfig.length > 0
-        ? customMod.cyclesConfig
-        : [{ mechanic: 'MTS', sdMode: 'SIMPLE', sdChannel1: 'TEXT', compChannel: 'TEXT', dmtsDelay: 0, timeoutSec: 0 }];
-
-    const baseCycles = cyclesCfg.map((_, idx) => idx + 1);
-    const activeCycles = filterCyclesByTaskConfig(modId, baseCycles, false);
 
     undoSnapshot = null;
     session = {
-        phase: customMod.id,
-        eidosMod: customMod,
-        activeVar: 1,
-        activeGear: null,
+        phase: modId,
+        eidosMod: mod,
+        activeVar,
+        activeGear: activeGearId,
         isProbeMode: inProbe,
-        isFastTrackEntryProbe: false,
-        isPreTestChain: false,
+        oneShotProbe: false,
+        isFastTrackEntryProbe: autoPreTest,
+        isPreTestChain: autoPreTest,
         preTestErrorsCount: 0,
         probeGateFailed: false,
         isStructuredSyllabary: false,
         isPalavrarioDrawer: false,
         isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: (mod.subType === 'SYL_WORD_BUILD') ? { 1: { i: 0, t: 0 }, 2: { i: 0, t: 0 }, 3: { i: 0, t: 0 }, 4: { i: 0, t: 0 }, 5: { i: 0, t: 0 }, 6: { i: 0, t: 0 } } : null,
         sylData: null,
         phonData: null,
         pool,
-        trials: targets,
+        trials,
         activeCycles,
         currentCycleIdx: 0,
         currentCycle: activeCycles[0],
@@ -5429,15 +5677,91 @@ function startCustomStudioModule(modId) {
         isPreReq: false,
         currentTrialIdx: 0,
         attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
         currentRenderedOptions: null,
         isRepeating: false,
         latencies: [],
         itemsLog: [],
-        stats: resetSessionStats(activeCycles, targets.length)
+        stats: resetSessionStats(activeCycles, trials.length)
     };
     openGame();
     renderTrial();
 }
+
+function startPalavrarioDrawer(drawerId, forcePreTest = false) {
+    const drawer = getEffectivePalavrarioDrawers().find(d => d.id === drawerId);
+    if (!drawer || !ensureSessionTimerStarted()) return;
+
+    const autoPreTest = forcePreTest || shouldAutoStartPreTestChain(drawerId);
+    const inProbe = autoPreTest || isModuleInProbeMode(drawerId);
+    const activeVar = getActiveVariationForModule(drawerId);
+    const words = shuffleArray(getModuleVariationItems(drawerId, activeVar)).slice(0, 6);
+    const groups3x3 = [words.slice(0, 3), words.slice(3, 6)].filter(g => g.length > 0);
+    const activeGearId = getActiveSyllabaryGearId();
+
+    const activeCycles = inProbe
+        ? [3, 4, 5, 6]
+        : filterCyclesByTaskConfig(drawerId, [1, 2, 3, 4, 5, 6]);
+    const firstCycle = activeCycles[0];
+
+    let initialTrials = groups3x3;
+    if (inProbe) initialTrials = [...words];
+    else if (firstCycle === 2) initialTrials = [...words];
+    else if (firstCycle >= 4) initialTrials = buildE31StepTrials(firstCycle, words, activeGearId);
+
+    undoSnapshot = null;
+    session = {
+        phase: drawerId,
+        eidosMod: {
+            id: drawerId,
+            code: drawer.code,
+            axis: 'EIXO_PALAVRAS',
+            title: drawer.title,
+            desc: drawer.desc,
+            engine: 'PALAVRARIO_ENGINE',
+            subType: inProbe ? 'EQUIV_4STEPS_MM' : 'PALAVRARIO_DRAWER'
+        },
+        activeVar,
+        activeGear: activeGearId,
+        isProbeMode: inProbe,
+        oneShotProbe: false,
+        isFastTrackEntryProbe: autoPreTest,
+        isPreTestChain: autoPreTest,
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: false,
+        isPalavrarioDrawer: true,
+        isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: { 1: { i: 0, t: 0 }, 2: { i: 0, t: 0 }, 3: { i: 0, t: 0 }, 4: { i: 0, t: 0 }, 5: { i: 0, t: 0 }, 6: { i: 0, t: 0 } },
+        sylData: { words },
+        phonData: null,
+        pool: [...words],
+        trials: initialTrials,
+        activeCycles,
+        currentCycleIdx: 0,
+        currentCycle: firstCycle,
+        isOnlyCycle3: false,
+        isPreReq: false,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
+        currentRenderedOptions: null,
+        isRepeating: false,
+        latencies: [],
+        itemsLog: [],
+        stats: resetSessionStats(activeCycles, initialTrials.length)
+    };
+    openGame();
+    renderTrial();
+}
+
 
 /* MOTOR DE GAVETAS DO PALAVRÁRIO (CAP. 4 & 5: PRÉ-TESTE EM CADEIA + TREINO + SONDAGEM) */
 function startPalavrarioDrawer(drawerId, forcePreTest = false) {
@@ -6935,6 +7259,13 @@ abaDock.style.display = 'none';
     resetAbaDockModifiers();
     session.currentCrmtsOutcome = null;
     document.getElementById('btn-dock-undo').style.display = undoSnapshot ? 'inline-flex' : 'none';
+    if (typeof dispatchPacote4Renderer === 'function' && dispatchPacote4Renderer(modelArea, compArea, badge, abaDock)) {
+        startResponseTimeoutIfConfigured();
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.animateTrialEnter === 'function') {
+            window.AlfaAnimations.animateTrialEnter(modelArea, compArea);
+        }
+        return;
+    }
 
     if (counterPill) counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
     const target = session.trials[session.currentTrialIdx];
@@ -9096,6 +9427,717 @@ function bindSyllableFusionSlider(trackId, consId, vowId, fillId, resultId, sylS
 }
 
 /* ============================================================================
+   13.5 RENDERIZADORES DO PACOTE 4 (v3.6.0)
+   5 MECÂNICAS FONÊMICAS • ESCADA CRMTS 6 DEGRAUS • 5.2 AGLUTINADA SEM DICA
+   ============================================================================ */
+let activePhonemeSeqToken = 0;
+
+function stopActivePhonemeSequence() {
+    activePhonemeSeqToken++;
+}
+
+function playIsolatedPhonemeAudio(phonemeSym, onFinished = null) {
+    const mapEntry = (typeof PHONEME_TO_AUDIO_KEY !== 'undefined' && PHONEME_TO_AUDIO_KEY[phonemeSym])
+        ? PHONEME_TO_AUDIO_KEY[phonemeSym]
+        : null;
+
+    if (mapEntry && typeof FONEMAS_AUDIO_MAP !== 'undefined' && FONEMAS_AUDIO_MAP[mapEntry.key]) {
+        const fileName = FONEMAS_AUDIO_MAP[mapEntry.key][mapEntry.varIdx] || FONEMAS_AUDIO_MAP[mapEntry.key]['1'];
+        if (fileName) {
+            const audio = new Audio(`assets/audio/fonemas/${fileName}`);
+            let done = false;
+            const finishOnce = () => {
+                if (done) return;
+                done = true;
+                if (typeof onFinished === 'function') onFinished();
+            };
+            audio.onended = finishOnce;
+            audio.onerror = () => {
+                speak(mapEntry.key.toLowerCase());
+                setTimeout(finishOnce, 450);
+            };
+            audio.play().catch(() => {
+                speak(mapEntry.key.toLowerCase());
+                setTimeout(finishOnce, 450);
+            });
+            setTimeout(finishOnce, 1400);
+            return;
+        }
+    }
+    speak(String(phonemeSym || ''));
+    setTimeout(() => { if (typeof onFinished === 'function') onFinished(); }, 450);
+}
+
+function playPhonemeSequenceWithPulses(phonemesArr, pulseContainerEl) {
+    stopActivePhonemeSequence();
+    const myToken = activePhonemeSeqToken;
+    const list = Array.isArray(phonemesArr) ? phonemesArr : [];
+    const dots = pulseContainerEl ? Array.from(pulseContainerEl.querySelectorAll('.phoneme-pulse-dot')) : [];
+    dots.forEach(d => d.classList.remove('active', 'done'));
+
+    let idx = 0;
+    const stepNext = () => {
+        if (myToken !== activePhonemeSeqToken) return;
+        if (idx > 0 && dots[idx - 1]) {
+            dots[idx - 1].classList.remove('active');
+            dots[idx - 1].classList.add('done');
+        }
+        if (idx >= list.length) return;
+        if (dots[idx]) dots[idx].classList.add('active');
+
+        const curPh = list[idx];
+        idx++;
+        playIsolatedPhonemeAudio(curPh, () => {
+            if (myToken !== activePhonemeSeqToken) return;
+            setTimeout(stepNext, 320);
+        });
+    };
+    stepNext();
+}
+
+function renderCrmtsStepPillHTML(stepNum) {
+    const activeSteps = Array.isArray(session.activeCycles) ? session.activeCycles : [stepNum];
+    const stepNames = {
+        1: 'Degrau 1 • Com Modelo',
+        2: 'Degrau 2 • Sem Modelo',
+        3: 'Degrau 3 • Leitura Própria',
+        4: 'Degrau 4 • Palavra Inédita',
+        5: 'Degrau 5 • Pseudopalavra',
+        6: 'Degrau 6 • Em Frase'
+    };
+    const dots = activeSteps.map(s => {
+        const cls = s < stepNum ? 'done' : (s === stepNum ? 'current' : '');
+        return `<span class="crmts-step-dot ${cls}"></span>`;
+    }).join('');
+    return `<div class="crmts-step-pill"><span>${stepNames[stepNum] || ('Degrau ' + stepNum)}</span><span class="crmts-step-dots">${dots}</span></div>`;
+}
+
+/* 1) 2.5 — FONEMA INICIAL E FINAL (PHON_ID) */
+function renderPhonIdTrial(trialObj, modelArea, compArea, badge) {
+    const isFinal = (trialObj.mode === 'FINAL' || session.currentCycle === 2);
+    badge.innerText = isFinal ? 'Fonema Final' : 'Fonema Inicial';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'model-audio-btn';
+    playBtn.innerHTML = `${UI_SVGS.speaker} <span style="font-size:1.05rem; font-weight:900; margin-left:8px;">${isFinal ? 'Termina com este som' : 'Começa com este som'}</span>`;
+    playBtn.onclick = () => playIsolatedPhonemeAudio(trialObj.targetPhoneme);
+    modelArea.appendChild(playBtn);
+
+    setTimeout(() => playIsolatedPhonemeAudio(trialObj.targetPhoneme), 280);
+
+    const opts = shuffleArray([trialObj.target, ...(trialObj.distractors || [])]);
+    opts.forEach(word => {
+        const card = document.createElement('div');
+        card.className = 'comp-card';
+        card.dataset.correct = (word === trialObj.target) ? 'true' : 'false';
+        card.innerHTML = renderWordVisualHTML(word, '96px');
+        card.onclick = () => {
+            stopActivePhonemeSequence();
+            handleAnswer(word === trialObj.target, card);
+        };
+        compArea.appendChild(card);
+    });
+}
+
+/* 2) 2.6 — SÍNTESE FONÊMICA (PHON_SYNTH) */
+function renderPhonSynthTrial(targetWord, modelArea, compArea, badge) {
+    const key = getNormalizedWordKey(targetWord);
+    const entry = WORD_BANK[key];
+    const phonemes = (entry && Array.isArray(entry.phonemes) && entry.phonemes.length > 0)
+        ? entry.phonemes
+        : key.toLowerCase().split('');
+    const isTextCycle = (session.currentCycle === 2);
+    badge.innerText = isTextCycle ? 'Síntese Fonêmica • Palavra' : 'Síntese Fonêmica • Figura';
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center;';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'model-audio-btn';
+    playBtn.innerHTML = `${UI_SVGS.speaker} <span style="font-size:1.05rem; font-weight:900; margin-left:8px;">Ouvir Fonemas</span>`;
+
+    const pulseRow = document.createElement('div');
+    pulseRow.className = 'phoneme-pulse-row';
+    pulseRow.innerHTML = phonemes.map(() => `<span class="phoneme-pulse-dot"></span>`).join('');
+
+    playBtn.onclick = () => playPhonemeSequenceWithPulses(phonemes, pulseRow);
+    wrap.appendChild(playBtn);
+    wrap.appendChild(pulseRow);
+    modelArea.appendChild(wrap);
+
+    setTimeout(() => playPhonemeSequenceWithPulses(phonemes, pulseRow), 300);
+
+    const opts = generateComparisons(key);
+    opts.forEach(opt => {
+        const card = document.createElement('div');
+        card.className = 'comp-card';
+        card.dataset.correct = (opt === key) ? 'true' : 'false';
+        card.innerHTML = isTextCycle ? formatCardText(opt) : renderWordVisualHTML(opt, '96px');
+        card.onclick = () => {
+            stopActivePhonemeSequence();
+            handleAnswer(opt === key, card);
+        };
+        compArea.appendChild(card);
+    });
+}
+
+/* 3) 2.7 — SEGMENTAÇÃO FONÊMICA: CAIXAS DE ELKONIN (ELKONIN_BOXES) */
+function renderElkoninTrial(targetWord, modelArea, compArea, badge) {
+    const key = getNormalizedWordKey(targetWord);
+    const entry = WORD_BANK[key];
+    const phonemes = (entry && Array.isArray(entry.phonemes)) ? entry.phonemes : key.toLowerCase().split('');
+    const graphemes = (typeof extractGraphemeUnits === 'function') ? extractGraphemeUnits(key) : key.split('');
+    const isStep2 = (session.currentCycle === 2);
+
+    badge.innerText = isStep2 ? 'Elkonin • Grafemas' : 'Elkonin • Contar Fonemas';
+
+    const topWrap = document.createElement('div');
+    topWrap.style.cssText = 'display:flex; align-items:center; gap:14px; flex-wrap:wrap; justify-content:center;';
+    const figBox = document.createElement('div');
+    figBox.className = 'model-card';
+    figBox.style.cssText = 'padding:10px 16px; min-height:auto;';
+    figBox.innerHTML = renderWordVisualHTML(key, '78px');
+    figBox.onclick = () => speak(key.toLowerCase());
+
+    const audioBtn = document.createElement('button');
+    audioBtn.type = 'button';
+    audioBtn.className = 'model-audio-btn';
+    audioBtn.innerHTML = `${UI_SVGS.speaker}`;
+    audioBtn.onclick = () => speak(key.toLowerCase());
+
+    topWrap.appendChild(figBox);
+    topWrap.appendChild(audioBtn);
+    modelArea.appendChild(topWrap);
+    setTimeout(() => speak(key.toLowerCase()), 250);
+
+    const board = document.createElement('div');
+    board.className = 'elkonin-board';
+    compArea.appendChild(board);
+
+    if (!isStep2) {
+        // Etapa 1: 6 caixas fixas para exigir contagem real de fonemas (não apenas preencher caixas vazias)
+        const totalBoxes = Math.max(6, phonemes.length);
+        let filledCount = 0;
+
+        const boxesRow = document.createElement('div');
+        boxesRow.className = 'elkonin-boxes-row';
+        const boxesEls = [];
+
+        const redrawBoxes = () => {
+            boxesEls.forEach((bx, i) => {
+                bx.classList.toggle('filled', i < filledCount);
+                bx.innerHTML = i < filledCount ? `<div class="elkonin-token"></div>` : '';
+            });
+        };
+
+        for (let i = 0; i < totalBoxes; i++) {
+            const bx = document.createElement('div');
+            bx.className = 'elkonin-box';
+            bx.onclick = () => {
+                if (blockClicks) return;
+                playSound('click');
+                if (i < filledCount) filledCount = i;
+                else filledCount = i + 1;
+                redrawBoxes();
+            };
+            boxesEls.push(bx);
+            boxesRow.appendChild(bx);
+        }
+
+        const actionsRow = document.createElement('div');
+        actionsRow.style.cssText = 'display:flex; gap:10px; align-items:center;';
+        const btnAdd = document.createElement('button');
+        btnAdd.type = 'button';
+        btnAdd.className = 'btn-action btn-cancel';
+        btnAdd.innerText = '+ Ficha';
+        btnAdd.onclick = () => {
+            if (blockClicks || filledCount >= totalBoxes) return;
+            playSound('click');
+            filledCount++;
+            redrawBoxes();
+        };
+
+        const btnCheck = document.createElement('button');
+        btnCheck.type = 'button';
+        btnCheck.className = 'btn-action';
+        btnCheck.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg> Confirmar`;
+        btnCheck.onclick = () => {
+            if (blockClicks) return;
+            if (filledCount === phonemes.length) {
+                handleAnswer(true, boxesRow);
+            } else {
+                playSound('click');
+                boxesRow.classList.add('feedback-error');
+                setTimeout(() => boxesRow.classList.remove('feedback-error'), 380);
+                session.attemptsOnCurrent++;
+                if (session.attemptsOnCurrent >= 2) {
+                    handleAnswer(false, boxesRow);
+                }
+            }
+        };
+
+        actionsRow.appendChild(btnAdd);
+        actionsRow.appendChild(btnCheck);
+        board.appendChild(boxesRow);
+        board.appendChild(actionsRow);
+        return;
+    }
+
+    // Etapa 2: Mapeamento Grafema-Fonema (fichas preenchidas + encaixe de grafemas/dígrafos)
+    const colsRow = document.createElement('div');
+    colsRow.className = 'elkonin-boxes-row';
+    const slotsEls = [];
+    let currentSlot = 0;
+
+    graphemes.forEach((g, idx) => {
+        const col = document.createElement('div');
+        col.className = 'elkonin-col';
+        col.innerHTML = `<div class="elkonin-box filled"><div class="elkonin-token"></div></div>`;
+        const slot = document.createElement('div');
+        slot.className = `elkonin-letter-slot ${idx === 0 ? 'active-slot' : ''}`;
+        slot.innerText = '';
+        slotsEls.push(slot);
+        col.appendChild(slot);
+        colsRow.appendChild(col);
+    });
+
+    const tray = document.createElement('div');
+    tray.className = 'elkonin-tokens-tray';
+    const distractorLetters = shuffleArray(['B', 'D', 'F', 'L', 'M', 'P', 'R', 'S', 'T', 'V', 'A', 'E', 'O'].filter(x => !graphemes.includes(x))).slice(0, 3);
+    const poolTokens = shuffleArray([...graphemes, ...distractorLetters]);
+
+    poolTokens.forEach(tok => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'comp-card';
+        btn.style.cssText = 'min-width:62px; min-height:62px; padding:8px 14px; font-size:1.75rem;';
+        btn.innerText = tok;
+        btn.onclick = () => {
+            if (blockClicks || currentSlot >= graphemes.length) return;
+            if (tok === graphemes[currentSlot]) {
+                playSound('win');
+                slotsEls[currentSlot].innerText = tok;
+                slotsEls[currentSlot].classList.remove('active-slot');
+                slotsEls[currentSlot].classList.add('filled');
+                btn.style.opacity = '0.28';
+                btn.disabled = true;
+                currentSlot++;
+                if (currentSlot < graphemes.length) {
+                    slotsEls[currentSlot].classList.add('active-slot');
+                } else {
+                    handleAnswer(true, colsRow);
+                }
+            } else {
+                playSound('click');
+                btn.classList.add('feedback-error');
+                setTimeout(() => btn.classList.remove('feedback-error'), 350);
+                session.attemptsOnCurrent++;
+                if (session.attemptsOnCurrent >= 2) {
+                    handleAnswer(false, btn);
+                }
+            }
+        };
+        tray.appendChild(btn);
+    });
+
+    board.appendChild(colsRow);
+    board.appendChild(tray);
+}
+
+/* 4) 2.8 — OMISSÃO FONÊMICA (PHON_OMISSION) */
+function renderPhonOmissionTrial(trialObj, modelArea, compArea, badge) {
+    const isFading = (session.currentCycle === 2);
+    badge.innerText = isFading ? 'Omissão Fonêmica • Fading' : 'Omissão Fonêmica';
+
+    const w = String(trialObj.baseWord || '');
+    const isInit = (trialObj.position !== 'FINAL');
+    const targetChar = isInit ? w.charAt(0) : w.charAt(w.length - 1);
+    const restText = isInit ? w.slice(1) : w.slice(0, -1);
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:10px;';
+
+    const cutBadge = document.createElement('div');
+    cutBadge.className = 'omission-cut-badge';
+    cutBadge.innerText = `Tirar o som ${isInit ? 'inicial' : 'final'} "${trialObj.removeGrapheme}"`;
+
+    const wordBox = document.createElement('div');
+    wordBox.className = 'omission-word-box';
+    const targetSpan = `<span class="omission-target-char ${isFading ? 'faded' : ''}">${targetChar}</span>`;
+    wordBox.innerHTML = isInit ? `${targetSpan}<span>${restText}</span>` : `<span>${restText}</span>${targetSpan}`;
+    wordBox.onclick = () => speak(w.toLowerCase());
+
+    wrap.appendChild(cutBadge);
+    wrap.appendChild(wordBox);
+    modelArea.appendChild(wrap);
+
+    setTimeout(() => {
+        speak(w.toLowerCase());
+        setTimeout(() => playIsolatedPhonemeAudio(trialObj.removePhoneme), 750);
+    }, 250);
+
+    const opts = shuffleArray([trialObj.result, ...(trialObj.distractors || []).slice(0, 2)]);
+    opts.forEach(opt => {
+        const card = document.createElement('div');
+        card.className = 'comp-card';
+        card.dataset.correct = (opt === trialObj.result) ? 'true' : 'false';
+        card.innerHTML = formatCardText(opt);
+        card.onclick = () => handleAnswer(opt === trialObj.result, card);
+        compArea.appendChild(card);
+    });
+}
+
+/* 5) 2.9 — FORMADOR DE PALAVRAS DIGITAL (WORD_FORMER) */
+function renderWordFormerTrial(trialObj, modelArea, compArea, badge, abaDock) {
+    badge.innerText = 'Formador de Palavras';
+    const base = String(trialObj.base || 'PATO');
+    const target = String(trialObj.target || 'MATO');
+    const slotIdx = typeof trialObj.slotIdx === 'number' ? trialObj.slotIdx : 0;
+
+    const topWrap = document.createElement('div');
+    topWrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:10px;';
+
+    const promptRow = document.createElement('div');
+    promptRow.style.cssText = 'display:flex; align-items:center; gap:12px;';
+    const figPreview = document.createElement('div');
+    figPreview.className = 'model-card';
+    figPreview.style.cssText = 'padding:8px 14px; min-height:auto;';
+    figPreview.innerHTML = renderWordVisualHTML(target, '74px');
+    figPreview.onclick = () => speak(target.toLowerCase());
+
+    const audioBtn = document.createElement('button');
+    audioBtn.type = 'button';
+    audioBtn.className = 'model-audio-btn';
+    audioBtn.innerHTML = `${UI_SVGS.speaker}`;
+    audioBtn.onclick = () => speak(target.toLowerCase());
+    promptRow.appendChild(figPreview);
+    promptRow.appendChild(audioBtn);
+
+    const slotsRow = document.createElement('div');
+    slotsRow.className = 'word-former-slots';
+    let targetSlotEl = null;
+
+    base.split('').forEach((ch, idx) => {
+        const slot = document.createElement('div');
+        slot.className = `word-former-slot ${idx === slotIdx ? 'target-slot' : ''}`;
+        slot.innerText = idx === slotIdx ? '?' : ch;
+        if (idx === slotIdx) targetSlotEl = slot;
+        slotsRow.appendChild(slot);
+    });
+
+    topWrap.appendChild(promptRow);
+    topWrap.appendChild(slotsRow);
+    modelArea.appendChild(topWrap);
+    setTimeout(() => speak(target.toLowerCase()), 250);
+
+    const letters = shuffleArray([trialObj.targetLetter, ...(trialObj.distractors || ['B', 'L', 'S']).slice(0, 3)]);
+    letters.forEach(lt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'comp-card';
+        btn.style.cssText = 'min-width:74px; min-height:74px; font-size:2.1rem;';
+        btn.innerText = lt;
+        btn.onclick = () => {
+            if (blockClicks) return;
+            if (lt === trialObj.targetLetter) {
+                playSound('win');
+                if (targetSlotEl) {
+                    targetSlotEl.innerText = lt;
+                    targetSlotEl.classList.remove('target-slot');
+                    targetSlotEl.classList.add('filled-slot');
+                }
+                // Separa desfecho da troca e libera validação da leitura oral no Bottom Sheet ABA
+                session.currentCrmtsOutcome = (session.attemptsOnCurrent === 0) ? 'I' : 'D';
+                session.attemptsOnCurrent = 0;
+                trialStartTime = Date.now();
+                promptRow.style.display = 'none';
+                compArea.innerHTML = `<div style="font-size:0.95rem; font-weight:800; color:var(--text-light);">Agora leia a palavra formada em voz alta</div>`;
+                if (abaDock) abaDock.style.display = 'flex';
+            } else {
+                playSound('click');
+                btn.classList.add('feedback-error');
+                setTimeout(() => btn.classList.remove('feedback-error'), 350);
+                session.attemptsOnCurrent++;
+            }
+        };
+        compArea.appendChild(btn);
+    });
+}
+
+/* 6) ESCADA DE TRANSFERÊNCIA CRMTS EM 6 DEGRAUS (E3_1 & DEGRAUS OPCIONAIS DO PALAVRÁRIO) */
+function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, badge, abaDock) {
+    const stepBadges = {
+        1: 'CRMTS • Degrau 1 (Modelo)',
+        2: 'CRMTS • Degrau 2 (Sem Modelo)',
+        3: 'CRMTS • Degrau 3 (Leitura Própria)',
+        4: 'CRMTS • Degrau 4 (Palavra Inédita)',
+        5: 'CRMTS • Degrau 5 (Pseudopalavra)',
+        6: 'CRMTS • Degrau 6 (Em Frase)'
+    };
+    badge.innerText = stepBadges[stepNum] || 'CRMTS';
+
+    // Degraus 1 e 2: Montagem por Sílabas (com ou sem modelo escrito)
+    if (stepNum === 1 || stepNum === 2) {
+        const rawStr = String(curTrial || 'BO-LA');
+        const cleanWord = rawStr.replace(/-/g, '').trim().toUpperCase();
+        const bankEntry = WORD_BANK[cleanWord];
+        const targetSyls = rawStr.includes('-')
+            ? rawStr.split('-').map(s => s.trim().toUpperCase()).filter(Boolean)
+            : (bankEntry && Array.isArray(bankEntry.syllables) ? [...bankEntry.syllables] : [cleanWord]);
+
+        const topWrap = document.createElement('div');
+        topWrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; width:100%;';
+        topWrap.innerHTML = renderCrmtsStepPillHTML(stepNum);
+
+        const promptBox = document.createElement('div');
+        promptBox.id = 'crmts-top-prompt-box';
+        promptBox.style.cssText = 'display:flex; align-items:center; gap:14px; justify-content:center; flex-wrap:wrap;';
+
+        const figCard = document.createElement('div');
+        figCard.className = 'model-card';
+        figCard.style.cssText = 'padding:10px 18px; min-height:auto; display:flex; align-items:center; gap:14px;';
+        figCard.innerHTML = `${renderWordVisualHTML(cleanWord, '76px')}${stepNum === 1 ? `<span style="font-size:2.3rem; font-weight:900;">${cleanWord}</span>` : ''}`;
+        figCard.onclick = () => speak(cleanWord.toLowerCase());
+
+        const audioBtn = document.createElement('button');
+        audioBtn.type = 'button';
+        audioBtn.className = 'model-audio-btn';
+        audioBtn.innerHTML = `${UI_SVGS.speaker}`;
+        audioBtn.onclick = () => speak(cleanWord.toLowerCase());
+
+        promptBox.appendChild(figCard);
+        promptBox.appendChild(audioBtn);
+        topWrap.appendChild(promptBox);
+
+        const slotsWrap = document.createElement('div');
+        slotsWrap.style.cssText = 'display:flex; gap:10px; justify-content:center; margin-top:14px; flex-wrap:wrap;';
+        const slotEls = [];
+        targetSyls.forEach((_, idx) => {
+            const sl = document.createElement('div');
+            sl.className = `word-former-slot ${idx === 0 ? 'target-slot' : ''}`;
+            sl.style.minWidth = '82px';
+            sl.innerText = '';
+            slotEls.push(sl);
+            slotsWrap.appendChild(sl);
+        });
+        topWrap.appendChild(slotsWrap);
+        modelArea.appendChild(topWrap);
+
+        setTimeout(() => speak(cleanWord.toLowerCase()), 250);
+
+        const distSyls = shuffleArray(['BA', 'LA', 'MA', 'PA', 'SA', 'TA', 'BO', 'LO', 'TO', 'CA', 'GA', 'FA'].filter(s => !targetSyls.includes(s))).slice(0, 2);
+        const sylPool = shuffleArray([...targetSyls, ...distSyls]);
+        let curIdx = 0;
+
+        sylPool.forEach(syl => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'comp-card';
+            btn.style.cssText = 'min-width:86px; min-height:68px; font-size:1.85rem;';
+            btn.innerText = syl;
+            btn.onclick = () => {
+                if (blockClicks || curIdx >= targetSyls.length) return;
+                if (syl === targetSyls[curIdx]) {
+                    playSound('win');
+                    slotEls[curIdx].innerText = syl;
+                    slotEls[curIdx].classList.remove('target-slot');
+                    slotEls[curIdx].classList.add('filled-slot');
+                    btn.style.opacity = '0.28';
+                    btn.disabled = true;
+                    curIdx++;
+                    if (curIdx < targetSyls.length) {
+                        slotEls[curIdx].classList.add('target-slot');
+                    } else {
+                        handleAnswer(true, slotsWrap);
+                    }
+                } else {
+                    playSound('click');
+                    btn.classList.add('feedback-error');
+                    setTimeout(() => btn.classList.remove('feedback-error'), 350);
+                    session.attemptsOnCurrent++;
+                    if (session.attemptsOnCurrent >= 2) {
+                        handleAnswer(false, btn);
+                    }
+                }
+            };
+            compArea.appendChild(btn);
+        });
+        return;
+    }
+
+    // Degraus 3, 4, 5 e 6: Leitura Oral Limpa (sem áudio-modelo) validada no Bottom Sheet ABA
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:14px;';
+    wrap.innerHTML = renderCrmtsStepPillHTML(stepNum);
+
+    const card = document.createElement('div');
+    card.className = 'model-card';
+    if (stepNum === 6 && typeof curTrial === 'object' && curTrial.sentence) {
+        const tw = String(curTrial.targetWord || '');
+        const regex = tw ? new RegExp(`(${tw})`, 'i') : null;
+        const formatted = regex
+            ? curTrial.sentence.replace(regex, `<span style="color:var(--primary-dark); text-decoration:underline; text-underline-offset:5px;">$1</span>`)
+            : curTrial.sentence;
+        card.style.cssText = 'font-size:1.85rem; padding:24px 30px; max-width:90vw; line-height:1.45;';
+        card.innerHTML = formatted;
+    } else {
+        const displayWord = String(curTrial || '').replace(/-/g, '').trim().toUpperCase();
+        card.style.cssText = 'font-size:3.2rem; padding:26px 46px; color:#0F172A;';
+        card.innerHTML = formatCardText(displayWord);
+    }
+
+    wrap.appendChild(card);
+    modelArea.appendChild(wrap);
+
+    compArea.innerHTML = `<div style="font-size:0.95rem; font-weight:800; color:var(--text-light);">Leia em voz alta • Registre no painel abaixo</div>`;
+    if (abaDock) abaDock.style.display = 'flex';
+}
+
+/* 7) 5.2 SEGMENTAÇÃO LEXICAL EM 2 CICLOS (CICLO 1 MODELAGEM • CICLO 2 AGLUTINADA SEM DICA) */
+function renderWordSpaceTwoCyclesTrial(sentenceStr, modelArea, compArea, badge) {
+    const cleanSentence = String(sentenceStr || 'A BOLA ROLOU').trim().toUpperCase();
+    const words = cleanSentence.split(/\s+/).filter(Boolean);
+    const isAgglutinated = (session.currentCycle === 2 || session.isProbeMode);
+
+    badge.innerText = isAgglutinated ? '5.2 Segmentação • Sem Dica' : '5.2 Segmentação • Com Apoio';
+
+    if (!isAgglutinated) {
+        // Ciclo 1: Espaços marcados entre palavras
+        const strip = document.createElement('div');
+        strip.className = 'agglutinated-word-strip';
+        strip.style.gap = '6px';
+        let remaining = Math.max(0, words.length - 1);
+
+        words.forEach((w, idx) => {
+            const span = document.createElement('span');
+            span.className = 'aggl-letter-cell';
+            span.innerText = w;
+            strip.appendChild(span);
+
+            if (idx < words.length - 1) {
+                const gapBtn = document.createElement('button');
+                gapBtn.type = 'button';
+                gapBtn.className = 'letter-cut-hotspot';
+                gapBtn.style.cssText = 'width:34px; margin:0 4px; border:2px dashed #CBD5E1; background:#F8FAFC;';
+                gapBtn.onclick = () => {
+                    if (blockClicks || gapBtn.classList.contains('cut')) return;
+                    playSound('win');
+                    gapBtn.classList.add('cut');
+                    gapBtn.style.border = '';
+                    gapBtn.style.background = '';
+                    gapBtn.innerText = '|';
+                    remaining--;
+                    if (remaining <= 0) handleAnswer(true, strip);
+                };
+                strip.appendChild(gapBtn);
+            }
+        });
+        modelArea.appendChild(strip);
+        compArea.innerHTML = `<div style="font-size:0.9rem; font-weight:800; color:var(--text-light);">Toque nos espaços para separar as palavras</div>`;
+        return;
+    }
+
+    // Ciclo 2: Frase totalmente aglutinada (ABOLAROLOU) com hotspots neutros entre TODAS as letras
+    const joined = words.join('');
+    const boundaryIndices = new Set();
+    let acc = 0;
+    for (let i = 0; i < words.length - 1; i++) {
+        acc += words[i].length;
+        boundaryIndices.add(acc - 1);
+    }
+
+    let remainingCuts = boundaryIndices.size;
+    const strip = document.createElement('div');
+    strip.className = 'agglutinated-word-strip';
+
+    for (let i = 0; i < joined.length; i++) {
+        const chSpan = document.createElement('span');
+        chSpan.className = 'aggl-letter-cell';
+        chSpan.innerText = joined[i];
+        strip.appendChild(chSpan);
+
+        if (i < joined.length - 1) {
+            const hotspot = document.createElement('button');
+            hotspot.type = 'button';
+            hotspot.className = 'letter-cut-hotspot';
+            hotspot.setAttribute('aria-label', 'Separar aqui');
+            const isCorrectBoundary = boundaryIndices.has(i);
+            hotspot.onclick = () => {
+                if (blockClicks || hotspot.classList.contains('cut')) return;
+                if (isCorrectBoundary) {
+                    playSound('win');
+                    hotspot.classList.add('cut');
+                    hotspot.innerText = '|';
+                    remainingCuts--;
+                    if (remainingCuts <= 0) {
+                        handleAnswer(true, strip);
+                    }
+                } else {
+                    playSound('click');
+                    hotspot.classList.add('wrong-cut');
+                    setTimeout(() => hotspot.classList.remove('wrong-cut'), 380);
+                    session.attemptsOnCurrent++;
+                    if (session.attemptsOnCurrent >= 2) {
+                        handleAnswer(false, hotspot);
+                    }
+                }
+            };
+            strip.appendChild(hotspot);
+        }
+    }
+
+    modelArea.appendChild(strip);
+    compArea.innerHTML = `<div style="font-size:0.9rem; font-weight:800; color:var(--text-light);">Toque exatamente entre as palavras para separar a frase</div>`;
+}
+
+/* ROTEADOR ÚNICO CHAMADO POR renderTrial() */
+function dispatchPacote4Renderer(modelArea, compArea, badge, abaDock) {
+    stopActivePhonemeSequence();
+    const curTrial = session.trials[session.currentTrialIdx];
+
+    if (session.isPalavrarioDrawer && !session.isProbeMode && session.currentCycle >= 4) {
+        renderCrmtsTransferLadderTrial(curTrial, session.currentCycle, modelArea, compArea, badge, abaDock);
+        return true;
+    }
+
+    if (!session.eidosMod) return false;
+    const st = session.eidosMod.subType;
+
+    if (st === 'PHON_ID') {
+        renderPhonIdTrial(curTrial, modelArea, compArea, badge);
+        return true;
+    }
+    if (st === 'PHON_SYNTH') {
+        renderPhonSynthTrial(curTrial, modelArea, compArea, badge);
+        return true;
+    }
+    if (st === 'ELKONIN_BOXES') {
+        renderElkoninTrial(curTrial, modelArea, compArea, badge);
+        return true;
+    }
+    if (st === 'PHON_OMISSION') {
+        renderPhonOmissionTrial(curTrial, modelArea, compArea, badge);
+        return true;
+    }
+    if (st === 'WORD_FORMER') {
+        renderWordFormerTrial(curTrial, modelArea, compArea, badge, abaDock);
+        return true;
+    }
+    if (st === 'SYL_WORD_BUILD') {
+        renderCrmtsTransferLadderTrial(curTrial, session.currentCycle, modelArea, compArea, badge, abaDock);
+        return true;
+    }
+    if (st === 'WORD_SPACE') {
+        renderWordSpaceTwoCyclesTrial(curTrial, modelArea, compArea, badge);
+        return true;
+    }
+    return false;
+}
+
+
+/* ============================================================================
    ALFAMTS - MOTOR PRINCIPAL (app.js - PARTE 3 DE 3: SEÇÕES 14 A 19)
    RESPOSTAS • TRAVA DO DOCK • TELEMETRIA CLÍNICA (JANELA RECENTE) • ESTÚDIO A4
    ============================================================================ */
@@ -9274,6 +10316,16 @@ function logCurrentTrialOutcome(outcomeCode, meta = {}) {
         ? meta.latencySec
         : Number(((Date.now() - trialStartTime) / 1000).toFixed(2));
 
+    const isCrmtsLadder = !!(session.crmtsStepStats && (
+        (session.eidosMod && session.eidosMod.subType === 'SYL_WORD_BUILD') ||
+        (session.isPalavrarioDrawer && !session.isProbeMode)
+    ));
+
+    if (isCrmtsLadder && session.crmtsStepStats[cyc]) {
+        session.crmtsStepStats[cyc].t++;
+        if (outcomeCode === 'I') session.crmtsStepStats[cyc].i++;
+    }
+
     const entryMeta = {
         outcome: outcomeCode,
         promptLevel: (outcomeCode === 'D') ? (meta.promptLevel || null) : null,
@@ -9284,6 +10336,10 @@ function logCurrentTrialOutcome(outcomeCode, meta = {}) {
         fluencyTargetMet: (typeof meta.fluencyTargetMet === 'boolean') ? meta.fluencyTargetMet : true,
         isProbe: isProbeFlag
     };
+
+    if (isCrmtsLadder) {
+        entryMeta.crmtsStep = cyc;
+    }
 
     if (session.currentCrmtsOutcome) {
         entryMeta.crmtsOutcome = session.currentCrmtsOutcome;
@@ -9298,7 +10354,7 @@ function logCurrentTrialOutcome(outcomeCode, meta = {}) {
         });
     });
 
-session.currentCrmtsOutcome = null;
+    session.currentCrmtsOutcome = null;
     if (typeof evaluateTrialReinforcement === 'function') {
         evaluateTrialReinforcement(outcomeCode);
     }
@@ -9781,6 +10837,8 @@ window.receberTextoDoKodular = function(transcript) { processSpeech(transcript);
    16. FECHAMENTO DE CICLO, MAESTRIA REAL, TRILHA VIVA E MODAL LÚDICO (v3.3.0)
    ============================================================================ */
 function finishCycle() {
+    if (typeof stopActivePhonemeSequence === 'function') stopActivePhonemeSequence();
+
     if (session.isPhonemeCheckpoint && session.phonData && !session.phonData.isRetrainingErrors) {
         const failed = session.phonData.failedPhonemes || [];
         if (failed.length > 0) {
@@ -9819,6 +10877,14 @@ function finishCycle() {
                 session.currentCycle,
                 session.phonData.overlearningList
             );
+        } else if (session.eidosMod && session.eidosMod.subType === 'PHON_ID') {
+            session.trials = buildPhonIdTrials(session.currentCycle === 2 ? 'FINAL' : 'INITIAL', 5);
+            const cat = `c${session.currentCycle}`;
+            if (session.stats[cat]) session.stats[cat].total = session.trials.length;
+        } else if (session.eidosMod && session.eidosMod.subType === 'SYL_WORD_BUILD') {
+            session.trials = buildE31StepTrials(session.currentCycle, session.pool, session.activeGear);
+            const cat = `c${session.currentCycle}`;
+            if (session.stats[cat]) session.stats[cat].total = session.trials.length;
         } else if (session.isStructuredSyllabary && session.sylData) {
             if (session.currentCycle === 1) {
                 session.trials = [...session.sylData.syllables];
@@ -9831,6 +10897,10 @@ function finishCycle() {
         } else if (session.isPalavrarioDrawer && !session.isProbeMode && session.sylData) {
             if (session.currentCycle === 2) {
                 session.trials = shuffleArray([...session.sylData.words]);
+            } else if (session.currentCycle >= 4) {
+                session.trials = buildE31StepTrials(session.currentCycle, session.sylData.words, session.activeGear);
+                const cat = `c${session.currentCycle}`;
+                if (session.stats[cat]) session.stats[cat].total = session.trials.length;
             } else {
                 const w = shuffleArray([...session.sylData.words]);
                 session.trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
@@ -9841,6 +10911,7 @@ function finishCycle() {
 }
 
 function checkBlockMastery() {
+    if (typeof stopActivePhonemeSequence === 'function') stopActivePhonemeSequence();
     clearAllTrialTimers();
     if (typeof updateGameProgressBar === 'function') {
         updateGameProgressBar(true, 100);
@@ -9858,6 +10929,23 @@ function checkBlockMastery() {
     if (session.phonemePreTestMastered && totalTrials === 0) {
         accuracy = 100;
     }
+
+    // Trava de Transferência CRMTS: acertos nos Degraus 1/2 não substituem Degraus 4/5 quando ativos
+    let crmtsTransferFailed = false;
+    const crit = state.settings.crit || 90;
+    if (session.eidosMod && session.eidosMod.subType === 'SYL_WORD_BUILD' && session.crmtsStepStats) {
+        [4, 5].forEach(stepNum => {
+            if (Array.isArray(session.activeCycles) && session.activeCycles.includes(stepNum)) {
+                const st = session.crmtsStepStats[stepNum];
+                if (st && st.t > 0) {
+                    const stepAcc = Math.round((st.i / st.t) * 100);
+                    if (stepAcc < crit) crmtsTransferFailed = true;
+                }
+            }
+        });
+    }
+
+    const effectiveGateFailed = !!(session.probeGateFailed || crmtsTransferFailed);
 
     const avgLatency = session.latencies.length > 0
         ? Number((session.latencies.reduce((a, b) => a + b, 0) / session.latencies.length).toFixed(2))
@@ -9879,7 +10967,7 @@ function checkBlockMastery() {
             if (accuracy > prog.bestAcc) prog.bestAcc = accuracy;
             if (avgLatency > 0) prog.avgLatency = avgLatency;
             if (prog.status === 'maintenance_due' || prog.maintenanceDue) {
-                const passedMaint = (accuracy >= (state.settings.crit || 90) && !session.probeGateFailed);
+                const passedMaint = (accuracy >= crit && !effectiveGateFailed);
                 prog.maintenanceCheck = { date: new Date().toLocaleDateString('pt-BR'), acc: accuracy, passed: passedMaint };
                 prog.maintenanceDue = false;
                 if (passedMaint) {
@@ -9892,7 +10980,7 @@ function checkBlockMastery() {
             prog.promotedToProbe = false;
             saveState();
         } else if (session.isPreTestChain || session.isFastTrackEntryProbe) {
-            if (accuracy === 100 && !session.probeGateFailed) {
+            if (accuracy === 100 && !effectiveGateFailed) {
                 if (!prog.preTestCompletedVars.includes(usedVar)) {
                     prog.preTestCompletedVars.push(usedVar);
                 }
@@ -9907,7 +10995,6 @@ function checkBlockMastery() {
                     return;
                 }
 
-                // 1.1 Fast-track sem fabricar streak multi-sessão
                 prog.baselineAcc = 100;
                 prog.status = 'mastered_pretest';
                 prog.masteryOrigin = 'mastered_pretest';
@@ -9924,18 +11011,18 @@ function checkBlockMastery() {
                 return;
             }
         } else if (session.phonemePreTestMastered) {
-            // 1.1 Ciclo 0 do Alfabeto Fonológico: mastered_pretest sem fabricar streak
             prog.baselineAcc = 100;
             prog.status = 'mastered_pretest';
             prog.masteryOrigin = 'mastered_pretest';
             prog.maintenanceDue = false;
             prog.bestAcc = 100;
             prog.lastDate = new Date().toLocaleDateString('pt-BR');
+            if (!state.manualProgressionOverride) unlockNextInSequence(session.phase);
             saveState();
         } else {
-            prog = registerMasteryAttempt(session.phase, accuracy, avgLatency, session.probeGateFailed);
+            prog = registerMasteryAttempt(session.phase, accuracy, avgLatency, effectiveGateFailed);
 
-            if (session.isPhonemeCheckpoint && accuracy === 100 && !session.probeGateFailed && session.phonData && session.phonData.setObj) {
+            if (session.isPhonemeCheckpoint && accuracy === 100 && !effectiveGateFailed && session.phonData && session.phonData.setObj) {
                 const curSet = session.phonData.setObj;
                 curSet.members.forEach(mId => {
                     const mp = getModuleProgress(mId);
@@ -9982,15 +11069,17 @@ function checkBlockMastery() {
         const itemsArr = Array.isArray(session.itemsLog) ? [...session.itemsLog] : [];
         const slowIndepCount = itemsArr.filter(it => it.outcome === 'I' && it.fluencyTargetMet === false).length;
 
-        const statusLabel = prog.revertedToTrain
-            ? 'Retorno ao Treino'
-            : (prog.status === 'mastered_pretest'
-                ? 'Domínio Prévio'
-                : (prog.status === 'mastered_trained'
-                    ? 'Consolidado'
-                    : (prog.status === 'maintenance_due'
-                        ? 'Revisão Recomendada'
-                        : (accuracy >= state.settings.crit ? 'Meta Atingida' : 'Em Treino'))));
+        const statusLabel = crmtsTransferFailed
+            ? 'Transferência Pendente'
+            : (prog.revertedToTrain
+                ? 'Retorno ao Treino'
+                : (prog.status === 'mastered_pretest'
+                    ? 'Domínio Prévio'
+                    : (prog.status === 'mastered_trained'
+                        ? 'Consolidado'
+                        : (prog.status === 'maintenance_due'
+                            ? 'Revisão Recomendada'
+                            : (accuracy >= crit ? 'Meta Atingida' : 'Em Treino')))));
 
         const dataObj = {
             n: state.student || "ALUNO",
@@ -10005,9 +11094,10 @@ function checkBlockMastery() {
             isProbe: isProbeSession,
             itemsLog: itemsArr,
             slowIndepCount,
+            crmtsStepStats: session.crmtsStepStats ? JSON.parse(JSON.stringify(session.crmtsStepStats)) : null,
             variacao: usedVar,
-            nv: session.eidosMod ? session.eidosMod.level : "SILABARIO",
-            crit: state.settings.crit,
+            nv: (session.eidosMod && session.eidosMod.axis) ? session.eidosMod.axis : "EIXO_SILABAS",
+            crit,
             acc: accuracy,
             lat: avgLatency,
             streak: prog.status === 'mastered_pretest' ? 'Pré-teste' : `${prog.streak}/${state.settings.consecDays}`,
@@ -10015,7 +11105,8 @@ function checkBlockMastery() {
             resumoABA: { I: totalIndep, D: totalDica, N: totalErro, NR: totalNR, T: totalTrials },
             ciclos: session.stats
         };
-if (session.scheduleTokensEarned > 0 && state.tokens && Array.isArray(state.tokens.ledger)) {
+
+        if (session.scheduleTokensEarned > 0 && state.tokens && Array.isArray(state.tokens.ledger)) {
             state.tokens.ledger.unshift({
                 date: new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
                 delta: session.scheduleTokensEarned,
@@ -10023,12 +11114,14 @@ if (session.scheduleTokensEarned > 0 && state.tokens && Array.isArray(state.toke
             });
             if (state.tokens.ledger.length > 40) state.tokens.ledger.pop();
         }
+
         state.log.push(dataObj);
         saveState();
     }
 
-    showResultModal(accuracy >= state.settings.crit && !session.probeGateFailed, accuracy, avgLatency, prog);
+    showResultModal(accuracy >= crit && !effectiveGateFailed, accuracy, avgLatency, prog);
 }
+
 
 function showResultModal(isSuccess, accuracy, avgLatency, prog) {
     if (state.settings.timer.enabled && state.session.expired) {
@@ -11180,6 +12273,69 @@ function openReview(phaseId) {
     document.getElementById('modal-review').style.display = 'flex';
 }
 
+function openModulesManager() {
+    const modal = document.getElementById('modal-modules');
+    const container = document.getElementById('modules-list-container');
+    if (!modal || !container) return;
+
+    container.innerHTML = '';
+    const axes = getEffectiveFunctionalAxes();
+    const allItems = [];
+
+    axes.forEach(ax => {
+        const list = (typeof getModulesListForAxis === 'function') ? getModulesListForAxis(ax.id) : [];
+        if (list.length === 0) return;
+
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'font-size:0.78rem; font-weight:900; text-transform:uppercase; color:var(--primary-dark); background:var(--primary-light); padding:8px 12px; border-radius:10px; margin-top:6px;';
+        hdr.innerText = `Eixo ${ax.num} — ${ax.title}`;
+        container.appendChild(hdr);
+
+        list.forEach(it => {
+            allItems.push(it.id);
+            const isChecked = Array.isArray(state.unlocked) && state.unlocked.includes(it.id);
+            const lbl = document.createElement('label');
+            lbl.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:11px 14px; border:1.5px solid var(--border); border-radius:12px; cursor:pointer; background:#FFFFFF;';
+            lbl.innerHTML = `<span style="font-weight:800; font-size:0.9rem;">${it.label}</span><input type="checkbox" class="mod-checkbox" value="${it.id}" ${isChecked ? 'checked' : ''} style="width:22px; height:22px; flex-shrink:0;">`;
+            container.appendChild(lbl);
+        });
+    });
+
+    const selectAllEl = document.getElementById('mod-select-all-chk');
+    if (selectAllEl) {
+        selectAllEl.checked = allItems.length > 0 && allItems.every(id => state.unlocked.includes(id));
+    }
+    modal.style.display = 'flex';
+}
+
+function toggleSelectAllModules(checked) {
+    playSound('click');
+    document.querySelectorAll('#modules-list-container .mod-checkbox').forEach(c => {
+        c.checked = !!checked;
+    });
+}
+
+function confirmSaveModulesManager() {
+    const chks = document.querySelectorAll('#modules-list-container .mod-checkbox');
+    const unlocked = [];
+    chks.forEach(c => { if (c.checked) unlocked.push(c.value); });
+    if (unlocked.length === 0) unlocked.push('E1_1');
+
+    closeModals();
+    customAlert(
+        "Controle Manual de Progressão",
+        "A liberação manual de módulos desativará a progressão automática da trilha deste aluno. Deseja aplicar?",
+        () => {
+            state.unlocked = [...new Set(unlocked)];
+            state.manualProgressionOverride = true;
+            saveState();
+            playSound('win');
+            renderGrid();
+        },
+        true
+    );
+}
+
 function initPrintStudioCascades() {
     ensureDetailedReinforcementControlsInSidebar();
     const catSel = document.getElementById('pk-cat-select');
@@ -11216,33 +12372,6 @@ function onPrintStudioCategoryChange() {
     onPrintStudioModuleChange();
 }
 
-function toggleSelectAllModules(checked) {
-    playSound('click');
-    document.querySelectorAll('.mod-checkbox').forEach(c => {
-        c.checked = checked;
-    });
-}
-
-function confirmSaveModulesManager() {
-    const chks = document.querySelectorAll('.mod-checkbox');
-    const unlocked = [];
-    chks.forEach(c => { if (c.checked) unlocked.push(c.value); });
-    if (unlocked.length === 0) unlocked.push('E1_1');
-
-    closeModals();
-    customAlert(
-        "Controle Manual de Progressão",
-        "A liberação manual de módulos desativará a progressão automática da trilha deste aluno. Deseja aplicar?",
-        () => {
-            state.unlocked = unlocked;
-            state.manualProgressionOverride = true;
-            saveState();
-            playSound('win');
-            renderGrid();
-        },
-        true
-    );
-}
 
 function checkWordsInput() {
     const val = document.getElementById('custom-words-input').value.trim();
