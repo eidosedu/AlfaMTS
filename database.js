@@ -1,7 +1,8 @@
 /* ============================================================================
-   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js — v3.6.0)
+   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js — v3.7.0)
    6 EIXOS FUNCIONAIS • DUAS ROTAS • 5 MECÂNICAS FONÊMICAS • ELKONIN & OMISSÃO
-   WORD_BANK MULTIDIMENSIONAL • PSEUDOPALAVRAS • MOTOR SINTÁTICO COMBINATÓRIO
+   FLUÊNCIA GRADUADA (PCPM/PROSÓDIA) • COMPREENSÃO ORAL VS. LEITORA • CAA/IOA
+   WORD_BANK MULTIDIMENSIONAL • PSEUDOPALAVRAS • UNIDADES TEMÁTICAS (EIXO 6)
    ============================================================================ */
 
 const vowels = ['A', 'E', 'I', 'O', 'U'];
@@ -9,7 +10,7 @@ const encounters = ['AI', 'EI', 'OI', 'UI', 'AU', 'EU', 'OU', 'ÃO'];
 const extraModules = ['PSEUDOPALAVRAS', 'PALAVRAS'];
 
 /* ============================================================================
-   1. ARQUITETURA CURRICULAR: 6 EIXOS FUNCIONAIS & 2 ROTAS DE ENTRADA
+   1. ARQUITETURA CURRICULAR: 6 EIXOS, 2 ROTAS, PERFIS EXPRESSIVOS E ATALHOS
    ============================================================================ */
 const FUNCTIONAL_AXES = [
     {
@@ -49,7 +50,7 @@ const FUNCTIONAL_AXES = [
         num: 5,
         shortTitle: 'Frases',
         title: 'Frases, Fluência & Sentido',
-        desc: 'Fluência em texto conectado, segmentação, composição e compreensão leitora.',
+        desc: 'Fluência em texto conectado, segmentação, composição e compreensão oral e leitora.',
         color: '#EC4899'
     },
     {
@@ -81,12 +82,40 @@ const ENTRY_ROUTES = {
     }
 };
 
+const EXPRESSIVE_PROFILES = {
+    VOCAL_PADRAO: {
+        id: 'VOCAL_PADRAO',
+        title: 'Vocal Padrão',
+        desc: 'Fluxo padrão com leitura oral e registro vocal direto.'
+    },
+    VOCAL_APRAXIA: {
+        id: 'VOCAL_APRAXIA',
+        title: 'Vocal com Apraxia',
+        desc: 'Mantém leitura oral e adiciona marcação independente de inteligibilidade articulatória.'
+    },
+    NAO_VOCAL_CAA: {
+        id: 'NAO_VOCAL_CAA',
+        title: 'Não-Vocal / CAA',
+        desc: 'Adapta etapas orais para seleção figura-palavra, associação auditiva ou confirmação CAA sem penalizar progressão.'
+    }
+};
+
+const DEFAULT_FLUENCY_KEYMAP = {
+    normal: '1',
+    omission: '2',
+    subInv: '3',
+    selfCorr: '4',
+    undo: 'Backspace',
+    finish: 'Enter'
+};
+
 function getInitialUnlockedByRoute(entryRoute = 'FONICA') {
     const baseCommon = [
         'E1_1', 'E1_2', 'E1_4',
         'EX_SYL_COUNT', 'EX_RHYME',
         'VOGAIS', 'ENCONTROS',
-        'PALAVRAS'
+        'PALAVRAS',
+        'TU_ANIMAIS', 'TU_ALIMENTOS', 'TU_ESCOLA', 'TU_CASA_NAT'
     ];
     if (entryRoute === 'EQUIVALENCIA') {
         return [...new Set([
@@ -271,7 +300,6 @@ function toCleanWordSlug(str) {
         .replace(/[^a-z0-9]/g, '');
 }
 
-/* Extrai grafemas/dígrafos alinhados 1:1 aos fonemas (para Caixas de Elkonin) */
 function extractGraphemeUnits(rawWord) {
     const w = String(rawWord || '').trim().toUpperCase().replace(/[^A-ZÁÉÍÓÚÂÊÔÃÕÇ]/g, '');
     const isVowel = (ch) => /[AEIOUÁÉÍÓÚÂÊÔÃÕ]/.test(ch || '');
@@ -506,7 +534,7 @@ function buildAuditedWordEntry(rawHyphenated, cat = 'OBJETO', familiarity = 1, s
 }
 
 /* ============================================================================
-   4. WORD_BANK MULTIDIMENSIONAL (~390 PALAVRAS AUDITADAS) + queryWordBank()
+   4. WORD_BANK MULTIDIMENSIONAL (~400 PALAVRAS AUDITADAS + subCat) + queryWordBank()
    ============================================================================ */
 const WORD_BANK = {};
 
@@ -521,160 +549,166 @@ function registerBankWords(entries, defaultFamiliarity = 1, defaultCat = 'OBJETO
     });
 }
 
-// 4.1 Base Infantil Alta Familiaridade
+// 4.1 Base Infantil Alta Familiaridade (com subCat para Unidades Temáticas)
 registerBankWords([
-    ['BO-LA', 'OBJETO', 1], ['GA-TO', 'ANIMAL', 1], ['BO-LO', 'COMIDA', 1],
-    ['SA-PO', 'ANIMAL', 1], ['FA-CA', 'OBJETO', 1], ['MA-LA', 'OBJETO', 1],
-    ['PA-TO', 'ANIMAL', 1], ['VA-CA', 'ANIMAL', 1], ['DA-DO', 'OBJETO', 1],
-    ['CA-SA', 'LUGAR', 1], ['CA-MA', 'OBJETO', 1], ['CO-PO', 'OBJETO', 1],
-    ['RA-TO', 'ANIMAL', 1], ['RO-DA', 'OBJETO', 1], ['RE-DE', 'OBJETO', 1],
-    ['RU-A', 'LUGAR', 1], ['REI', 'PESSOA', 1], ['ROU-PA', 'OBJETO', 1],
-    ['TA-TU', 'ANIMAL', 1], ['TE-TO', 'LUGAR', 1], ['TI-A', 'PESSOA', 1],
-    ['TI-O', 'PESSOA', 1], ['TEI-A', 'NATUREZA', 1], ['TU-DO', 'OBJETO', 2],
-    ['LA-TA', 'OBJETO', 1], ['LU-TA', 'AÇÃO', 2], ['TE-LA', 'OBJETO', 1],
-    ['LU-A', 'NATUREZA', 1], ['LEI-TE', 'COMIDA', 1], ['LO-TE', 'LUGAR', 2],
-    ['MA-TO', 'NATUREZA', 1], ['MO-LA', 'OBJETO', 1], ['TO-MA-TE', 'COMIDA', 1],
-    ['MU-LE-TA', 'OBJETO', 2], ['LA-MA', 'NATUREZA', 1], ['FI-TA', 'OBJETO', 1],
-    ['FO-GO', 'NATUREZA', 1], ['FA-MÍ-LIA', 'PESSOA', 1], ['FA-LA', 'AÇÃO', 1],
-    ['FO-FO', 'OBJETO', 1], ['FO-CA', 'ANIMAL', 1], ['BO-TA', 'OBJETO', 1],
-    ['BU-LE', 'OBJETO', 2], ['LO-BO', 'ANIMAL', 1], ['BE-BÊ', 'PESSOA', 1],
-    ['PI-PA', 'OBJETO', 1], ['PA-NE-LA', 'OBJETO', 1], ['PE-TE-CA', 'OBJETO', 1],
-    ['PO-TE', 'OBJETO', 1], ['PÉ', 'CORPO', 1], ['NA-VI-O', 'OBJETO', 1],
-    ['BO-NE-CA', 'OBJETO', 1], ['CA-NE-CA', 'OBJETO', 1], ['ME-NI-NO', 'PESSOA', 1],
-    ['ME-NI-NA', 'PESSOA', 1], ['VE-LA', 'OBJETO', 1], ['LU-VA', 'OBJETO', 1],
-    ['VI-O-LÃO', 'OBJETO', 1], ['O-VO', 'COMIDA', 1], ['A-VI-ÃO', 'OBJETO', 1],
-    ['SU-CO', 'COMIDA', 1], ['SO-FÁ', 'OBJETO', 1], ['SA-LA-DA', 'COMIDA', 1],
-    ['SA-PA-TO', 'OBJETO', 1], ['SI-NO', 'OBJETO', 1], ['DE-DO', 'CORPO', 1],
-    ['CA-BI-DE', 'OBJETO', 1], ['DO-CE', 'COMIDA', 1], ['DI-A', 'NATUREZA', 1],
-    ['JA-CA-RÉ', 'ANIMAL', 1], ['JA-NE-LA', 'OBJETO', 1], ['TI-JO-LO', 'OBJETO', 1],
-    ['CA-JU', 'COMIDA', 1], ['JO-GO', 'OBJETO', 1], ['JI-BOI-A', 'ANIMAL', 2],
-    ['LI-XO', 'OBJETO', 1], ['XÍ-CA-RA', 'OBJETO', 1], ['XA-LE', 'OBJETO', 2],
-    ['A-BA-CA-XI', 'COMIDA', 1], ['CAI-XA', 'OBJETO', 1], ['PEI-XE', 'ANIMAL', 1],
-    ['ZE-RO', 'OBJETO', 1], ['BU-ZI-NA', 'OBJETO', 1], ['A-ZEI-TE', 'COMIDA', 2],
-    ['DEZ', 'OBJETO', 1], ['PAZ', 'NATUREZA', 2], ['CA-VA-LO', 'ANIMAL', 1],
-    ['MA-CA-CO', 'ANIMAL', 1], ['TU-CA-NO', 'ANIMAL', 1], ['GA-LO', 'ANIMAL', 1],
-    ['GO-TA', 'NATUREZA', 1], ['LA-GO', 'NATUREZA', 1], ['FI-GO', 'COMIDA', 2],
-    ['CA-QUI', 'COMIDA', 2], ['TA-PE-TE', 'OBJETO', 1], ['BA-TA-TA', 'COMIDA', 1],
-    ['MÃO', 'CORPO', 1], ['PÃO', 'COMIDA', 1], ['LE-ÃO', 'ANIMAL', 1],
-    ['LI-MÃO', 'COMIDA', 1], ['MEI-A', 'OBJETO', 1], ['ME-LÃO', 'COMIDA', 1],
-    ['MA-ÇÃ', 'COMIDA', 1], ['LA-ÇO', 'OBJETO', 1], ['GE-LO', 'NATUREZA', 1],
-    ['GI-RA-FA', 'ANIMAL', 1], ['CE-BO-LA', 'COMIDA', 1], ['RE-LÓ-GIO', 'OBJETO', 1],
-    ['TÁ-XI', 'OBJETO', 2], ['RO-SA', 'NATUREZA', 1], ['BA-NA-NA', 'COMIDA', 1],
-    ['ME-SA', 'OBJETO', 1], ['BO-CA', 'CORPO', 1], ['BI-CO', 'CORPO', 1],
-    ['FA-DA', 'PESSOA', 1], ['FI-LA', 'OBJETO', 1], ['VI-LA', 'LUGAR', 2],
-    ['U-VA', 'COMIDA', 1], ['PI-A', 'OBJETO', 1], ['CE-NOU-RA', 'COMIDA', 1],
-    ['GE-MA', 'COMIDA', 2], ['PA-LHA-ÇO', 'PESSOA', 1], ['E-XA-ME', 'OBJETO', 2],
-    ['NA-VE', 'OBJETO', 1], ['NO-VE', 'OBJETO', 1], ['DO-MI-NÓ', 'OBJETO', 1],
-    ['ZU-NI-DO', 'NATUREZA', 3], ['A-ZUL', 'OBJETO', 1], ['BO-TE', 'OBJETO', 2],
-    ['VA-SO', 'OBJETO', 1], ['PI-A-NO', 'OBJETO', 1], ['NE-VE', 'NATUREZA', 1]
+    ['BO-LA', 'OBJETO', 1, 'COTIDIANO'], ['GA-TO', 'ANIMAL', 1, 'DOMESTICO'], ['BO-LO', 'COMIDA', 1, 'PRATO_BEBIDA'],
+    ['SA-PO', 'ANIMAL', 1, 'SELVAGEM'], ['FA-CA', 'OBJETO', 1, 'COTIDIANO'], ['MA-LA', 'OBJETO', 1, 'COTIDIANO'],
+    ['PA-TO', 'ANIMAL', 1, 'DOMESTICO'], ['VA-CA', 'ANIMAL', 1, 'DOMESTICO'], ['DA-DO', 'OBJETO', 1, 'ESCOLAR'],
+    ['CA-SA', 'LUGAR', 1, 'CASA_LUGAR'], ['CA-MA', 'OBJETO', 1, 'COTIDIANO'], ['CO-PO', 'OBJETO', 1, 'COTIDIANO'],
+    ['RA-TO', 'ANIMAL', 1, 'SELVAGEM'], ['RO-DA', 'OBJETO', 1, 'COTIDIANO'], ['RE-DE', 'OBJETO', 1, 'COTIDIANO'],
+    ['RU-A', 'LUGAR', 1, 'CASA_LUGAR'], ['REI', 'PESSOA', 1], ['ROU-PA', 'OBJETO', 1, 'COTIDIANO'],
+    ['TA-TU', 'ANIMAL', 1, 'SELVAGEM'], ['TE-TO', 'LUGAR', 1, 'CASA_LUGAR'], ['TI-A', 'PESSOA', 1],
+    ['TI-O', 'PESSOA', 1], ['TEI-A', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['TU-DO', 'OBJETO', 2],
+    ['LA-TA', 'OBJETO', 1, 'COTIDIANO'], ['LU-TA', 'AÇÃO', 2], ['TE-LA', 'OBJETO', 1, 'ESCOLAR'],
+    ['LU-A', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['LEI-TE', 'COMIDA', 1, 'PRATO_BEBIDA'], ['LO-TE', 'LUGAR', 2, 'CASA_LUGAR'],
+    ['MA-TO', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['MO-LA', 'OBJETO', 1, 'COTIDIANO'], ['TO-MA-TE', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['MU-LE-TA', 'OBJETO', 2, 'COTIDIANO'], ['LA-MA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['FI-TA', 'OBJETO', 1, 'ESCOLAR'],
+    ['FO-GO', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['FA-MÍ-LIA', 'PESSOA', 1], ['FA-LA', 'AÇÃO', 1],
+    ['FO-FO', 'OBJETO', 1], ['FO-CA', 'ANIMAL', 1, 'SELVAGEM'], ['BO-TA', 'OBJETO', 1, 'COTIDIANO'],
+    ['BU-LE', 'OBJETO', 2, 'COTIDIANO'], ['LO-BO', 'ANIMAL', 1, 'SELVAGEM'], ['BE-BÊ', 'PESSOA', 1],
+    ['PI-PA', 'OBJETO', 1, 'COTIDIANO'], ['PA-NE-LA', 'OBJETO', 1, 'COTIDIANO'], ['PE-TE-CA', 'OBJETO', 1, 'COTIDIANO'],
+    ['PO-TE', 'OBJETO', 1, 'COTIDIANO'], ['PÉ', 'CORPO', 1], ['NA-VI-O', 'OBJETO', 1, 'COTIDIANO'],
+    ['BO-NE-CA', 'OBJETO', 1, 'COTIDIANO'], ['CA-NE-CA', 'OBJETO', 1, 'COTIDIANO'], ['ME-NI-NO', 'PESSOA', 1],
+    ['ME-NI-NA', 'PESSOA', 1], ['VE-LA', 'OBJETO', 1, 'COTIDIANO'], ['LU-VA', 'OBJETO', 1, 'COTIDIANO'],
+    ['VI-O-LÃO', 'OBJETO', 1, 'COTIDIANO'], ['O-VO', 'COMIDA', 1, 'PRATO_BEBIDA'], ['A-VI-ÃO', 'OBJETO', 1, 'COTIDIANO'],
+    ['SU-CO', 'COMIDA', 1, 'PRATO_BEBIDA'], ['SO-FÁ', 'OBJETO', 1, 'COTIDIANO'], ['SA-LA-DA', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['SA-PA-TO', 'OBJETO', 1, 'COTIDIANO'], ['SI-NO', 'OBJETO', 1, 'ESCOLAR'], ['DE-DO', 'CORPO', 1],
+    ['CA-BI-DE', 'OBJETO', 1, 'COTIDIANO'], ['DO-CE', 'COMIDA', 1, 'PRATO_BEBIDA'], ['DI-A', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['JA-CA-RÉ', 'ANIMAL', 1, 'SELVAGEM'], ['JA-NE-LA', 'OBJETO', 1, 'COTIDIANO'], ['TI-JO-LO', 'OBJETO', 1, 'COTIDIANO'],
+    ['CA-JU', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['JO-GO', 'OBJETO', 1, 'ESCOLAR'], ['JI-BOI-A', 'ANIMAL', 2, 'SELVAGEM'],
+    ['LI-XO', 'OBJETO', 1, 'COTIDIANO'], ['XÍ-CA-RA', 'OBJETO', 1, 'COTIDIANO'], ['XA-LE', 'OBJETO', 2, 'COTIDIANO'],
+    ['A-BA-CA-XI', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['CAI-XA', 'OBJETO', 1, 'ESCOLAR'], ['PEI-XE', 'ANIMAL', 1, 'SELVAGEM'],
+    ['ZE-RO', 'OBJETO', 1, 'ESCOLAR'], ['BU-ZI-NA', 'OBJETO', 1, 'COTIDIANO'], ['A-ZEI-TE', 'COMIDA', 2, 'PRATO_BEBIDA'],
+    ['DEZ', 'OBJETO', 1, 'ESCOLAR'], ['PAZ', 'NATUREZA', 2, 'NATUREZA_CLIMA'], ['CA-VA-LO', 'ANIMAL', 1, 'DOMESTICO'],
+    ['MA-CA-CO', 'ANIMAL', 1, 'SELVAGEM'], ['TU-CA-NO', 'ANIMAL', 1, 'SELVAGEM'], ['GA-LO', 'ANIMAL', 1, 'DOMESTICO'],
+    ['GO-TA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['LA-GO', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['FI-GO', 'COMIDA', 2, 'FRUTA_VEGETAL'],
+    ['CA-QUI', 'COMIDA', 2, 'FRUTA_VEGETAL'], ['TA-PE-TE', 'OBJETO', 1, 'COTIDIANO'], ['BA-TA-TA', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['MÃO', 'CORPO', 1], ['PÃO', 'COMIDA', 1, 'PRATO_BEBIDA'], ['LE-ÃO', 'ANIMAL', 1, 'SELVAGEM'],
+    ['LI-MÃO', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['MEI-A', 'OBJETO', 1, 'COTIDIANO'], ['ME-LÃO', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['MA-ÇÃ', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['LA-ÇO', 'OBJETO', 1, 'COTIDIANO'], ['GE-LO', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['GI-RA-FA', 'ANIMAL', 1, 'SELVAGEM'], ['CE-BO-LA', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['RE-LÓ-GIO', 'OBJETO', 1, 'COTIDIANO'],
+    ['TÁ-XI', 'OBJETO', 2, 'COTIDIANO'], ['RO-SA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['BA-NA-NA', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['ME-SA', 'OBJETO', 1, 'ESCOLAR'], ['BO-CA', 'CORPO', 1], ['BI-CO', 'CORPO', 1],
+    ['FA-DA', 'PESSOA', 1], ['FI-LA', 'OBJETO', 1, 'ESCOLAR'], ['VI-LA', 'LUGAR', 2, 'CASA_LUGAR'],
+    ['U-VA', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['PI-A', 'OBJETO', 1, 'COTIDIANO'], ['CE-NOU-RA', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['GE-MA', 'COMIDA', 2, 'PRATO_BEBIDA'], ['PA-LHA-ÇO', 'PESSOA', 1], ['E-XA-ME', 'OBJETO', 2, 'ESCOLAR'],
+    ['NA-VE', 'OBJETO', 1, 'COTIDIANO'], ['NO-VE', 'OBJETO', 1, 'ESCOLAR'], ['DO-MI-NÓ', 'OBJETO', 1, 'ESCOLAR'],
+    ['ZU-NI-DO', 'NATUREZA', 3, 'NATUREZA_CLIMA'], ['A-ZUL', 'OBJETO', 1, 'ESCOLAR'], ['BO-TE', 'OBJETO', 2, 'COTIDIANO'],
+    ['VA-SO', 'OBJETO', 1, 'COTIDIANO'], ['PI-A-NO', 'OBJETO', 1, 'COTIDIANO'], ['NE-VE', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    // Vocabulário escolar essencial (Eixo 6)
+    ['ES-CO-LA', 'LUGAR', 1, 'CASA_LUGAR'], ['CA-DER-NO', 'OBJETO', 1, 'ESCOLAR'],
+    ['MO-CHI-LA', 'OBJETO', 1, 'ESCOLAR'], ['RÉ-GUA', 'OBJETO', 1, 'ESCOLAR'],
+    ['BO-RRA-CHA', 'OBJETO', 1, 'ESCOLAR'], ['CA-NE-TA', 'OBJETO', 1, 'ESCOLAR'],
+    ['SA-LA', 'LUGAR', 1, 'CASA_LUGAR'], ['PA-PEL', 'OBJETO', 1, 'ESCOLAR'],
+    ['MA-PA', 'OBJETO', 1, 'ESCOLAR'], ['CO-LA', 'OBJETO', 1, 'ESCOLAR']
 ], 1, 'OBJETO');
 
 // 4.2 Gear 2 — Fechadas em R e L (CVC / CVVC)
 registerBankWords([
-    ['TAR-TA-RU-GA', 'ANIMAL', 1], ['TOR-TA', 'COMIDA', 1], ['TOR-NEI-RA', 'OBJETO', 1],
-    ['TAR-DE', 'NATUREZA', 1], ['TAL-CO', 'OBJETO', 2], ['TUR-BI-NA', 'OBJETO', 3],
-    ['TA-LHER', 'OBJETO', 1], ['TOR-PE-DO', 'OBJETO', 3], ['MAR-TE-LO', 'OBJETO', 1],
-    ['MAR-CA-DOR', 'OBJETO', 2], ['MAR', 'NATUREZA', 1], ['MEL', 'COMIDA', 1],
-    ['MOR-CE-GO', 'ANIMAL', 1], ['MU-RA-LHA', 'LUGAR', 2], ['MOL-DU-RA', 'OBJETO', 2],
-    ['MER-GU-LHO', 'AÇÃO', 2], ['BAR-CO', 'OBJETO', 1], ['BAL-DE', 'OBJETO', 1],
-    ['BOL-SA', 'OBJETO', 1], ['BOR-BO-LE-TA', 'ANIMAL', 1], ['BAL-CÃO', 'OBJETO', 2],
-    ['BAR-BA', 'CORPO', 1], ['BER-ÇO', 'OBJETO', 1], ['BUL-BO', 'NATUREZA', 3],
-    ['BOR-DA-DO', 'OBJETO', 3], ['POR-TA', 'OBJETO', 1], ['POL-VO', 'ANIMAL', 1],
-    ['PAR-DAL', 'ANIMAL', 2], ['PER-NA', 'CORPO', 1], ['POR-CO', 'ANIMAL', 1],
-    ['PAL-CO', 'LUGAR', 2], ['PAR-QUE', 'LUGAR', 1], ['POR-TO', 'LUGAR', 2],
-    ['PUL-GA', 'ANIMAL', 2], ['UR-SO', 'ANIMAL', 1], ['ÁR-VO-RE', 'NATUREZA', 1],
-    ['GAR-FO', 'OBJETO', 1], ['CAR-TA', 'OBJETO', 1], ['COR-VO', 'ANIMAL', 2],
-    ['FOR-MI-GA', 'ANIMAL', 1], ['FA-ROL', 'OBJETO', 2], ['FIL-ME', 'OBJETO', 1],
-    ['FU-RA-CÃO', 'NATUREZA', 2], ['FAL-CÃO', 'ANIMAL', 2], ['FOR-NO', 'OBJETO', 1],
-    ['FOL-GA', 'AÇÃO', 3], ['FUR-GÃO', 'OBJETO', 3], ['CAR-NE', 'COMIDA', 1],
-    ['CO-LHER', 'OBJETO', 1], ['CE-LU-LAR', 'OBJETO', 1], ['COR-DA', 'OBJETO', 1],
-    ['CAL-ÇA', 'OBJETO', 1], ['CA-RA-COL', 'ANIMAL', 1], ['CO-BER-TOR', 'OBJETO', 1],
-    ['CAR-TEI-RA', 'OBJETO', 1], ['GOL-FI-NHO', 'ANIMAL', 1], ['GAL-PÃO', 'LUGAR', 2],
-    ['GAR-GA-LO', 'OBJETO', 3], ['GUAR-DA', 'PESSOA', 2], ['GOR-RO', 'OBJETO', 2],
-    ['GAR-RA-FA', 'OBJETO', 1], ['GI-RAS-SOL', 'NATUREZA', 1], ['DAR-DO', 'OBJETO', 2],
-    ['DE-DAL', 'OBJETO', 3], ['DOR-MIR', 'AÇÃO', 1], ['DOR-SO', 'CORPO', 3],
-    ['SOR-VE-TE', 'COMIDA', 1], ['SAR-DI-NHA', 'ANIMAL', 2], ['SER-RA', 'OBJETO', 2],
-    ['SOL', 'NATUREZA', 1], ['SER-RO-TE', 'OBJETO', 2], ['SOL-DA-DO', 'PESSOA', 2],
-    ['SEL-VA', 'NATUREZA', 1], ['SAL-MÃO', 'ANIMAL', 2], ['JOR-NAL', 'OBJETO', 2],
-    ['JAR-RA', 'OBJETO', 1], ['JAR-DI-NEI-RO', 'PESSOA', 2], ['JO-GA-DOR', 'PESSOA', 1],
-    ['JOR-NA-DA', 'AÇÃO', 3], ['AL-FA-CE', 'COMIDA', 1], ['SAL', 'COMIDA', 1]
+    ['TAR-TA-RU-GA', 'ANIMAL', 1, 'SELVAGEM'], ['TOR-TA', 'COMIDA', 1, 'PRATO_BEBIDA'], ['TOR-NEI-RA', 'OBJETO', 1, 'COTIDIANO'],
+    ['TAR-DE', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['TAL-CO', 'OBJETO', 2, 'COTIDIANO'], ['TUR-BI-NA', 'OBJETO', 3, 'COTIDIANO'],
+    ['TA-LHER', 'OBJETO', 1, 'COTIDIANO'], ['TOR-PE-DO', 'OBJETO', 3, 'COTIDIANO'], ['MAR-TE-LO', 'OBJETO', 1, 'COTIDIANO'],
+    ['MAR-CA-DOR', 'OBJETO', 2, 'ESCOLAR'], ['MAR', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['MEL', 'COMIDA', 1, 'PRATO_BEBIDA'],
+    ['MOR-CE-GO', 'ANIMAL', 1, 'SELVAGEM'], ['MU-RA-LHA', 'LUGAR', 2, 'CASA_LUGAR'], ['MOL-DU-RA', 'OBJETO', 2, 'COTIDIANO'],
+    ['MER-GU-LHO', 'AÇÃO', 2], ['BAR-CO', 'OBJETO', 1, 'COTIDIANO'], ['BAL-DE', 'OBJETO', 1, 'COTIDIANO'],
+    ['BOL-SA', 'OBJETO', 1, 'ESCOLAR'], ['BOR-BO-LE-TA', 'ANIMAL', 1, 'SELVAGEM'], ['BAL-CÃO', 'OBJETO', 2, 'COTIDIANO'],
+    ['BAR-BA', 'CORPO', 1], ['BER-ÇO', 'OBJETO', 1, 'COTIDIANO'], ['BUL-BO', 'NATUREZA', 3, 'NATUREZA_CLIMA'],
+    ['BOR-DA-DO', 'OBJETO', 3, 'COTIDIANO'], ['POR-TA', 'OBJETO', 1, 'COTIDIANO'], ['POL-VO', 'ANIMAL', 1, 'SELVAGEM'],
+    ['PAR-DAL', 'ANIMAL', 2, 'SELVAGEM'], ['PER-NA', 'CORPO', 1], ['POR-CO', 'ANIMAL', 1, 'DOMESTICO'],
+    ['PAL-CO', 'LUGAR', 2, 'CASA_LUGAR'], ['PAR-QUE', 'LUGAR', 1, 'CASA_LUGAR'], ['POR-TO', 'LUGAR', 2, 'CASA_LUGAR'],
+    ['PUL-GA', 'ANIMAL', 2, 'SELVAGEM'], ['UR-SO', 'ANIMAL', 1, 'SELVAGEM'], ['ÁR-VO-RE', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['GAR-FO', 'OBJETO', 1, 'COTIDIANO'], ['CAR-TA', 'OBJETO', 1, 'ESCOLAR'], ['COR-VO', 'ANIMAL', 2, 'SELVAGEM'],
+    ['FOR-MI-GA', 'ANIMAL', 1, 'SELVAGEM'], ['FA-ROL', 'OBJETO', 2, 'COTIDIANO'], ['FIL-ME', 'OBJETO', 1, 'COTIDIANO'],
+    ['FU-RA-CÃO', 'NATUREZA', 2, 'NATUREZA_CLIMA'], ['FAL-CÃO', 'ANIMAL', 2, 'SELVAGEM'], ['FOR-NO', 'OBJETO', 1, 'COTIDIANO'],
+    ['FOL-GA', 'AÇÃO', 3], ['FUR-GÃO', 'OBJETO', 3, 'COTIDIANO'], ['CAR-NE', 'COMIDA', 1, 'PRATO_BEBIDA'],
+    ['CO-LHER', 'OBJETO', 1, 'COTIDIANO'], ['CE-LU-LAR', 'OBJETO', 1, 'COTIDIANO'], ['COR-DA', 'OBJETO', 1, 'COTIDIANO'],
+    ['CAL-ÇA', 'OBJETO', 1, 'COTIDIANO'], ['CA-RA-COL', 'ANIMAL', 1, 'SELVAGEM'], ['CO-BER-TOR', 'OBJETO', 1, 'COTIDIANO'],
+    ['CAR-TEI-RA', 'OBJETO', 1, 'ESCOLAR'], ['GOL-FI-NHO', 'ANIMAL', 1, 'SELVAGEM'], ['GAL-PÃO', 'LUGAR', 2, 'CASA_LUGAR'],
+    ['GAR-GA-LO', 'OBJETO', 3, 'COTIDIANO'], ['GUAR-DA', 'PESSOA', 2], ['GOR-RO', 'OBJETO', 2, 'COTIDIANO'],
+    ['GAR-RA-FA', 'OBJETO', 1, 'COTIDIANO'], ['GI-RAS-SOL', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['DAR-DO', 'OBJETO', 2, 'COTIDIANO'],
+    ['DE-DAL', 'OBJETO', 3, 'COTIDIANO'], ['DOR-MIR', 'AÇÃO', 1], ['DOR-SO', 'CORPO', 3],
+    ['SOR-VE-TE', 'COMIDA', 1, 'PRATO_BEBIDA'], ['SAR-DI-NHA', 'ANIMAL', 2, 'SELVAGEM'], ['SER-RA', 'OBJETO', 2, 'COTIDIANO'],
+    ['SOL', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['SER-RO-TE', 'OBJETO', 2, 'COTIDIANO'], ['SOL-DA-DO', 'PESSOA', 2],
+    ['SEL-VA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['SAL-MÃO', 'ANIMAL', 2, 'SELVAGEM'], ['JOR-NAL', 'OBJETO', 2, 'ESCOLAR'],
+    ['JAR-RA', 'OBJETO', 1, 'COTIDIANO'], ['JAR-DI-NEI-RO', 'PESSOA', 2], ['JO-GA-DOR', 'PESSOA', 1],
+    ['JOR-NA-DA', 'AÇÃO', 3], ['AL-FA-CE', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['SAL', 'COMIDA', 1, 'PRATO_BEBIDA']
 ], 2, 'OBJETO');
 
 // 4.3 Gear 3 — Fechadas em M/N e S (CVC / CVVC)
 registerBankWords([
-    ['TAM-BOR', 'OBJETO', 1], ['TÊ-NIS', 'OBJETO', 1], ['TIN-TA', 'OBJETO', 1],
-    ['TAM-PA', 'OBJETO', 1], ['TES-TA', 'CORPO', 1], ['TOM-BO', 'AÇÃO', 1],
-    ['TAN-QUE', 'OBJETO', 2], ['TOS-SE', 'AÇÃO', 1], ['BAN-CO', 'OBJETO', 1],
-    ['BOM-BA', 'OBJETO', 2], ['BIS-COI-TO', 'COMIDA', 1], ['BAM-BU', 'NATUREZA', 2],
-    ['BÚS-SO-LA', 'OBJETO', 2], ['BON-DE', 'OBJETO', 3], ['BEN-GA-LA', 'OBJETO', 2],
-    ['BAN-DO', 'ANIMAL', 2], ['PAS-TA', 'OBJETO', 1], ['PEN-TE', 'OBJETO', 1],
-    ['PON-TE', 'LUGAR', 1], ['POM-BO', 'ANIMAL', 1], ['PÁS-SA-RO', 'ANIMAL', 1],
-    ['PIN-GUIM', 'ANIMAL', 1], ['PIS-CI-NA', 'LUGAR', 1], ['PIN-TO', 'ANIMAL', 1],
-    ['PU-DIM', 'COMIDA', 1], ['PAN-TE-RA', 'ANIMAL', 2], ['MAN-GA', 'COMIDA', 1],
-    ['MUN-DO', 'NATUREZA', 1], ['MAN-TEI-GA', 'COMIDA', 1], ['MON-TE', 'NATUREZA', 2],
-    ['MO-RAN-GO', 'COMIDA', 1], ['MEN-SA-GEM', 'OBJETO', 2], ['MAN-TA', 'OBJETO', 2],
-    ['MAN-GUEI-RA', 'OBJETO', 1], ['LÁ-PIS', 'OBJETO', 1], ['LEN-TI-LHA', 'COMIDA', 2],
-    ['LAN-CHE', 'COMIDA', 1], ['LES-MA', 'ANIMAL', 2], ['LAN-TER-NA', 'OBJETO', 1],
-    ['LEN-ÇO', 'OBJETO', 2], ['LEN-TE', 'OBJETO', 2], ['LIS-TA', 'OBJETO', 2],
-    ['FAN-TAS-MA', 'PESSOA', 1], ['FES-TA', 'LUGAR', 1], ['FUS-CA', 'OBJETO', 2],
-    ['FÓS-FO-RO', 'OBJETO', 2], ['FON-TE', 'LUGAR', 2], ['FUN-GOS', 'NATUREZA', 3],
-    ['FEN-DA', 'NATUREZA', 3], ['FA-ZEN-DA', 'LUGAR', 1], ['DEN-TE', 'CORPO', 1],
-    ['DIS-CO', 'OBJETO', 2], ['DAN-ÇA', 'AÇÃO', 1], ['DEN-TIS-TA', 'PESSOA', 1],
-    ['DU-EN-DE', 'PESSOA', 2], ['DES-FI-LE', 'AÇÃO', 2], ['DEN-GUE', 'ANIMAL', 2],
-    ['DE-SER-TO', 'NATUREZA', 2], ['NU-VEM', 'NATUREZA', 1], ['E-LE-FAN-TE', 'ANIMAL', 1],
-    ['CIN-TO', 'OBJETO', 1], ['ES-PON-JA', 'OBJETO', 1], ['CIN-CO', 'OBJETO', 1],
-    ['CUS-CUZ', 'COMIDA', 1], ['CAM-PO', 'LUGAR', 1], ['CES-TO', 'OBJETO', 1],
-    ['CAS-TE-LO', 'LUGAR', 1], ['CON-CHA', 'NATUREZA', 1], ['CAN-GU-RU', 'ANIMAL', 1],
-    ['COS-TE-LA', 'COMIDA', 2], ['CI-MEN-TO', 'OBJETO', 2], ['GAN-SO', 'ANIMAL', 2],
-    ['GOS-MA', 'OBJETO', 2], ['GAM-BÁ', 'ANIMAL', 2], ['GA-RA-GEM', 'LUGAR', 1],
+    ['TAM-BOR', 'OBJETO', 1, 'COTIDIANO'], ['TÊ-NIS', 'OBJETO', 1, 'COTIDIANO'], ['TIN-TA', 'OBJETO', 1, 'ESCOLAR'],
+    ['TAM-PA', 'OBJETO', 1, 'COTIDIANO'], ['TES-TA', 'CORPO', 1], ['TOM-BO', 'AÇÃO', 1],
+    ['TAN-QUE', 'OBJETO', 2, 'COTIDIANO'], ['TOS-SE', 'AÇÃO', 1], ['BAN-CO', 'OBJETO', 1, 'COTIDIANO'],
+    ['BOM-BA', 'OBJETO', 2, 'COTIDIANO'], ['BIS-COI-TO', 'COMIDA', 1, 'PRATO_BEBIDA'], ['BAM-BU', 'NATUREZA', 2, 'NATUREZA_CLIMA'],
+    ['BÚS-SO-LA', 'OBJETO', 2, 'ESCOLAR'], ['BON-DE', 'OBJETO', 3, 'COTIDIANO'], ['BEN-GA-LA', 'OBJETO', 2, 'COTIDIANO'],
+    ['BAN-DO', 'ANIMAL', 2, 'SELVAGEM'], ['PAS-TA', 'OBJETO', 1, 'ESCOLAR'], ['PEN-TE', 'OBJETO', 1, 'COTIDIANO'],
+    ['PON-TE', 'LUGAR', 1, 'CASA_LUGAR'], ['POM-BO', 'ANIMAL', 1, 'SELVAGEM'], ['PÁS-SA-RO', 'ANIMAL', 1, 'SELVAGEM'],
+    ['PIN-GUIM', 'ANIMAL', 1, 'SELVAGEM'], ['PIS-CI-NA', 'LUGAR', 1, 'CASA_LUGAR'], ['PIN-TO', 'ANIMAL', 1, 'DOMESTICO'],
+    ['PU-DIM', 'COMIDA', 1, 'PRATO_BEBIDA'], ['PAN-TE-RA', 'ANIMAL', 2, 'SELVAGEM'], ['MAN-GA', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['MUN-DO', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['MAN-TEI-GA', 'COMIDA', 1, 'PRATO_BEBIDA'], ['MON-TE', 'NATUREZA', 2, 'NATUREZA_CLIMA'],
+    ['MO-RAN-GO', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['MEN-SA-GEM', 'OBJETO', 2, 'ESCOLAR'], ['MAN-TA', 'OBJETO', 2, 'COTIDIANO'],
+    ['MAN-GUEI-RA', 'OBJETO', 1, 'COTIDIANO'], ['LÁ-PIS', 'OBJETO', 1, 'ESCOLAR'], ['LEN-TI-LHA', 'COMIDA', 2, 'FRUTA_VEGETAL'],
+    ['LAN-CHE', 'COMIDA', 1, 'PRATO_BEBIDA'], ['LES-MA', 'ANIMAL', 2, 'SELVAGEM'], ['LAN-TER-NA', 'OBJETO', 1, 'COTIDIANO'],
+    ['LEN-ÇO', 'OBJETO', 2, 'COTIDIANO'], ['LEN-TE', 'OBJETO', 2, 'ESCOLAR'], ['LIS-TA', 'OBJETO', 2, 'ESCOLAR'],
+    ['FAN-TAS-MA', 'PESSOA', 1], ['FES-TA', 'LUGAR', 1, 'CASA_LUGAR'], ['FUS-CA', 'OBJETO', 2, 'COTIDIANO'],
+    ['FÓS-FO-RO', 'OBJETO', 2, 'COTIDIANO'], ['FON-TE', 'LUGAR', 2, 'CASA_LUGAR'], ['FUN-GOS', 'NATUREZA', 3, 'NATUREZA_CLIMA'],
+    ['FEN-DA', 'NATUREZA', 3, 'NATUREZA_CLIMA'], ['FA-ZEN-DA', 'LUGAR', 1, 'CASA_LUGAR'], ['DEN-TE', 'CORPO', 1],
+    ['DIS-CO', 'OBJETO', 2, 'COTIDIANO'], ['DAN-ÇA', 'AÇÃO', 1], ['DEN-TIS-TA', 'PESSOA', 1],
+    ['DU-EN-DE', 'PESSOA', 2], ['DES-FI-LE', 'AÇÃO', 2], ['DEN-GUE', 'ANIMAL', 2, 'SELVAGEM'],
+    ['DE-SER-TO', 'NATUREZA', 2, 'NATUREZA_CLIMA'], ['NU-VEM', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['E-LE-FAN-TE', 'ANIMAL', 1, 'SELVAGEM'],
+    ['CIN-TO', 'OBJETO', 1, 'COTIDIANO'], ['ES-PON-JA', 'OBJETO', 1, 'COTIDIANO'], ['CIN-CO', 'OBJETO', 1, 'ESCOLAR'],
+    ['CUS-CUZ', 'COMIDA', 1, 'PRATO_BEBIDA'], ['CAM-PO', 'LUGAR', 1, 'CASA_LUGAR'], ['CES-TO', 'OBJETO', 1, 'COTIDIANO'],
+    ['CAS-TE-LO', 'LUGAR', 1, 'CASA_LUGAR'], ['CON-CHA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['CAN-GU-RU', 'ANIMAL', 1, 'SELVAGEM'],
+    ['COS-TE-LA', 'COMIDA', 2, 'PRATO_BEBIDA'], ['CI-MEN-TO', 'OBJETO', 2, 'COTIDIANO'], ['GAN-SO', 'ANIMAL', 2, 'DOMESTICO'],
+    ['GOS-MA', 'OBJETO', 2, 'COTIDIANO'], ['GAM-BÁ', 'ANIMAL', 2, 'SELVAGEM'], ['GA-RA-GEM', 'LUGAR', 1, 'CASA_LUGAR'],
     ['GEN-TE', 'PESSOA', 1], ['GI-GAN-TE', 'PESSOA', 1], ['GEN-GI-VA', 'CORPO', 2],
-    ['GÔN-DO-LA', 'OBJETO', 3], ['VAS-SOU-RA', 'OBJETO', 1], ['VEN-TO', 'NATUREZA', 1],
-    ['VES-TI-DO', 'OBJETO', 1], ['VAM-PI-RO', 'PESSOA', 2], ['VEN-TO-SA', 'OBJETO', 3],
-    ['VA-GEM', 'COMIDA', 2], ['VES-PA', 'ANIMAL', 2], ['VIS-TA', 'CORPO', 2],
-    ['RAM-PA', 'LUGAR', 2], ['ROS-TO', 'CORPO', 1], ['ROS-CA', 'COMIDA', 2],
-    ['RAS-TE-LO', 'OBJETO', 3], ['RON-CO', 'AÇÃO', 2], ['REN-DA', 'OBJETO', 3],
-    ['RIS-CO', 'OBJETO', 2], ['ROM-BO', 'OBJETO', 3], ['JAN-TAR', 'COMIDA', 1],
-    ['JAN-GA-DA', 'OBJETO', 2], ['JU-MEN-TO', 'ANIMAL', 2], ['JAS-MIM', 'NATUREZA', 3],
-    ['ES-CO-VA', 'OBJETO', 1], ['ES-CA-DA', 'OBJETO', 1], ['OS-SO', 'CORPO', 1],
-    ['ES-QUI-LO', 'ANIMAL', 1], ['ES-TO-JO', 'OBJETO', 1]
+    ['GÔN-DO-LA', 'OBJETO', 3, 'COTIDIANO'], ['VAS-SOU-RA', 'OBJETO', 1, 'COTIDIANO'], ['VEN-TO', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['VES-TI-DO', 'OBJETO', 1, 'COTIDIANO'], ['VAM-PI-RO', 'PESSOA', 2], ['VEN-TO-SA', 'OBJETO', 3, 'COTIDIANO'],
+    ['VA-GEM', 'COMIDA', 2, 'FRUTA_VEGETAL'], ['VES-PA', 'ANIMAL', 2, 'SELVAGEM'], ['VIS-TA', 'CORPO', 2],
+    ['RAM-PA', 'LUGAR', 2, 'CASA_LUGAR'], ['ROS-TO', 'CORPO', 1], ['ROS-CA', 'COMIDA', 2, 'PRATO_BEBIDA'],
+    ['RAS-TE-LO', 'OBJETO', 3, 'COTIDIANO'], ['RON-CO', 'AÇÃO', 2], ['REN-DA', 'OBJETO', 3, 'COTIDIANO'],
+    ['RIS-CO', 'OBJETO', 2, 'ESCOLAR'], ['ROM-BO', 'OBJETO', 3, 'COTIDIANO'], ['JAN-TAR', 'COMIDA', 1, 'PRATO_BEBIDA'],
+    ['JAN-GA-DA', 'OBJETO', 2, 'COTIDIANO'], ['JU-MEN-TO', 'ANIMAL', 2, 'DOMESTICO'], ['JAS-MIM', 'NATUREZA', 3, 'NATUREZA_CLIMA'],
+    ['ES-CO-VA', 'OBJETO', 1, 'COTIDIANO'], ['ES-CA-DA', 'OBJETO', 1, 'COTIDIANO'], ['OS-SO', 'CORPO', 1],
+    ['ES-QUI-LO', 'ANIMAL', 1, 'SELVAGEM'], ['ES-TO-JO', 'OBJETO', 1, 'ESCOLAR']
 ], 2, 'OBJETO');
 
 // 4.4 Gear 4 — Encontros Consonantais Inseparáveis (CCV / CCVC) + Dígrafos
 registerBankWords([
-    ['TREM', 'OBJETO', 1], ['TRA-TOR', 'OBJETO', 1], ['TRI-ÂN-GU-LO', 'OBJETO', 1],
-    ['TRI-LHO', 'OBJETO', 2], ['TRU-TA', 'ANIMAL', 3], ['TRA-BA-LHAR', 'AÇÃO', 2],
-    ['TRO-FÉU', 'OBJETO', 1], ['TRA-VES-SEI-RO', 'OBJETO', 1], ['TRIN-CA', 'OBJETO', 3],
-    ['TRON-CO', 'NATUREZA', 1], ['TRI-CI-CLO', 'OBJETO', 2], ['TRU-QUE', 'AÇÃO', 2],
-    ['PRA-TO', 'OBJETO', 1], ['PLAN-TA', 'NATUREZA', 1], ['PLA-CA', 'OBJETO', 1],
-    ['PRE-SEN-TE', 'OBJETO', 1], ['PRE-GO', 'OBJETO', 1], ['PLA-NE-TA', 'NATUREZA', 1],
-    ['PRIN-CE-SA', 'PESSOA', 1], ['PRA-TE-LEI-RA', 'OBJETO', 2], ['PRO-VA', 'OBJETO', 1],
-    ['PLÁS-TI-CO', 'OBJETO', 2], ['PLAN-TAR', 'AÇÃO', 1], ['PRÁ-TI-CA', 'AÇÃO', 3],
-    ['BRU-XA', 'PESSOA', 1], ['BLU-SA', 'OBJETO', 1], ['BRÓ-CO-LIS', 'COMIDA', 1],
-    ['BRIN-QUE-DO', 'OBJETO', 1], ['BRIN-CO', 'OBJETO', 1], ['BLO-CO', 'OBJETO', 1],
-    ['BRAN-CO', 'OBJETO', 1], ['BRI-GA-DEI-RO', 'COMIDA', 1], ['BRON-ZE', 'OBJETO', 2],
-    ['BRIN-CAR', 'AÇÃO', 1], ['BLIN-DA-DO', 'OBJETO', 3], ['BRI-LHO', 'NATUREZA', 1],
-    ['FRU-TA', 'COMIDA', 1], ['CRO-CO-DI-LO', 'ANIMAL', 1], ['GRA-VA-TA', 'OBJETO', 2],
-    ['FRAN-GO', 'COMIDA', 1], ['DRA-GÃO', 'ANIMAL', 1], ['GRI-LO', 'ANIMAL', 1],
-    ['FLOR', 'NATUREZA', 1], ['FLAU-TA', 'OBJETO', 1], ['FLA-MIN-GO', 'ANIMAL', 1],
-    ['FRI-GI-DEI-RA', 'OBJETO', 2], ['FLE-CHA', 'OBJETO', 2], ['FLO-RES-CER', 'AÇÃO', 3],
-    ['FRES-CA', 'NATUREZA', 2], ['FRI-TAR', 'AÇÃO', 2], ['FRON-TAL', 'OBJETO', 3],
-    ['FLU-TU-AR', 'AÇÃO', 2], ['CO-BRA', 'ANIMAL', 1], ['CLA-VÍ-CU-LA', 'CORPO', 3],
-    ['CRI-AN-ÇA', 'PESSOA', 1], ['CRUZ', 'OBJETO', 2], ['CLI-MA', 'NATUREZA', 2],
-    ['CRIS-TAL', 'NATUREZA', 2], ['CRE-ME', 'COMIDA', 1], ['CLU-BE', 'LUGAR', 2],
-    ['CLAS-SE', 'LUGAR', 2], ['CRI-AR', 'AÇÃO', 2], ['CROS-TA', 'NATUREZA', 3],
-    ['GLO-BO', 'OBJETO', 1], ['GRAN-DE', 'OBJETO', 1], ['GRA-DE', 'OBJETO', 2],
+    ['TREM', 'OBJETO', 1, 'COTIDIANO'], ['TRA-TOR', 'OBJETO', 1, 'COTIDIANO'], ['TRI-ÂN-GU-LO', 'OBJETO', 1, 'ESCOLAR'],
+    ['TRI-LHO', 'OBJETO', 2, 'COTIDIANO'], ['TRU-TA', 'ANIMAL', 3, 'SELVAGEM'], ['TRA-BA-LHAR', 'AÇÃO', 2],
+    ['TRO-FÉU', 'OBJETO', 1, 'ESCOLAR'], ['TRA-VES-SEI-RO', 'OBJETO', 1, 'COTIDIANO'], ['TRIN-CA', 'OBJETO', 3, 'COTIDIANO'],
+    ['TRON-CO', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['TRI-CI-CLO', 'OBJETO', 2, 'COTIDIANO'], ['TRU-QUE', 'AÇÃO', 2],
+    ['PRA-TO', 'OBJETO', 1, 'COTIDIANO'], ['PLAN-TA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['PLA-CA', 'OBJETO', 1, 'ESCOLAR'],
+    ['PRE-SEN-TE', 'OBJETO', 1, 'COTIDIANO'], ['PRE-GO', 'OBJETO', 1, 'COTIDIANO'], ['PLA-NE-TA', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['PRIN-CE-SA', 'PESSOA', 1], ['PRA-TE-LEI-RA', 'OBJETO', 2, 'COTIDIANO'], ['PRO-VA', 'OBJETO', 1, 'ESCOLAR'],
+    ['PLÁS-TI-CO', 'OBJETO', 2, 'COTIDIANO'], ['PLAN-TAR', 'AÇÃO', 1], ['PRÁ-TI-CA', 'AÇÃO', 3],
+    ['BRU-XA', 'PESSOA', 1], ['BLU-SA', 'OBJETO', 1, 'COTIDIANO'], ['BRÓ-CO-LIS', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['BRIN-QUE-DO', 'OBJETO', 1, 'COTIDIANO'], ['BRIN-CO', 'OBJETO', 1, 'COTIDIANO'], ['BLO-CO', 'OBJETO', 1, 'ESCOLAR'],
+    ['BRAN-CO', 'OBJETO', 1, 'ESCOLAR'], ['BRI-GA-DEI-RO', 'COMIDA', 1, 'PRATO_BEBIDA'], ['BRON-ZE', 'OBJETO', 2, 'COTIDIANO'],
+    ['BRIN-CAR', 'AÇÃO', 1], ['BLIN-DA-DO', 'OBJETO', 3, 'COTIDIANO'], ['BRI-LHO', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['FRU-TA', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['CRO-CO-DI-LO', 'ANIMAL', 1, 'SELVAGEM'], ['GRA-VA-TA', 'OBJETO', 2, 'COTIDIANO'],
+    ['FRAN-GO', 'COMIDA', 1, 'PRATO_BEBIDA'], ['DRA-GÃO', 'ANIMAL', 1, 'SELVAGEM'], ['GRI-LO', 'ANIMAL', 1, 'SELVAGEM'],
+    ['FLOR', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['FLAU-TA', 'OBJETO', 1, 'ESCOLAR'], ['FLA-MIN-GO', 'ANIMAL', 1, 'SELVAGEM'],
+    ['FRI-GI-DEI-RA', 'OBJETO', 2, 'COTIDIANO'], ['FLE-CHA', 'OBJETO', 2, 'COTIDIANO'], ['FLO-RES-CER', 'AÇÃO', 3],
+    ['FRES-CA', 'NATUREZA', 2, 'NATUREZA_CLIMA'], ['FRI-TAR', 'AÇÃO', 2], ['FRON-TAL', 'OBJETO', 3, 'COTIDIANO'],
+    ['FLU-TU-AR', 'AÇÃO', 2], ['CO-BRA', 'ANIMAL', 1, 'SELVAGEM'], ['CLA-VÍ-CU-LA', 'CORPO', 3],
+    ['CRI-AN-ÇA', 'PESSOA', 1], ['CRUZ', 'OBJETO', 2, 'COTIDIANO'], ['CLI-MA', 'NATUREZA', 2, 'NATUREZA_CLIMA'],
+    ['CRIS-TAL', 'NATUREZA', 2, 'NATUREZA_CLIMA'], ['CRE-ME', 'COMIDA', 1, 'PRATO_BEBIDA'], ['CLU-BE', 'LUGAR', 2, 'CASA_LUGAR'],
+    ['CLAS-SE', 'LUGAR', 2, 'CASA_LUGAR'], ['CRI-AR', 'AÇÃO', 2], ['CROS-TA', 'NATUREZA', 3, 'NATUREZA_CLIMA'],
+    ['GLO-BO', 'OBJETO', 1, 'ESCOLAR'], ['GRAN-DE', 'OBJETO', 1], ['GRA-DE', 'OBJETO', 2, 'COTIDIANO'],
     ['GLA-DI-A-DOR', 'PESSOA', 3], ['GROS-SO', 'OBJETO', 2], ['GRA-VAR', 'AÇÃO', 2],
-    ['GRU-PO', 'PESSOA', 2], ['GLI-CI-NA', 'NATUREZA', 3], ['GRAU', 'OBJETO', 2],
-    ['GRU-TA', 'NATUREZA', 2], ['DRO-GA-RI-A', 'LUGAR', 3], ['DRE-NA-GEM', 'LUGAR', 3],
-    ['LI-VRO', 'OBJETO', 1], ['VI-DRO', 'OBJETO', 1], ['ZE-BRA', 'ANIMAL', 1],
-    ['TI-GRE', 'ANIMAL', 1], ['PE-DRA', 'NATUREZA', 1],
+    ['GRU-PO', 'PESSOA', 2], ['GLI-CI-NA', 'NATUREZA', 3, 'NATUREZA_CLIMA'], ['GRAU', 'OBJETO', 2, 'ESCOLAR'],
+    ['GRU-TA', 'NATUREZA', 2, 'NATUREZA_CLIMA'], ['DRO-GA-RI-A', 'LUGAR', 3, 'CASA_LUGAR'], ['DRE-NA-GEM', 'LUGAR', 3, 'CASA_LUGAR'],
+    ['LI-VRO', 'OBJETO', 1, 'ESCOLAR'], ['VI-DRO', 'OBJETO', 1, 'COTIDIANO'], ['ZE-BRA', 'ANIMAL', 1, 'SELVAGEM'],
+    ['TI-GRE', 'ANIMAL', 1, 'SELVAGEM'], ['PE-DRA', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
     // Dígrafos
-    ['CHA-VE', 'OBJETO', 1], ['A-BE-LHA', 'ANIMAL', 1], ['NI-NHO', 'NATUREZA', 1],
-    ['CAR-RO', 'OBJETO', 1], ['QUEI-JO', 'COMIDA', 1], ['CHU-VA', 'NATUREZA', 1],
-    ['MI-LHO', 'COMIDA', 1], ['GA-LI-NHA', 'ANIMAL', 1], ['FO-GUE-TE', 'OBJETO', 1],
-    ['QUI-A-BO', 'COMIDA', 2], ['QUA-TRO', 'OBJETO', 1], ['A-QUÁ-RIO', 'OBJETO', 1],
-    ['LE-QUE', 'OBJETO', 2], ['CA-CHOR-RO', 'ANIMAL', 1], ['O-LHO', 'CORPO', 1],
-    ['FO-LHA', 'NATUREZA', 1], ['I-LHA', 'NATUREZA', 1], ['GUI-TAR-RA', 'OBJETO', 1]
+    ['CHA-VE', 'OBJETO', 1, 'COTIDIANO'], ['A-BE-LHA', 'ANIMAL', 1, 'SELVAGEM'], ['NI-NHO', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['CAR-RO', 'OBJETO', 1, 'COTIDIANO'], ['QUEI-JO', 'COMIDA', 1, 'PRATO_BEBIDA'], ['CHU-VA', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['MI-LHO', 'COMIDA', 1, 'FRUTA_VEGETAL'], ['GA-LI-NHA', 'ANIMAL', 1, 'DOMESTICO'], ['FO-GUE-TE', 'OBJETO', 1, 'COTIDIANO'],
+    ['QUI-A-BO', 'COMIDA', 2, 'FRUTA_VEGETAL'], ['QUA-TRO', 'OBJETO', 1, 'ESCOLAR'], ['A-QUÁ-RIO', 'OBJETO', 1, 'COTIDIANO'],
+    ['LE-QUE', 'OBJETO', 2, 'COTIDIANO'], ['CA-CHOR-RO', 'ANIMAL', 1, 'DOMESTICO'], ['O-LHO', 'CORPO', 1],
+    ['FO-LHA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['I-LHA', 'NATUREZA', 1, 'NATUREZA_CLIMA'], ['GUI-TAR-RA', 'OBJETO', 1, 'COTIDIANO']
 ], 2, 'OBJETO');
 
 function queryWordBank(criteria = {}) {
@@ -934,7 +968,7 @@ const PHONOLOGICAL_ALPHABET_MODULES = [
 ];
 
 /* ============================================================================
-   6.1 BANCOS DAS 5 MECÂNICAS FONÊMICAS (PACOTE 4 — v3.6.0)
+   6.1 BANCOS DAS 5 MECÂNICAS FONÊMICAS (PACOTE 4)
    ============================================================================ */
 const PHONEME_OMISSION_BANK = [
     { baseWord: 'PATO',  removePhoneme: 'p', removeGrapheme: 'P', position: 'INITIAL', result: 'ATO',  distractors: ['PATO', 'TATO', 'MATO'], var: 1 },
@@ -960,19 +994,11 @@ const WORD_FORMER_CHAINS = [
     { var: 1, base: 'MALA', target: 'FALA', slotIdx: 0, targetLetter: 'F', distractors: ['D', 'P', 'R'] },
     { var: 2, base: 'FACA', target: 'VACA', slotIdx: 0, targetLetter: 'V', distractors: ['P', 'L', 'T'] },
     { var: 2, base: 'LATA', target: 'PATA', slotIdx: 0, targetLetter: 'P', distractors: ['B', 'V', 'S'] },
-    { var: 2, base: 'PATO', target: 'POTE', slotIdx: 1, targetLetter: 'O', distractors: ['E', 'I', 'U'], fullReplace: false, overrideTarget: 'POTO' },
+    { var: 2, base: 'PATO', target: 'POTO', slotIdx: 1, targetLetter: 'O', distractors: ['E', 'I', 'U'] },
     { var: 2, base: 'DADO', target: 'DEDO', slotIdx: 1, targetLetter: 'E', distractors: ['I', 'O', 'U'] },
     { var: 2, base: 'BOTA', target: 'BOTE', slotIdx: 3, targetLetter: 'E', distractors: ['I', 'O', 'U'] },
     { var: 2, base: 'VELA', target: 'TELA', slotIdx: 0, targetLetter: 'T', distractors: ['F', 'B', 'G'] }
 ];
-
-// Garante coerência 1-grafema em todos os itens de WORD_FORMER_CHAINS
-WORD_FORMER_CHAINS.forEach(item => {
-    if (item.overrideTarget) {
-        item.target = item.overrideTarget;
-        delete item.overrideTarget;
-    }
-});
 
 const PHONEMIC_MANIPULATION_MODULES = ['E2_PHON_ID', 'E2_PHON_SYNTH', 'E2_ELKONIN', 'E2_PHON_OMIT', 'E2_WORD_FORMER'];
 
@@ -1109,7 +1135,7 @@ const PALAVRARIO_DRAWERS = [
 ];
 
 /* ============================================================================
-   9. MATRIZ COMPLETA DE MÓDULOS POR EIXO FUNCIONAL (COM 5 NOVAS FONÊMICAS)
+   9. MATRIZ COMPLETA DE MÓDULOS POR EIXO FUNCIONAL (INCLUINDO E5_7)
    ============================================================================ */
 const EIDOS_MODULES = [
     // EIXO 1 — BASE & REQUISITOS
@@ -1122,7 +1148,7 @@ const EIDOS_MODULES = [
     { id: 'EX_CLASS_SP', code: '1.7', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['E1_5'], repertoireType: 'VISUAL_REC', title: 'Sílaba vs. Palavra', desc: 'Classificação estrutural entre sílabas isoladas e palavras inteiras.', engine: 'MTS', subType: 'CLASS_SP' },
     { id: 'EX_TOTAL_MM', code: '1.8', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['EX_VC', 'EX_CLASS_SP'], repertoireType: 'VISUAL_REC', title: 'Estrutura Total 4×4', desc: 'Classificação simultânea de Vogal, Consoante, Sílaba e Palavra.', engine: 'MULTIMTS', subType: 'CLASS_TOTAL_MM' },
 
-    // EIXO 2 — SONS & FONEMAS (Consciência Fonológica + 5 Mecânicas Fonêmicas do Pacote 4)
+    // EIXO 2 — SONS & FONEMAS
     { id: 'EX_SYL_COUNT', code: '2.1', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: [], repertoireType: 'PHONEMIC', title: 'Segmentação Silábica', desc: 'Contagem rítmica do número de sílabas em palavras ditadas.', engine: 'DTT', subType: 'SYL_COUNT' },
     { id: 'EX_RHYME', code: '2.2', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: [], repertoireType: 'PHONEMIC', title: 'Rimas', desc: 'Identificar figuras cujos nomes terminam com o mesmo som.', engine: 'MTS', subType: 'RHYME' },
     { id: 'EX_ALLIT', code: '2.3', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: ['EX_RHYME'], repertoireType: 'PHONEMIC', title: 'Aliteração', desc: 'Identificar figuras cujos nomes começam com a mesma sílaba.', engine: 'MTS', subType: 'ALLITERATION' },
@@ -1158,18 +1184,424 @@ const EIDOS_MODULES = [
     { id: 'E4_6', code: '4.15', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_6'], repertoireType: 'DECODING', title: 'Encontros Consonantais CCV', desc: 'Leitura e compreensão de palavras com grupos consonantais em R e L.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CCV', queryCriteria: { syllableStructure: ['CCV', 'CCVC'], familiarityMax: 2 } },
 
     // EIXO 5 — FRASES, FLUÊNCIA & SENTIDO
-    { id: 'E5_1', code: '5.1', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E3_2'], repertoireType: 'FLUENCY', title: 'Fluência • < 3s', desc: 'Decodificação rápida sob controle de latência inferior a 3 segundos.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
+    { id: 'E5_1', code: '5.1', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E3_2'], repertoireType: 'FLUENCY', title: 'Fluência • PCPM & Prosódia', desc: 'Camada A de automaticidade lexical comparativa e Camada B de leitura conectada em 60s com PCPM e prosódia.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
     { id: 'E5_2', code: '5.2', axis: 'EIXO_FRASES', sectionGroup: 'Sintaxe e Segmentação', prereqs: ['E3_4'], repertoireType: 'COMPREHENSION', title: 'Segmentação Lexical', desc: 'Ciclo 1 com apoio visual e Ciclo 2 em frase aglutinada sem dica.', engine: 'CRMTS', subType: 'WORD_SPACE' },
     { id: 'E5_3', code: '5.3', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E5_1'], repertoireType: 'FLUENCY', title: 'Agrupamento Sintático', desc: 'Leitura prosódica de frases curtas com pausas naturais.', engine: 'DTT', subType: 'SYNTACTIC_GROUP' },
     { id: 'E5_4', code: '5.4', axis: 'EIXO_FRASES', sectionGroup: 'Sintaxe e Segmentação', prereqs: ['E5_2'], repertoireType: 'COMPREHENSION', title: 'Composição de Frases', desc: 'Montagem ordenada de frases ditadas com marcação de espaço.', engine: 'CRMTS', subType: 'SENTENCE_BUILD' },
     { id: 'E5_5', code: '5.5', axis: 'EIXO_FRASES', sectionGroup: 'Compreensão Leitora', prereqs: ['E5_3'], repertoireType: 'COMPREHENSION', title: 'Compreensão WH', desc: 'Responder Quem, O que fez, O quê e Onde em frases geradas dinamicamente.', engine: 'MTS', subType: 'SYNTACTIC_WH' },
-    { id: 'E5_6', code: '5.6', axis: 'EIXO_FRASES', sectionGroup: 'Compreensão Leitora', prereqs: ['E5_5'], repertoireType: 'COMPREHENSION', title: 'Coerência e Narrativa', desc: 'Identificar palavra intrusa e ordenar sequência cronológica.', engine: 'CRMTS', subType: 'NARRATIVE_COHERENCE' }
+    { id: 'E5_6', code: '5.6', axis: 'EIXO_FRASES', sectionGroup: 'Compreensão Leitora', prereqs: ['E5_5'], repertoireType: 'COMPREHENSION', title: 'Coerência e Narrativa', desc: 'Identificar palavra intrusa e ordenar sequência cronológica.', engine: 'CRMTS', subType: 'NARRATIVE_COHERENCE' },
+    { id: 'E5_7', code: '5.7', axis: 'EIXO_FRASES', sectionGroup: 'Compreensão Leitora', prereqs: ['E5_5'], repertoireType: 'COMPREHENSION', title: 'Compreensão Oral vs. Leitora', desc: 'Passagens pareadas em Modo A exclusivamente em áudio e Modo B em leitura silenciosa estrita.', engine: 'MTS', subType: 'ORAL_VS_READING_COMP' }
 ];
 
 /* ============================================================================
-   10. GANCHO ESTRUTURAL PARA UNIDADES TEMÁTICAS (PACOTE 6)
+   10. UNIDADES TEMÁTICAS ESCOLARES POVOADAS (EIXO 6 — OFICINA & LIVRES)
    ============================================================================ */
-const THEMATIC_UNITS = [];
+const THEMATIC_UNITS = [
+    {
+        id: 'TU_ANIMAIS',
+        code: 'TEMA 1',
+        axis: 'EIXO_OFICINA',
+        repertoireType: 'VOCAB_SEMANTIC',
+        title: 'Reino Animal',
+        desc: 'Animais domésticos e selvagens com categorização semântica ou decodificação regular.',
+        bnccTag: 'EF01LP05',
+        categories: ['ANIMAL'],
+        subCategories: ['DOMESTICO', 'SELVAGEM'],
+        subCatLabels: { DOMESTICO: 'Doméstico', SELVAGEM: 'Selvagem' },
+        modes: ['EQUIVALENCIA', 'FONICA']
+    },
+    {
+        id: 'TU_ALIMENTOS',
+        code: 'TEMA 2',
+        axis: 'EIXO_OFICINA',
+        repertoireType: 'VOCAB_SEMANTIC',
+        title: 'Alimentos e Feira',
+        desc: 'Frutas, vegetais, pratos e bebidas do cotidiano escolar e familiar.',
+        bnccTag: 'EF01LP07',
+        categories: ['COMIDA'],
+        subCategories: ['FRUTA_VEGETAL', 'PRATO_BEBIDA'],
+        subCatLabels: { FRUTA_VEGETAL: 'Fruta / Vegetal', PRATO_BEBIDA: 'Prato / Bebida' },
+        modes: ['EQUIVALENCIA', 'FONICA']
+    },
+    {
+        id: 'TU_ESCOLA',
+        code: 'TEMA 3',
+        axis: 'EIXO_OFICINA',
+        repertoireType: 'VOCAB_SEMANTIC',
+        title: 'Escola e Objetos',
+        desc: 'Materiais escolares e objetos comuns da sala de aula e do dia a dia.',
+        bnccTag: 'EF01LP08',
+        categories: ['OBJETO'],
+        subCategories: ['ESCOLAR', 'COTIDIANO'],
+        subCatLabels: { ESCOLAR: 'Escolar', COTIDIANO: 'Cotidiano' },
+        modes: ['EQUIVALENCIA', 'FONICA']
+    },
+    {
+        id: 'TU_CASA_NAT',
+        code: 'TEMA 4',
+        axis: 'EIXO_OFICINA',
+        repertoireType: 'VOCAB_SEMANTIC',
+        title: 'Casa e Natureza',
+        desc: 'Espaços de convivência, ambientes e elementos naturais.',
+        bnccTag: 'EF02LP04',
+        categories: ['LUGAR', 'NATUREZA'],
+        subCategories: ['CASA_LUGAR', 'NATUREZA_CLIMA'],
+        subCatLabels: { CASA_LUGAR: 'Lugar / Casa', NATUREZA_CLIMA: 'Natureza' },
+        modes: ['EQUIVALENCIA', 'FONICA']
+    }
+];
+
+/* ============================================================================
+   10.1 BIBLIOTECA GRADUADA DE FLUÊNCIA EM TEXTO CONECTADO (E5_1 — CAMADA B)
+   30 a 120 palavras, alinhadas às Gears 1 a 4
+   ============================================================================ */
+const FLUENCY_PASSAGES_DB = [
+    {
+        id: 'FL_G1_A',
+        gear: 'GEAR_1',
+        title: 'O Gato e a Bola',
+        text: 'O gato viu a bola na sala. A bola rolou ate o pe do sofa. O menino pegou a bola e jogou no tapete. O gato pulou alto, pegou a bola e deitou na cama fofa. A menina riu e deu leite ao gato.'
+    },
+    {
+        id: 'FL_G1_B',
+        gear: 'GEAR_1',
+        title: 'O Bolo da Tia',
+        text: 'A tia fez um bolo de fubá na panela. O menino pegou o copo de suco e colocou tudo na mesa. A menina comeu uma fatia de bolo e bebeu o suco. O pato viu a janela aberta e veio ate a casa.'
+    },
+    {
+        id: 'FL_G2_A',
+        gear: 'GEAR_2',
+        title: 'O Barco no Mar',
+        text: 'Na tarde de sol, Carlos levou seu barco azul ate a margem do lago. Ele guardou o balde perto da arvore e colocou a bolsa sobre a pedra. Uma tartaruga subiu devagar pela borda da agua calma. Perto dali, um pardal pousou no galho verde. Carlos pegou o caderno, anotou tudo com calma e voltou para casa antes do jantar com um sorriso largo.'
+    },
+    {
+        id: 'FL_G2_B',
+        gear: 'GEAR_2',
+        title: 'A Torta de Mel',
+        text: 'Marta preparou uma torta doce com mel e carne assada no forno da cozinha. Ela pegou o garfo, a colher e uma jarra de agua gelada para servir a familia. Seu irmao abriu a porta do quintal para chamar o avo que cuidava do jardim. Todos sentaram ao redor da mesa, elogiaram o sabor da torta e conversaram ate o final da tarde.'
+    },
+    {
+        id: 'FL_G3_A',
+        gear: 'GEAR_3',
+        title: 'O Piquenique no Campo',
+        text: 'No domingo de manha, Lucas e Amanda organizaram um lanche especial no campo perto da ponte. Eles colocaram manga, morango, biscoito, pudim e suco gelado dentro de um cesto bem grande. Quando chegaram ao banco de madeira, o vento balancou as nuvens e trouxe um cheiro bom de mato fresco. Um esquilo curioso desceu do tronco, pegou uma pequena migalha de pao e correu depressa. Antes de voltar, os amigos juntaram toda a embalagem na pasta e deixaram o parque limpo.'
+    },
+    {
+        id: 'FL_G3_B',
+        gear: 'GEAR_3',
+        title: 'A Lanterna na Fazenda',
+        text: 'Durante as ferias na fazenda, Renato decidiu explorar o galpao antigo junto com sua prima Fernanda. Eles levaram uma lanterna forte, um lapis e uma lista para registrar cada descoberta. No canto da parede, encontraram um tambor colorido, um pente de madeira e uma bussola brilhante guardada dentro de uma caixa de metal. Um pombo branco passou voando pela janela aberta e pousou na cerca de bambu. Os dois riram muito da surpresa e mostraram o tesouro encontrado aos tios durante o jantar.'
+    },
+    {
+        id: 'FL_G4_A',
+        gear: 'GEAR_4',
+        title: 'A Viagem de Trem',
+        text: 'Logo cedo, Clara e Bruno embarcaram no trem brilhante que cruzava as montanhas verdes ate o clube da praia. Pela janela de vidro limpo, as criancas observaram tratores trabalhando na plantacao, cavalos correndo livres pelo campo e flores amarelas abrindo sob o sol claro. Na mochila, Bruno guardava seu livro predileto sobre planetas distantes, uma flauta pequena e um caderno cheio de desenhos criativos. Quando o trem parou na estacao central, os avos esperavam perto da placa principal com um grande prato de brigadeiro fresco. Foi uma aventura tranquila, cheia de descobertas e boas historias para contar na escola na segunda-feira.'
+    },
+    {
+        id: 'FL_G4_B',
+        gear: 'GEAR_4',
+        title: 'A Horta da Escola',
+        text: 'Toda quarta-feira, a turma do terceiro ano prepara a horta coletiva nos fundos da escola. Primeiro, o grupo recolhe as folhas secas do chao e limpa os canteiros com cuidado para plantar sementes de brocolis, tomate, milho e cenoura. Em seguida, as criancas regam a terra fresca enquanto observam joaninhas, grilos e abelhas trabalhando entre as plantas. A professora explica como a luz solar, a chuva equilibrada e a protecao do solo ajudam cada broto a crescer forte e saudavel. No fim do bimestre, os estudantes colhem as frutas e verduras, organizam uma salada colorida na cozinha e celebram juntos o resultado do trabalho em equipe.'
+    }
+];
+
+/* ============================================================================
+   10.2 COMPREENSÃO ORAL (MODO A) VS. LEITORA (MODO B) — PARES EQUIVALENTES (E5_7)
+   ============================================================================ */
+const COMPREHENSION_PASSAGES_DB = [
+    {
+        pairId: 'COMP_G1',
+        gear: 'GEAR_1',
+        title: 'Cotidiano em Casa (Gear 1)',
+        oral: {
+            title: 'O Pato no Lago',
+            text: 'O pato nadou no lago azul pela manha. Ele viu um sapo verde em cima da folha. O sapo pulou na agua fria e espirrou gotas no pato. Depois, os dois descansaram na pedra quente sob o sol.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'Onde o pato nadou pela manha?',
+                    correct: 'NO LAGO AZUL',
+                    distractors: ['NA SALA', 'NA CAMA', 'NO PARQUE']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'Por que o pato ficou molhado de gotas?',
+                    correct: 'PORQUE O SAPO PULOU NA AGUA',
+                    distractors: ['PORQUE CHOVEU FORTE', 'PORQUE ELE BEBEU SUCO', 'PORQUE CAIU NO MATO']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'O que aconteceu por ultimo na historia?',
+                    correct: 'ELES DESCANSARAM NA PEDRA',
+                    distractors: ['O PATO VIU O SAPO', 'O SAPO SUBIU NA FOLHA', 'O PATO FOI PARA CASA']
+                }
+            ]
+        },
+        reading: {
+            title: 'O Gato na Sala',
+            text: 'O gato subiu no sofa macio da sala. Ele viu uma bola rolar perto da mesa. O gato desceu rapido, chutou a bola com a pata e correu ate a janela. Depois, ele bebeu leite na tigela e dormiu.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'Onde o gato subiu no inicio da historia?',
+                    correct: 'NO SOFA DA SALA',
+                    distractors: ['NA ARVORE', 'NO TELHADO', 'NO BARCO']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'Por que o gato desceu rapido do sofa?',
+                    correct: 'PARA BRINCAR COM A BOLA',
+                    distractors: ['PORQUE OUVIU CHUVA', 'PORQUE ESTAVA COM FRIO', 'PORQUE A PORTA FECHOU']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'O que o gato fez por ultimo?',
+                    correct: 'BEBEU LEITE E DORMIU',
+                    distractors: ['SUBIU NO SOFA', 'CHUTOU A BOLA', 'OLHOU A JANELA']
+                }
+            ]
+        }
+    },
+    {
+        pairId: 'COMP_G2',
+        gear: 'GEAR_2',
+        title: 'Passeios e Descobertas (Gear 2)',
+        oral: {
+            title: 'A Carta do Avo',
+            text: 'Pedro encontrou uma carta azul perto da porta da cozinha. Ele abriu o papel com calma e leu o recado do avo. O avo avisou que traria um barco de madeira e mel fresco no sabado. Pedro guardou a carta na carteira e correu para contar a novidade a mae.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'O que Pedro encontrou perto da porta?',
+                    correct: 'UMA CARTA AZUL',
+                    distractors: ['UM MARTELO NOVO', 'UMA BOLSA VERDE', 'UM BALDE CHEIO']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'Como Pedro provavelmente se sentiu ao ler o recado?',
+                    correct: 'ANIMADO COM A VISITA DO AVO',
+                    distractors: ['TRISTE POR PERDER O BARCO', 'ASSUSTADO COM O BARULHO', 'CANSADO DE ARRUMAR A SALA']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'O que Pedro fez logo depois de guardar a carta?',
+                    correct: 'CONTOU A NOVIDADE A MAE',
+                    distractors: ['ABRIU O PAPEL COM CALMA', 'COMEU MEL NO QUINTAL', 'MONTOU O BARCO DE MADEIRA']
+                }
+            ]
+        },
+        reading: {
+            title: 'A Bolsa no Parque',
+            text: 'Carla levou sua bolsa vermelha para o parque perto de casa. Ela tirou uma torta de banana e uma garrafa de agua para o lanche. De repente, um pardal pousou perto do banco olhando para as migalhas. Carla colocou um pedacinho de pao no chao e observou o passaro comer antes de voltar.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'O que Carla tirou da bolsa vermelha?',
+                    correct: 'TORTA DE BANANA E AGUA',
+                    distractors: ['CADERNO E LAPIS', 'SORVETE E MEL', 'JARRA E COLHER']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'Por que o pardal pousou perto do banco de Carla?',
+                    correct: 'PORQUE QUERIA COMER AS MIGALHAS',
+                    distractors: ['PORQUE ESTAVA PROCURANDO UM NINHO', 'PORQUE A CHUVA COMECOU', 'PORQUE O PARQUE FECHOU']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'O que Carla fez antes de voltar para casa?',
+                    correct: 'OBSERVOU O PASSARO COMER',
+                    distractors: ['GUARDAR A BOLSA NO ARMÁRIO', 'COMPROU OUTRA TORTA', 'CORREU PARA A ESCOLA']
+                }
+            ]
+        }
+    },
+    {
+        pairId: 'COMP_G3',
+        gear: 'GEAR_3',
+        title: 'Aventuras ao Ar Livre (Gear 3)',
+        oral: {
+            title: 'O Acampamento no Jardim',
+            text: 'No fim da tarde, Tiago montou uma barraca simples no jardim com ajuda do pai. Eles levaram duas mantas macias, uma lanterna e um cesto com biscoitos. Quando escureceu, o vento balancou as arvores e as estrelas apareceram no ceu limpo. Tiago acendeu a lanterna, leu uma historia curta e dormiu tranquilo.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'Quem ajudou Tiago a montar a barraca?',
+                    correct: 'O PAI DE TIAGO',
+                    distractors: ['O IRMAO MAIS NOVO', 'A PROFESSORA DA ESCOLA', 'O VIZINHO DA RUA']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'Por que Tiago precisou acender a lanterna?',
+                    correct: 'PORQUE JA TINHA ESCURECIDO',
+                    distractors: ['PORQUE A CHUVA APAGOU A FOGUEIRA', 'PORQUE ELE PERDEU O TENIS', 'PORQUE O CESTO QUEBROU']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'Qual foi a ordem correta dos acontecimentos?',
+                    correct: 'MONTOU A BARRACA, LEU E DORMIU',
+                    distractors: ['DORMIU, MONTOU A BARRACA E LEU', 'LEU NA SALA E FOI AO PARQUE', 'COMEU BISCOITO E DESMONTOU TUDO']
+                }
+            ]
+        },
+        reading: {
+            title: 'A Ponte da Fazenda',
+            text: 'Na manha de sabado, Bianca caminhou com a tia ate a ponte de madeira da fazenda. Ela carregava uma pasta com folhas brancas e um estojo cheio de lapis coloridos. Ao olhar para o rio calmo, Bianca viu tres peixes prateados e um ganso branco nadando perto da margem. Ela sentou na grama seca, desenhou toda a paisagem e mostrou o desenho na volta.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'O que Bianca carregava dentro do estojo?',
+                    correct: 'LAPIS COLORIDOS',
+                    distractors: ['BISCOITOS E MANGA', 'UMA LANTERNA PEQUENA', 'PEDRAS DO RIO']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'Por que Bianca levou folhas brancas e lapis para a ponte?',
+                    correct: 'PORQUE PLANEJAVA DESENHAR A PAISAGEM',
+                    distractors: ['PORQUE IA FAZER UMA PROVA', 'PORQUE QUERIA PESCAR PEIXES', 'PORQUE ESQUECEU A MOCHILA']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'O que Bianca fez logo depois de ver os peixes e o ganso?',
+                    correct: 'SENTOU NA GRAMA E DESENHOU',
+                    distractors: ['ATRAVESSOU A PONTE CORRENDO', 'ENTROU NO RIO PARA NADAR', 'VOLTOU SEM DESENHAR NADA']
+                }
+            ]
+        }
+    },
+    {
+        pairId: 'COMP_G4',
+        gear: 'GEAR_4',
+        title: 'Projetos na Escola (Gear 4)',
+        oral: {
+            title: 'O Clube de Ciencias',
+            text: 'Na sexta-feira, o grupo de Bruno apresentou um globo terrestre no clube de ciencias da escola. Primeiro, eles marcaram os oceanos com fita azul e os continentes com placas de papel verde. Durante a apresentacao, uma rajada de vento derrubou duas placas da mesa. Sem perder a calma, Bruno colou as pecas novamente e concluiu a explicacao sob aplausos da classe.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'Com que material o grupo marcou os continentes?',
+                    correct: 'PLACAS DE PAPEL VERDE',
+                    distractors: ['TINTA AMARELA', 'BLOCOS DE PLASTICO', 'FOLHAS SECAS']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'O que a atitude de Bruno mostrou quando as placas cairam?',
+                    correct: 'QUE ELE MANTEVE A CALMA E RESOLVEU O PROBLEMA',
+                    distractors: ['QUE ELE DESISTIU DA APRESENTACAO', 'QUE ELE ESQUECEU O TRABALHO EM CASA', 'QUE ELE CULPOU OS COLEGAS']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'O que aconteceu imediatamente depois que o vento derrubou as placas?',
+                    correct: 'BRUNO COLOU AS PECAS NOVAMENTE',
+                    distractors: ['A CLASSE SAIU PARA O RECREIO', 'O GRUPO COMECOU A PINTAR O GLOBO', 'A PROFESSORA CANCELOU A AULA']
+                }
+            ]
+        },
+        reading: {
+            title: 'A Biblioteca do Bairro',
+            text: 'Todo mes, Marina visita a biblioteca do bairro para escolher um livro novo de aventuras. Primeiro, ela consulta o caderno de registros na entrada e caminha devagar entre as prateleiras altas. Na ultima visita, o livro que ela procurava sobre dragoes e planetas estava emprestado para outra crianca. A bibliotecaria sugeriu uma historia sobre uma princesa inventora; Marina leu o primeiro capitulo ali mesmo e levou o livro encantada.',
+            questions: [
+                {
+                    type: 'LITERAL',
+                    question: 'Sobre que assunto era o livro que Marina procurava inicialmente?',
+                    correct: 'DRAGOES E PLANETAS',
+                    distractors: ['FLAUTAS E MUSICA', 'ANIMAIS DA FAZENDA', 'RECEITAS DE TORTA']
+                },
+                {
+                    type: 'INFERENTIAL',
+                    question: 'Como sabemos que Marina gostou da sugestao da bibliotecaria?',
+                    correct: 'ELA LEU O PRIMEIRO CAPITULO E LEVOU O LIVRO ENCANTADA',
+                    distractors: ['ELA DEVOLVEU O LIVRO NO MESMO MINUTO', 'ELA SAIU DA BIBLIOTECA SEM NADA', 'ELA COMPROU OUTRO CADERNO']
+                },
+                {
+                    type: 'SEQUENCE',
+                    question: 'O que Marina faz primeiro quando chega a biblioteca?',
+                    correct: 'CONSULTA O CADERNO DE REGISTROS',
+                    distractors: ['LE O PRIMEIRO CAPITULO', 'CONVERSA COM A BIBLIOTECARIA', 'PEGA O LIVRO DA PRATELEIRA']
+                }
+            ]
+        }
+    }
+];
+
+/* ============================================================================
+   10.3 PROTOCOLOS PADRONIZADOS DE APLICAÇÃO (CARTÃO DE PROTOCOLO RÁPIDO)
+   ============================================================================ */
+const MODULE_PROTOCOLS_DB = {
+    DEFAULT: {
+        verbalSd: 'Apresente o estímulo com comando curto e claro ("Mostre...", "Qual é...?" ou "Leia esta palavra").',
+        allowedPrompts: 'Dica Gestual (PG), Verbal (PV), Modelo (PM) ou Física (PF) conforme hierarquia definida no PEI.',
+        invalidCriteria: 'Marque INV (Inválida) se houver distração ambiental externa, interrupção de terceiros ou toque acidental na tela.'
+    },
+    MTS: {
+        verbalSd: 'Garanta contato visual com o modelo e diga apenas a instrução-alvo ("Qual é igual?" ou "Toque em [estímulo]").',
+        allowedPrompts: 'No modo Treino, aplicar dica imediata ou atrasada (PG/PV/PF). Em Sondagem, zero dicas.',
+        invalidCriteria: 'Invalide (INV) se o aluno tocar antes da liberação do estímulo por esbarrão ou ruído brusco na sala.'
+    },
+    MULTIMTS: {
+        verbalSd: 'Aponte a coluna da esquerda e diga: "Ligue cada item ao par correspondente". Não leia as palavras no teste.',
+        allowedPrompts: 'Modelagem inicial no primeiro par durante o treino; em sondagem de equivalência, aguarde sem dica.',
+        invalidCriteria: 'Invalide (INV) se houver interrupção no meio da prancha ou falha de carregamento de figura.'
+    },
+    CRMTS: {
+        verbalSd: 'Entregue o modelo ou áudio e diga: "Monte a palavra na ordem certa". Na etapa de leitura limpa, não dê modelo vocal.',
+        allowedPrompts: 'No degrau com modelo ou treino, dica gestual apontando a próxima sílaba/letra. Nos degraus 3–6, sem dica.',
+        invalidCriteria: 'Invalide (INV) se o aprendiz não ouviu o áudio-modelo por ruído externo ou toque acidental.'
+    },
+    PHON_MODEL: {
+        verbalSd: 'Emita o som isolado do fonema (não o nome da letra) e diga: "Faça este som comigo" / "Mostre o som".',
+        allowedPrompts: 'Pista articulatória visual da boca + slide sonoro em C1; sem pista articulatória nos check-points.',
+        invalidCriteria: 'Invalide (INV) se o áudio .ogg não reproduzir ou se houver barulho externo durante o som isolado.'
+    },
+    PHON_ID: {
+        verbalSd: 'Reproduza o fonema isolado e diga: "Qual figura começa (ou termina) com este som?". Não diga o nome da letra.',
+        allowedPrompts: 'Repetir o fonema isolado (marcar Repetiu Instrução) ou enfatizar levemente o som na palavra-alvo.',
+        invalidCriteria: 'Invalide (INV) se o aprendiz não reconhecer a ilustração ou houver ruído durante o áudio.'
+    },
+    PHON_SYNTH: {
+        verbalSd: 'Toque a sequência de fonemas e pergunte: "Que palavra formamos juntando esses sons?".',
+        allowedPrompts: 'Reproduzir a sequência uma segunda vez com intervalo reduzido apenas em treino (registrar dica).',
+        invalidCriteria: 'Invalide (INV) se o áudio travar no meio da sequência de fonemas.'
+    },
+    ELKONIN_BOXES: {
+        verbalSd: 'Etapa 1: "Coloque uma ficha para cada som que você ouvir". Etapa 2: "Encaixe a letra de cada som".',
+        allowedPrompts: 'Alongar os fonemas contínuos em treino (dica verbal PV); em sondagem, falar a palavra em ritmo natural.',
+        invalidCriteria: 'Invalide (INV) se houver toque duplo involuntário na caixa de fichas.'
+    },
+    PHON_OMISSION: {
+        verbalSd: 'Diga: "A palavra é [base]. Se tirarmos o som [alvo], o que sobra?".',
+        allowedPrompts: 'Apoio visual destacado no Ciclo 1; em Ciclo 2 (fading), evitar apontar a letra removida.',
+        invalidCriteria: 'Invalide (INV) se o aluno se confundir com ruído ambiente durante o fonema removido.'
+    },
+    WORD_FORMER: {
+        verbalSd: 'Diga: "Troque a letra destacada para formar [alvo]" e, após montar, "Agora leia a palavra que você formou".',
+        allowedPrompts: 'Reforçar o som da letra a trocar (PV) na montagem; não modelar a leitura final.',
+        invalidCriteria: 'Invalide (INV) se o aplicador acidentalmente verbalizar a palavra após a troca antes da leitura.'
+    },
+    SPRINT_3S: {
+        verbalSd: 'Camada A: "Leia cada palavra no seu ritmo". Camada B (60s): "Leia o texto em voz alta do começo até eu avisar; se travar, pode seguir".',
+        allowedPrompts: 'Não fornecer dicas durante os 60s. Caso o aluno trave por mais de 3s em uma palavra, forneça a palavra e marque Omissão/Troca.',
+        invalidCriteria: 'Use INV (Inválida) se o cronômetro for interrompido por barulho externo, tosse prolongada ou saída da cadeira.'
+    },
+    WORD_SPACE: {
+        verbalSd: 'Ciclo 1: "Toque nos espaços entre as palavras". Ciclo 2: "Leia a frase colada e toque exatamente onde uma palavra termina".',
+        allowedPrompts: 'No Ciclo 1, apontar o primeiro intervalo (PG). No Ciclo 2 (sondagem sem dica), não apontar fronteiras.',
+        invalidCriteria: 'Invalide (INV) se ocorrer toque acidental entre duas letras adjacentes por deslize de dedo.'
+    },
+    ORAL_VS_READING_COMP: {
+        verbalSd: 'Modo A (Oral): "Ouça a história com atenção e responda". Modo B (Leitora): "Leia a história sozinho e escolha a resposta".',
+        allowedPrompts: 'PROIBIDO ler o texto em voz alta no Modo B (Leitura). Em Modo A, permite-se repetir o áudio 1 vez marcando Repetiu Instrução.',
+        invalidCriteria: 'Invalide (INV) se alguém ler o texto em voz alta durante o Modo B ou se houver distração durante o áudio do Modo A.'
+    }
+};
+
+function getModuleProtocol(modId, subType = null) {
+    if (modId && MODULE_PROTOCOLS_DB[modId]) return MODULE_PROTOCOLS_DB[modId];
+    if (subType && MODULE_PROTOCOLS_DB[subType]) return MODULE_PROTOCOLS_DB[subType];
+    if (String(modId || '').startsWith('FA_')) return MODULE_PROTOCOLS_DB.PHON_MODEL;
+    if (String(modId || '').startsWith('PAL_')) return MODULE_PROTOCOLS_DB.MULTIMTS;
+    return MODULE_PROTOCOLS_DB.DEFAULT;
+}
 
 /* ============================================================================
    11. VARIAÇÕES PADRÃO DOS MÓDULOS EDITÁVEIS (VAR 1 E VAR 2)
@@ -1225,7 +1657,7 @@ const DEFAULT_MODULE_VARIATIONS = {
 };
 
 /* ============================================================================
-   12. BANCOS AUXILIARES & MOTOR GERADOR SINTÁTICO COMBINATÓRIO (v3.6.0)
+   12. BANCOS AUXILIARES & MOTOR GERADOR SINTÁTICO COMBINATÓRIO
    ============================================================================ */
 const RHYME_VARIATIONS = {
     1: [
@@ -1298,7 +1730,6 @@ const NARRATIVES_DB = [
     }
 ];
 
-/* MATRIZ SINTÁTICO-SEMÂNTICA PARA GERAÇÃO DINÂMICA DE FRASES E PERGUNTAS WH */
 const SYNTACTIC_MATRIX = {
     subjects: [
         { word: 'menino',   gender: 'M', num: 'S', tags: ['HUMANO', 'TERRESTRE'] },
