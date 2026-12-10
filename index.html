@@ -126,7 +126,7 @@
     </div>
 </div>
 
-<!-- ================= TELA HOME DO ANALISTA (GRID 2x2 • NOME E AVATAR SEPARADOS) ================= -->
+<!-- ================= TELA HOME DO ANALISTA ================= -->
 <div id="screen-splash" class="screen">
     <div class="analyst-top-bar">
         <button type="button" class="icon-circle-btn" onclick="openGatekeeper()" title="Trocar Perfil">
@@ -419,7 +419,7 @@
             </div>
         </div>
 
-        <!-- PAINEL 2: ECONOMIA DE FICHAS & LOJA (COM ESQUEMA CRF -> FR -> VR) -->
+        <!-- PAINEL 2: ECONOMIA DE FICHAS & LOJA -->
         <div id="comp-section-tokens" style="display:none;">
             <div class="settings-card" style="margin-bottom:18px;">
                 <div class="settings-card-title">Gestão de Saldo</div>
@@ -544,7 +544,7 @@
                             <select id="pk-cat-select" class="compact-select" style="width:100%;" onchange="onPrintStudioCategoryChange()">
                                 <option value="EIXO_BASE">1. Base & Requisitos</option>
                                 <option value="EIXO_FONEMAS">2. Sons & Fonemas</option>
-                                <option value="EIXO_SILABAS">3. Sílabas (4 Gears)</option>
+                                <option value="EIXO_SILABAS">3. Sílabas • 4 Gears</option>
                                 <option value="EIXO_PALAVRAS">4. Palavras & Equivalência</option>
                                 <option value="EIXO_FRASES">5. Frases, Fluência & Sentido</option>
                                 <option value="EIXO_OFICINA">6. Oficina & Livres</option>
@@ -701,7 +701,7 @@
                     <label>Rota de Entrada (PEI):</label>
                     <select id="set-entry-route">
                         <option value="FONICA">Rota Fônica Sistemática</option>
-                        <option value="EQUIVALENCIA">Rota Equivalência (Camila Gomes)</option>
+                        <option value="EQUIVALENCIA">Rota Equivalência</option>
                     </select>
                 </div>
             </div>
@@ -774,7 +774,39 @@
             </div>
         </div>
 
-        <!-- CARD 2: CONTROLE MOTOR E IMPULSIVIDADE -->
+        <!-- CARD 2: ACESSIBILIDADE CLÍNICA (PERFIL EXPRESSIVO, CONTRASTE, FONTE E ITI) -->
+        <div class="settings-card">
+            <div class="settings-card-title">Acessibilidade Clínica — TEA, Apraxia e CAA</div>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:14px; margin-bottom:14px;">
+                <div class="input-group" style="margin-bottom:0;">
+                    <label>Perfil de Resposta Expressiva:</label>
+                    <select id="set-expressive-profile">
+                        <option value="VOCAL_PADRAO" selected>Vocal Padrão</option>
+                        <option value="VOCAL_APRAXIA">Vocal com Apraxia (Inteligibilidade)</option>
+                        <option value="NAO_VOCAL_CAA">Não-Vocal / CAA (Adaptação Automática)</option>
+                    </select>
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label>Escala de Fonte dos Estímulos:</label>
+                    <select id="set-font-scale">
+                        <option value="1" selected>Padrão — 100%</option>
+                        <option value="1.15">Ampliada — 115%</option>
+                        <option value="1.3">Extra Ampliada — 130%</option>
+                    </select>
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label>Intervalo entre Tentativas — ITI (ms):</label>
+                    <input type="number" id="set-iti-ms" min="200" max="5000" step="100" value="520">
+                </div>
+            </div>
+
+            <label style="display:flex; align-items:center; gap:12px; background:#F8FAFC; padding:14px; border-radius:14px; border:1px solid var(--border); font-weight:700; cursor:pointer;">
+                <input type="checkbox" id="set-high-contrast" style="width:22px; height:22px;">
+                <span>Modo Alto Contraste — Bordas reforçadas e contraste ampliado na arena</span>
+            </label>
+        </div>
+
+        <!-- CARD 3: CONTROLE MOTOR, IMPULSIVIDADE E ATALHOS DE FLUÊNCIA -->
         <div class="settings-card">
             <div class="settings-card-title">Controle Motor e Impulsividade</div>
 
@@ -818,7 +850,42 @@
             </label>
         </div>
 
-        <!-- CARD 3: PADRONIZAÇÃO DO SILABÁRIO -->
+        <!-- CARD 4: ATALHOS DE TECLADO — FLUÊNCIA (LEITURA CONECTADA 60s) -->
+        <div class="settings-card" id="fluency-keymap-editor">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                <div class="settings-card-title" style="margin:0;">Atalhos de Teclado — Fluência</div>
+                <button type="button" class="btn-action btn-cancel" style="padding:7px 12px; font-size:0.8rem;" onclick="resetFluencyKeymapToDefault()">Restaurar Padrão</button>
+            </div>
+            <p style="font-size:0.82rem; color:var(--text-light); font-weight:600; margin-bottom:12px;">Toque em um botão e pressione a tecla desejada no teclado físico (notebook/PC). Em tablets touch, os rótulos permanecem limpos.</p>
+            <div class="keymap-grid">
+                <div class="keymap-row">
+                    <span>Normal (Avançar)</span>
+                    <button type="button" id="fk-btn-normal" class="keymap-capture-btn" onclick="startFluencyKeyCapture('normal')">1</button>
+                </div>
+                <div class="keymap-row">
+                    <span>Omissão</span>
+                    <button type="button" id="fk-btn-omission" class="keymap-capture-btn" onclick="startFluencyKeyCapture('omission')">2</button>
+                </div>
+                <div class="keymap-row">
+                    <span>Troca / Inversão</span>
+                    <button type="button" id="fk-btn-subInv" class="keymap-capture-btn" onclick="startFluencyKeyCapture('subInv')">3</button>
+                </div>
+                <div class="keymap-row">
+                    <span>Autocorreção</span>
+                    <button type="button" id="fk-btn-selfCorr" class="keymap-capture-btn" onclick="startFluencyKeyCapture('selfCorr')">4</button>
+                </div>
+                <div class="keymap-row">
+                    <span>Voltar 1 Palavra</span>
+                    <button type="button" id="fk-btn-undo" class="keymap-capture-btn" onclick="startFluencyKeyCapture('undo')">Backspace</button>
+                </div>
+                <div class="keymap-row">
+                    <span>Concluir Leitura</span>
+                    <button type="button" id="fk-btn-finish" class="keymap-capture-btn" onclick="startFluencyKeyCapture('finish')">Enter</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CARD 5: PADRONIZAÇÃO DO SILABÁRIO -->
         <div class="settings-card">
             <div class="settings-card-title">Padronização do Silabário</div>
             <p style="font-size:0.84rem; color:var(--text-light); font-weight:600; margin-bottom:14px;">As estruturas silábicas e vocabulários são alternados pelas Gears tocando no título do Eixo 3 (Sílabas).</p>
@@ -846,7 +913,7 @@
             </div>
         </div>
 
-        <!-- CARD 4: SEGURANÇA E TIMER -->
+        <!-- CARD 6: SEGURANÇA E TIMER -->
         <div class="settings-card">
             <div class="settings-card-title">Segurança e Timer de Sessão</div>
             <div class="input-group" style="display: flex; align-items: center; gap: 12px;">
@@ -881,7 +948,7 @@
             </div>
         </div>
 
-        <!-- CARD 5: SISTEMA, ATUALIZAÇÃO PWA E MEMÓRIA LOCAL -->
+        <!-- CARD 7: SISTEMA, ATUALIZAÇÃO PWA E MEMÓRIA LOCAL -->
         <div class="settings-card">
             <div class="settings-card-title">Sistema e Memória Local</div>
             <div style="display:flex; gap:12px; flex-wrap:wrap;">
@@ -898,7 +965,7 @@
     </div>
 </div>
 
-<!-- ================= TELA DE TELEMETRIA (3 ABAS FIXAS) ================= -->
+<!-- ================= TELA DE TELEMETRIA (3 ABAS + ORAL VS. LEITORA + IOA) ================= -->
 <div id="screen-dashboard" class="screen">
     <div class="dash-header">
         <button type="button" class="icon-circle-btn" onclick="goSplash()" title="Voltar">
@@ -907,7 +974,7 @@
 
         <h2 style="font-size:1.4rem; font-weight:900; margin:0; color:var(--text);">Telemetria</h2>
 
-        <button type="button" class="icon-circle-btn" onclick="openTelemetryOptionsModal()" title="Exportar e Backup">
+        <button type="button" class="icon-circle-btn" onclick="openTelemetryOptionsModal()" title="Exportar, IOA e Backup">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
         </button>
     </div>
@@ -929,6 +996,9 @@
                 </div>
             </div>
 
+            <!-- ALERTA DE MUDANÇA NAS CONDIÇÕES DE APLICAÇÃO (adaptationsSnapshot) -->
+            <div id="tel-adaptations-alert" class="tel-adaptations-alert" style="display:none;"></div>
+
             <div id="tel-dtt-table-wrap" class="tel-dtt-card"></div>
 
             <div class="chart-box">
@@ -937,6 +1007,15 @@
                     <span id="chart-crit-label" style="font-size:0.82rem; font-weight:800; color:var(--danger);">--- Meta: 90%</span>
                 </div>
                 <canvas id="aba-progress-chart" height="170" style="width:100%; display:block;"></canvas>
+            </div>
+
+            <!-- GRÁFICO COMPARATIVO: COMPREENSÃO ORAL VS. LEITORA (E5_7) -->
+            <div class="chart-box" id="tel-comp-compare-card" style="display:none; margin-top:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                    <strong style="font-size:0.95rem; color:var(--text);">Compreensão Oral (Modo A) vs. Leitora (Modo B)</strong>
+                    <span id="tel-comp-diag-pill" class="meta-chip" style="background:var(--primary-light); color:var(--primary-dark);">Comparativo</span>
+                </div>
+                <canvas id="comp-compare-chart" height="160" style="width:100%; display:block;"></canvas>
             </div>
         </div>
 
@@ -983,7 +1062,7 @@
         </div>
 
         <div class="game-top-right">
-            <button type="button" class="icon-circle-btn" onclick="openQuickPeekModal()" title="Consultar Gabarito">
+            <button type="button" class="icon-circle-btn" onclick="openQuickPeekModal()" title="Consultar Gabarito e Protocolo">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
             <div id="game-token-pill" class="token-balance-pill token-hud-plain" style="position:relative;" title="Saldo de Fichas">
@@ -1010,7 +1089,7 @@
         <div class="comparisons-area" id="comparisons-area"></div>
     </div>
 
-    <!-- BOTTOM SHEET HORIZONTAL DE MEDIAÇÃO ABA (v3.3.0+) -->
+    <!-- BOTTOM SHEET HORIZONTAL DE MEDIAÇÃO ABA (COM INV E INTELIGIBILIDADE APRAXIA) -->
     <div class="aba-mediation-dock aba-bottom-sheet collapsed" id="aba-dock" style="display:none;" role="region" aria-label="Painel de Mediação ABA">
         <button type="button" id="aba-dock-handle" class="aba-sheet-handle" aria-expanded="false" title="Abrir Mediação">
             <span class="aba-handle-pill"></span>
@@ -1033,7 +1112,16 @@
                     <span>Repetiu Instrução</span>
                 </label>
 
+                <label class="aba-toggle-chip" id="apraxia-intelligibility-chip" for="toggle-apraxia-intelligibility" style="display:none;">
+                    <input type="checkbox" id="toggle-apraxia-intelligibility">
+                    <span class="aba-switch-track"><span class="aba-switch-thumb"></span></span>
+                    <span>Inteligibilidade Comp.</span>
+                </label>
+
                 <div class="aba-sheet-utils">
+                    <button type="button" id="btn-aba-invalid" class="aba-util-btn aba-util-inv" onclick="recordInvalidTrial()" title="Tentativa Inválida — exclui do denominador">
+                        <span>INV</span>
+                    </button>
                     <button type="button" id="btn-aba-pin" class="aba-util-btn" onclick="toggleAbaDockPin()" title="Manter aberto" aria-pressed="false">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
                     </button>
@@ -1104,7 +1192,7 @@
 
 <!-- ================= MODAIS DO SISTEMA ================= -->
 
-<!-- NOVO MODAL: GERENCIADOR DA FILA DO DIA (PEI ATIVO • 3 A 5 ALVOS) -->
+<!-- MODAL: GERENCIADOR DA FILA DO DIA (PEI ATIVO • 3 A 5 ALVOS) -->
 <div id="modal-daily-queue" class="modal-overlay" style="z-index: 375;">
     <div class="modal-content" style="max-width: 560px; text-align: left; padding: 24px;">
         <div class="modal-clean-header">
@@ -1146,6 +1234,41 @@
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
                 Salvar Fila
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- NOVO MODAL: COMPARADOR IOA (CONCORDÂNCIA ENTRE OBSERVADORES) -->
+<div id="modal-ioa-comparator" class="modal-overlay" data-backdrop-close="true" style="z-index: 395;">
+    <div class="modal-content" style="max-width: 620px; text-align: left; padding: 24px;">
+        <div class="modal-clean-header">
+            <h2 class="modal-title" style="margin:0; font-size:1.3rem;">Comparador IOA</h2>
+            <button type="button" class="icon-circle-btn" onclick="closeModals()" title="Fechar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <p style="font-size:0.84rem; color:var(--text-light); font-weight:600; margin:0 0 12px 0;">
+            Selecione uma sessão do Observador 1 e importe o arquivo JSON coletado pelo Observador 2 na mesma aplicação.
+        </p>
+
+        <div class="input-group" style="margin-bottom:10px;">
+            <label>Sessão do Observador 1 (Local):</label>
+            <select id="ioa-local-session-select" class="compact-select" style="width:100%;"></select>
+        </div>
+
+        <div style="display:flex; gap:10px; align-items:center; margin-bottom:14px;">
+            <input type="file" id="ioa-file-input" accept=".json,application/json" style="display:none;" onchange="handleIOASecondObserverFile(this.files)">
+            <button type="button" class="btn-action" style="width:100%;" onclick="document.getElementById('ioa-file-input').click()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Importar JSON do Observador 2
+            </button>
+        </div>
+
+        <div id="ioa-result-box" class="ioa-result-box" style="display:none;"></div>
+
+        <div style="display:flex; justify-content:flex-end; margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+            <button type="button" class="btn-action btn-cancel" onclick="closeModals()">Fechar</button>
         </div>
     </div>
 </div>
@@ -1299,6 +1422,16 @@
                 </select>
             </div>
 
+            <div class="compact-param-row" id="task-fluency-underline-row" style="display:none;">
+                <div class="param-label-group">
+                    <span>Sublinhado Guia na Leitura (60s)</span>
+                </div>
+                <label class="pill-switch">
+                    <input type="checkbox" id="task-cfg-tracking-underline" checked>
+                    <span class="pill-slider"></span>
+                </label>
+            </div>
+
             <div class="compact-param-row">
                 <div class="param-label-group">
                     <span>Alternativas na Tela</span>
@@ -1313,7 +1446,7 @@
 
             <div style="background:#F8FAFC; border:1.5px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px;">
                 <span style="font-size:0.85rem; font-weight:800; color:var(--text); display:block; margin-bottom:8px;">Ciclos Ativos nesta Tarefa:</span>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
+                <div id="task-cycles-dynamic-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px;">
                     <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; cursor:pointer;">
                         <input type="checkbox" id="task-cfg-c1" checked style="width:18px; height:18px;"> Ciclo 1
                     </label>
@@ -1508,7 +1641,7 @@
     </div>
 </div>
 
-<!-- MODAL OPÇÕES DE TELEMETRIA E BACKUP COMPLETO (.JSON) -->
+<!-- MODAL OPÇÕES DE TELEMETRIA, IOA E BACKUP COMPLETO (.JSON) -->
 <div id="modal-telemetry-options" class="modal-overlay" data-backdrop-close="true" style="z-index: 380;">
     <div class="modal-content" style="max-width: 420px; padding: 24px;">
         <div class="modal-clean-header">
@@ -1518,6 +1651,10 @@
             </button>
         </div>
         <div style="display:flex; flex-direction:column; gap:10px;">
+            <button type="button" class="menu-option-row" onclick="openIOAComparatorModal()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Comparador IOA (Concordância)
+            </button>
             <button type="button" class="menu-option-row" onclick="copyWhatsAppSummary()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 Resumo em Texto
@@ -1563,9 +1700,9 @@
     </div>
 </div>
 
-<!-- MODAL DE CONSULTA RÁPIDA -->
+<!-- MODAL DE CONSULTA RÁPIDA + CARTÃO DE PROTOCOLO RÁPIDO COLAPSÁVEL -->
 <div id="modal-quick-peek" class="modal-overlay" data-backdrop-close="true" style="z-index: 420;">
-    <div class="modal-content" style="max-width: 440px; text-align: left; padding: 24px;">
+    <div class="modal-content" style="max-width: 480px; text-align: left; padding: 24px;">
         <div class="modal-clean-header">
             <h2 class="modal-title" style="font-size:1.3rem; margin:0;">Consulta Rápida</h2>
             <button type="button" class="icon-circle-btn" onclick="closeModals()">
@@ -1581,6 +1718,27 @@
                 <span style="font-size:0.75rem; font-weight:900; color:#065F46; text-transform:uppercase;">Resposta Esperada</span>
                 <strong id="peek-answer-text" style="display:block; font-size:1.35rem; color:#065F46; margin-top:4px; word-break:break-word;">-</strong>
             </div>
+
+            <details id="peek-protocol-details" class="peek-protocol-card">
+                <summary class="peek-protocol-summary">
+                    <span>Protocolo de Aplicação</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="peek-protocol-body">
+                    <div>
+                        <span class="peek-proto-label">Instrução Verbal</span>
+                        <p id="peek-proto-sd">-</p>
+                    </div>
+                    <div>
+                        <span class="peek-proto-label">Dicas Permitidas</span>
+                        <p id="peek-proto-prompts">-</p>
+                    </div>
+                    <div>
+                        <span class="peek-proto-label">Critério de Tentativa Inválida</span>
+                        <p id="peek-proto-invalid">-</p>
+                    </div>
+                </div>
+            </details>
         </div>
     </div>
 </div>
@@ -1683,7 +1841,7 @@
     </div>
 </div>
 
-<!-- MODAL RESULTADO FINAL LÚDICO -->
+<!-- MODAL RESULTADO FINAL LÚDICO + OBSERVAÇÃO DA SESSÃO -->
 <div id="modal-result" class="modal-overlay" style="z-index: 300;">
     <div id="result-corner-token-pill" class="token-balance-pill token-hud-plain result-corner-token-pill" title="Saldo de Fichas">
         <img src="./assets/icons/coin.webp" alt="" class="ui-icon-img ui-icon-coin" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
@@ -1691,12 +1849,17 @@
         <span class="token-balance-count">0</span>
     </div>
 
-    <div class="modal-content result-ludic-card" style="max-width: 500px;">
+    <div class="modal-content result-ludic-card" style="max-width: 520px;">
         <div id="result-avatar-stage" class="result-avatar-stage" data-alfa-avatar-active="true" data-alfa-avatar-mode="full"></div>
         <div id="result-icon-box" style="display:none;"></div>
         <h2 class="modal-title" id="result-title" style="font-size:2rem; margin-bottom:6px;"></h2>
-        <p class="modal-desc" id="result-desc" style="font-size:1.05rem; color:var(--text-light); margin-bottom:16px;"></p>
+        <p class="modal-desc" id="result-desc" style="font-size:1.05rem; color:var(--text-light); margin-bottom:14px;"></p>
         <div id="result-streak-banner" class="result-progress-strip"></div>
+
+        <div class="result-note-wrap">
+            <input type="text" id="result-session-note" class="result-note-input" placeholder="Observação rápida da sessão (opcional)..." maxlength="240" oninput="saveResultSessionNote()">
+        </div>
+
         <div id="result-actions" style="display:flex; gap:12px; flex-wrap: wrap; justify-content:center;"></div>
     </div>
 </div>
