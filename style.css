@@ -4472,3 +4472,534 @@ textarea {
     .omission-word-box { font-size: 2.3rem; padding: 12px 18px; }
     .word-former-slot { min-width: 54px; height: 64px; font-size: 2rem; }
 }
+
+/* ============================================================================
+   13. PACOTES 5 E 6 (v3.7.0)
+   FLUÊNCIA 60s (ARENA LIMPA) • ORAL VS. LEITORA • ALTO CONTRASTE • FONTE • IOA
+   ============================================================================ */
+:root {
+    --stimulus-scale: 1;
+}
+
+/* Escala de Fonte restrita aos estímulos da Arena (preserva barra inferior e cards) */
+body.stimulus-scaled #screen-game .model-card,
+body.stimulus-scaled #screen-game .comp-card,
+body.stimulus-scaled #screen-game .word-former-slot,
+body.stimulus-scaled #screen-game .elkonin-letter-slot,
+body.stimulus-scaled #screen-game .aggl-letter-cell,
+body.stimulus-scaled #screen-game .fluency-passage-text,
+body.stimulus-scaled #screen-game .comp-passage-text {
+    zoom: var(--stimulus-scale);
+}
+
+/* Modo Alto Contraste (bordas reforçadas e máximo contraste sem quebrar o layout) */
+body.high-contrast-mode {
+    --border: #0F172A;
+    --text: #000000;
+    --text-light: #1E293B;
+}
+
+body.high-contrast-mode #screen-game {
+    background-image: none !important;
+    background-color: #0F172A !important;
+}
+
+body.high-contrast-mode .model-card,
+body.high-contrast-mode .comp-card,
+body.high-contrast-mode .fluency-passage-card,
+body.high-contrast-mode .comp-passage-card,
+body.high-contrast-mode .phase-card {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border-width: 3px !important;
+    border-color: #000000 !important;
+    box-shadow: 0 4px 0 #000000 !important;
+}
+
+body.high-contrast-mode .comp-card.feedback-success,
+body.high-contrast-mode .model-card.feedback-success {
+    background: #D1FAE5 !important;
+    border-color: #047857 !important;
+}
+
+body.high-contrast-mode .comp-card.feedback-error,
+body.high-contrast-mode .model-card.feedback-error {
+    background: #FEE2E2 !important;
+    border-color: #B91C1C !important;
+}
+
+/* Botão INV (Tentativa Inválida) no Bottom Sheet ABA */
+.aba-util-inv {
+    width: auto !important;
+    padding: 0 10px !important;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    background: #FEF2F2 !important;
+    border-color: #FCA5A5 !important;
+    color: #B91C1C !important;
+}
+
+/* Cartão de Protocolo Rápido no Modal de Consulta (#modal-quick-peek) */
+.peek-protocol-card {
+    background: #F8FAFC;
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.peek-protocol-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    font-weight: 900;
+    color: var(--primary-dark);
+    cursor: pointer;
+    user-select: none;
+}
+
+.peek-protocol-summary::-webkit-details-marker {
+    display: none;
+}
+
+.peek-protocol-card[open] .peek-protocol-summary svg {
+    transform: rotate(180deg);
+}
+
+.peek-protocol-body {
+    padding: 0 14px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-top: 1px dashed var(--border);
+    padding-top: 10px;
+}
+
+.peek-proto-label {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--text-light);
+    margin-bottom: 2px;
+}
+
+.peek-protocol-body p {
+    margin: 0;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.4;
+}
+
+/* Observação opcional no Modal de Resultado */
+.result-note-wrap {
+    width: 100%;
+    margin: 6px 0 14px 0;
+}
+
+.result-note-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    background: #F8FAFC;
+    color: var(--text);
+    outline: none;
+}
+
+.result-note-input:focus {
+    border-color: var(--primary);
+    background: #FFFFFF;
+}
+
+/* Atalhos de Teclado — Fluência (#screen-settings) */
+.keymap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.keymap-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #F8FAFC;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.keymap-capture-btn {
+    min-width: 82px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    border-bottom: 3px solid var(--border);
+    background: #FFFFFF;
+    color: var(--primary-dark);
+    font-size: 0.82rem;
+    font-weight: 900;
+    cursor: pointer;
+    text-align: center;
+}
+
+.keymap-capture-btn.listening {
+    background: #FEF3C7;
+    border-color: var(--warning);
+    border-bottom-color: var(--warning-dark);
+    color: #92400E;
+}
+
+/* ============================================================================
+   FLUÊNCIA CAMADA B — LEITURA CONECTADA (60s) • ARENA LIMPA + PAINEL SEPARADO
+   ============================================================================ */
+.fluency-passage-card {
+    width: 100%;
+    max-width: 860px;
+    background: #FFFFFF;
+    border: 2.5px solid var(--border);
+    border-bottom: 5px solid var(--border);
+    border-radius: 22px;
+    padding: 22px 28px;
+    box-shadow: var(--shadow-card);
+    text-align: left;
+    max-height: 44vh;
+    overflow-y: auto;
+}
+
+.fluency-passage-title {
+    font-size: 0.92rem;
+    font-weight: 900;
+    color: var(--primary-dark);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin: 0 0 10px 0;
+}
+
+.fluency-passage-text {
+    font-size: 1.55rem;
+    font-weight: 700;
+    line-height: 1.75;
+    color: var(--text);
+    word-spacing: 3px;
+}
+
+.fluency-word {
+    display: inline;
+    padding: 1px 2px;
+    border-radius: 6px;
+    transition: border-color 0.12s ease, background 0.15s ease;
+}
+
+/* Filete discreto de rastreamento (apenas quando trackingUnderline está ativo) */
+.fluency-word.active-underline {
+    border-bottom: 3px solid var(--primary);
+    padding-bottom: 1px;
+}
+
+/* Mapa pós-leitura (revelado somente após encerrar os 60s / Concluir) */
+.fluency-word.post-normal {
+    color: var(--text);
+}
+
+.fluency-word.post-omission {
+    background: #FEE2E2;
+    color: #B91C1C;
+    text-decoration: line-through;
+    padding: 1px 5px;
+}
+
+.fluency-word.post-subinv {
+    background: #FEF3C7;
+    color: #92400E;
+    padding: 1px 5px;
+}
+
+.fluency-word.post-selfcorr {
+    background: #D1FAE5;
+    color: #065F46;
+    padding: 1px 5px;
+}
+
+.fluency-word.post-unread {
+    color: #94A3B8;
+}
+
+/* Painel Inferior Separado de Aferição (Fluência 60s) */
+.fluency-control-bar {
+    width: 100%;
+    max-width: 860px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: var(--shadow-card);
+}
+
+.fluency-timer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fluency-clock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #0F172A;
+    color: #FFFFFF;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+}
+
+.fluency-active-word-pill {
+    background: #F1F5F9;
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 900;
+}
+
+.fluency-score-btns {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.fl-score-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 12px 10px;
+    border-radius: 14px;
+    border: 2px solid transparent;
+    border-bottom-width: 4px;
+    font-size: 0.88rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform 0.08s ease;
+}
+
+.fl-score-btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+}
+
+.fl-btn-normal {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+    border-bottom-color: #94A3B8;
+    color: #1E293B;
+}
+
+.fl-btn-omission {
+    background: #FEF2F2;
+    border-color: #FCA5A5;
+    border-bottom-color: #EF4444;
+    color: #B91C1C;
+}
+
+.fl-btn-subinv {
+    background: #FFFBEB;
+    border-color: #FCD34D;
+    border-bottom-color: #D97706;
+    color: #92400E;
+}
+
+.fl-btn-selfcorr {
+    background: #ECFDF5;
+    border-color: #6EE7B7;
+    border-bottom-color: #059669;
+    color: #065F46;
+}
+
+/* Badges de tecla física — ocultos em touch, exibidos ao detectar keydown */
+.fl-kbd-badge {
+    display: none;
+    font-size: 0.7rem;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.12);
+    color: inherit;
+    text-transform: uppercase;
+}
+
+.fluency-control-bar.keyboard-detected .fl-kbd-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Rubrica Pós-Leitura e Prosódia (0 a 3 pontos) */
+.prosody-rubric-card {
+    width: 100%;
+    max-width: 860px;
+    background: #FFFFFF;
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: var(--shadow-card);
+}
+
+.fluency-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.fluency-kpi-box {
+    background: #F8FAFC;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+}
+
+.fluency-kpi-box span {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--text-light);
+    text-transform: uppercase;
+}
+
+.fluency-kpi-box strong {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: var(--text);
+    margin-top: 2px;
+}
+
+.prosody-checks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+}
+
+.prosody-check-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    background: #F8FAFC;
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--text);
+    cursor: pointer;
+}
+
+/* Compreensão Oral vs. Leitora (E5_7) */
+.comp-silent-protocol-banner {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #FEF3C7;
+    border: 1.5px solid #F59E0B;
+    color: #92400E;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 900;
+    margin-bottom: 10px;
+}
+
+.comp-passage-card {
+    width: 100%;
+    max-width: 820px;
+    background: #FFFFFF;
+    border: 2.5px solid var(--border);
+    border-bottom: 5px solid var(--border);
+    border-radius: 20px;
+    padding: 18px 24px;
+    text-align: left;
+    box-shadow: var(--shadow-card);
+}
+
+.comp-passage-text {
+    font-size: 1.28rem;
+    font-weight: 700;
+    line-height: 1.6;
+    color: var(--text);
+    margin: 0;
+}
+
+/* Alerta de Adaptações e Comparador IOA na Telemetria */
+.tel-adaptations-alert {
+    background: #FFFBEB;
+    border: 1.5px solid #F59E0B;
+    color: #92400E;
+    border-radius: 14px;
+    padding: 10px 14px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    margin-bottom: 12px;
+    line-height: 1.4;
+}
+
+.ioa-result-box {
+    background: #F8FAFC;
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    max-height: 38vh;
+    overflow-y: auto;
+}
+
+.ioa-score-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed var(--border);
+}
+
+.ioa-diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.ioa-diff-table th,
+.ioa-diff-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    font-weight: 700;
+}
+
+@media (max-width: 720px) {
+    .fluency-score-btns { grid-template-columns: repeat(2, 1fr); }
+    .fluency-kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .fluency-passage-text { font-size: 1.25rem; }
+}
