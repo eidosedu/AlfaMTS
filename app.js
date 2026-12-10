@@ -5136,6 +5136,211 @@ function restoreDefaultModuleStimuli() {
     renderGrid();
 }
 
+/* ============================================================================
+   9.5 ACESSIBILIDADE CLÍNICA, ADAPTATIONS SNAPSHOT E ATALHOS DE FLUÊNCIA (v3.7.0)
+   ============================================================================ */
+let capturingFluencyKeyAction = null;
+
+function ensureV37StateFields(st) {
+    if (!st || typeof st !== 'object') return;
+    if (!st.expressiveProfile || !['VOCAL_PADRAO', 'VOCAL_APRAXIA', 'NAO_VOCAL_CAA'].includes(st.expressiveProfile)) {
+        st.expressiveProfile = 'VOCAL_PADRAO';
+    }
+    if (!st.settings) st.settings = {};
+    if (typeof st.settings.highContrast !== 'boolean') st.settings.highContrast = false;
+    if (typeof st.settings.fontScale !== 'number' || ![1, 1.15, 1.3].includes(st.settings.fontScale)) {
+        st.settings.fontScale = 1;
+    }
+    if (typeof st.settings.itiMs !== 'number' || st.settings.itiMs < 200) {
+        st.settings.itiMs = 520;
+    }
+    const defKm = (typeof DEFAULT_FLUENCY_KEYMAP !== 'undefined')
+        ? DEFAULT_FLUENCY_KEYMAP
+        : { normal: '1', omission: '2', subInv: '3', selfCorr: '4', undo: 'Backspace', finish: 'Enter' };
+    if (!st.settings.fluencyKeymap || typeof st.settings.fluencyKeymap !== 'object') {
+        st.settings.fluencyKeymap = { ...defKm };
+    } else {
+        st.settings.fluencyKeymap = { ...defKm, ...st.settings.fluencyKeymap };
+    }
+}
+
+function getFluencyKeymap() {
+    ensureV37StateFields(state);
+    return state.settings.fluencyKeymap;
+}
+
+function formatKeyBadgeLabel(keyStr) {
+    if (!keyStr) return '-';
+    if (keyStr === ' ') return 'Espaço';
+    if (keyStr === 'Backspace') return '⌫';
+    if (keyStr === 'Enter') return '↵';
+    return String(keyStr).length === 1 ? String(keyStr).toUpperCase() : String(keyStr);
+}
+
+function renderFluencyKeymapButtons() {
+    const km = getFluencyKeymap();
+    const mapIds = {
+        normal: 'fk-btn-normal',
+        omission: 'fk-btn-omission',
+        subInv: 'fk-btn-subInv',
+        selfCorr: 'fk-btn-selfCorr',
+        undo: 'fk-btn-undo',
+        finish: 'fk-btn-finish'
+    };
+    Object.keys(mapIds).forEach(actionKey => {
+        const btn = document.getElementById(mapIds[actionKey]);
+        if (!btn) return;
+        btn.classList.toggle('listening', capturingFluencyKeyAction === actionKey);
+        btn.innerText = (capturingFluencyKeyAction === actionKey)
+            ? 'Pressione...'
+            : formatKeyBadgeLabel(km[actionKey]);
+    });
+}
+
+function startFluencyKeyCapture(actionKey) {
+    playSound('click');
+    capturingFluencyKeyAction = actionKey;
+    renderFluencyKeymapButtons();
+}
+
+function resetFluencyKeymapToDefault() {
+    playSound('click');
+    const defKm = (typeof DEFAULT_FLUENCY_KEYMAP !== 'undefined')
+        ? DEFAULT_FLUENCY_KEYMAP
+        : { normal: '1', omission: '2', subInv: '3', selfCorr: '4', undo: 'Backspace', finish: 'Enter' };
+    ensureV37StateFields(state);
+    state.settings.fluencyKeymap = { ...defKm };
+    capturingFluencyKeyAction = null;
+    saveState();
+    renderFluencyKeymapButtons();
+}
+
+window.addEventListener('keydown', (e) => {
+    if (!capturingFluencyKeyAction) return;
+    const forbidden = ['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
+    if (e.key === 'Escape') {
+        capturingFluencyKeyAction = null;
+        renderFluencyKeymapButtons();
+        return;
+    }
+    if (forbidden.includes(e.key)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const km = getFluencyKeymap();
+    const normalizedKey = (e.key.length === 1) ? e.key.toLowerCase() : e.key;
+    const duplicateAction = Object.keys(km).find(k => k !== capturingFluencyKeyAction && String(km[k]).toLowerCase() === String(normalizedKey).toLowerCase());
+    if (duplicateAction) {
+        playSound('click');
+        customAlert('Tecla já utilizada', `A tecla "${formatKeyBadgeLabel(normalizedKey)}" já está atribuída a outra ação. Escolha uma tecla diferente.`);
+        capturingFluencyKeyAction = null;
+        renderFluencyKeymapButtons();
+        return;
+    }
+
+    km[capturingFluencyKeyAction] = normalizedKey;
+    capturingFluencyKeyAction = null;
+    saveState();
+    playSound('win');
+    renderFluencyKeymapButtons();
+});
+
+function applyAccessibilityPreferences() {
+    ensureV37StateFields(state);
+    const body = document.body;
+    if (!body) return;
+
+    const highContrast = !!(state.settings && state.settings.highContrast);
+    const scale = Number(state.settings && state.settings.fontScale) || 1;
+
+    body.classList.toggle('high-contrast-mode', highContrast);
+    body.classList.toggle('stimulus-scaled', scale > 1);
+    document.documentElement.style.setProperty('--stimulus-scale', String(scale));
+}
+
+function buildAdaptationsSnapshot(modId) {
+    ensureV37StateFields(state);
+    const tCfg = getTaskConfig(modId || (session ? session.phase : ''));
+    return {
+        expressiveProfile: state.expressiveProfile || 'VOCAL_PADRAO',
+        latencyMs: state.settings.latency || 400,
+        itiMs: state.settings.itiMs || 520,
+        holdToSelectMs: state.settings.holdToSelectMs || 0,
+        holdOnCRMTS: !!state.settings.holdOnCRMTS,
+        dragMTS: !!state.settings.dragToModelMTS,
+        dragMultiMTS: !!state.settings.dragToModelMultiMTS,
+        dragCRMTS: !!state.settings.dragToModelCRMTS,
+        opts: (tCfg && tCfg.opts >= 2) ? tCfg.opts : (state.settings.opts || 3),
+        font: (tCfg && tCfg.font) ? tCfg.font : 'GLOBAL',
+        dmtsDelay: (tCfg && tCfg.dmtsDelay) ? tCfg.dmtsDelay : 0,
+        highContrast: !!state.settings.highContrast,
+        fontScale: state.settings.fontScale || 1
+    };
+}
+
+function describeAdaptationsChanges(prevSnap, curSnap) {
+    if (!prevSnap || !curSnap) return [];
+    const labels = {
+        expressiveProfile: 'Perfil Expressivo',
+        latencyMs: 'Latência',
+        itiMs: 'ITI',
+        holdToSelectMs: 'Hold-to-Select',
+        dragMTS: 'Arrastar MTS',
+        dragMultiMTS: 'Arrastar Multi-MTS',
+        dragCRMTS: 'Arrastar CRMTS',
+        opts: 'Nº Alternativas',
+        font: 'Tipografia',
+        dmtsDelay: 'DMTS',
+        highContrast: 'Alto Contraste',
+        fontScale: 'Escala de Fonte'
+    };
+    const diffs = [];
+    Object.keys(labels).forEach(k => {
+        if (prevSnap[k] !== curSnap[k]) {
+            diffs.push(`${labels[k]} (${prevSnap[k]} → ${curSnap[k]})`);
+        }
+    });
+    return diffs;
+}
+
+function syncFluencyUnderlineControlInEditor(modId, tCfg) {
+    const row = document.getElementById('task-fluency-underline-row');
+    const chk = document.getElementById('task-cfg-tracking-underline');
+    if (!row || !chk) return;
+    const isFluency = (modId === 'E5_1');
+    row.style.display = isFluency ? 'flex' : 'none';
+    if (isFluency) {
+        chk.checked = (tCfg.trackingUnderline !== false);
+    }
+}
+
+/* Hook seguro para incluir trackingUnderline em openStimuliEditor e saveStimuliEditorChanges */
+(function patchTaskEditorForFluencyUnderline() {
+    if (typeof openStimuliEditor === 'function' && !openStimuliEditor._v37Patched) {
+        const origOpen = openStimuliEditor;
+        openStimuliEditor = function (modId) {
+            origOpen(modId);
+            syncFluencyUnderlineControlInEditor(modId, getTaskConfig(modId));
+        };
+        openStimuliEditor._v37Patched = true;
+    }
+    if (typeof saveStimuliEditorChanges === 'function' && !saveStimuliEditorChanges._v37Patched) {
+        const origSave = saveStimuliEditorChanges;
+        saveStimuliEditorChanges = function () {
+            const modId = editorSession.modId;
+            const chk = document.getElementById('task-cfg-tracking-underline');
+            const underlineVal = chk ? !!chk.checked : true;
+            origSave();
+            if (modId && state.taskSettings && state.taskSettings[modId]) {
+                state.taskSettings[modId].trackingUnderline = underlineVal;
+                saveState();
+            }
+        };
+        saveStimuliEditorChanges._v37Patched = true;
+    }
+})();
+
 function openQuickPeekModal() {
     playSound('click');
     const t = session.trials[session.currentTrialIdx];
@@ -5149,7 +5354,16 @@ function openQuickPeekModal() {
         stimText = t.join(' | ');
         ansText = t.join(' ');
     } else if (typeof t === 'object') {
-        if (t.letter && t.varIdx) {
+        if (t.passage && t.question) {
+            stimText = `${t.mode === 'ORAL' ? '[ORAL] ' : '[LEITURA] '}${t.question}`;
+            ansText = t.correct || '-';
+        } else if (t.text && t.gear) {
+            stimText = `Texto Graduado (${t.title || t.gear})`;
+            ansText = 'Leitura conectada em 60s (PCPM + Prosódia)';
+        } else if (t.word && t.lexCategory) {
+            stimText = `${t.word} (${t.lexCategory})`;
+            ansText = t.word;
+        } else if (t.letter && t.varIdx) {
             stimText = `Fonema ${t.title || t.letter}`;
             ansText = `Emitir ou identificar o som de ${t.letter}`;
         } else if (t.target && t.targetPhoneme) {
@@ -5204,33 +5418,25 @@ function openQuickPeekModal() {
 
     document.getElementById('peek-stimulus-text').innerText = stimText;
     document.getElementById('peek-answer-text').innerText = ansText;
+
+    // Cartão de Protocolo Rápido (Pacote 6)
+    const subType = session.eidosMod ? session.eidosMod.subType : null;
+    const proto = (typeof getModuleProtocol === 'function')
+        ? getModuleProtocol(session.phase, subType)
+        : { verbalSd: '-', allowedPrompts: '-', invalidCriteria: '-' };
+    const sdEl = document.getElementById('peek-proto-sd');
+    const prEl = document.getElementById('peek-proto-prompts');
+    const invEl = document.getElementById('peek-proto-invalid');
+    const detEl = document.getElementById('peek-protocol-details');
+    if (sdEl) sdEl.innerText = proto.verbalSd || '-';
+    if (prEl) prEl.innerText = proto.allowedPrompts || '-';
+    if (invEl) invEl.innerText = proto.invalidCriteria || '-';
+    if (detEl) detEl.open = false;
+
     document.getElementById('modal-quick-peek').style.display = 'flex';
 }
 
-/* VERIFICAÇÃO DE ATUALIZAÇÕES PWA SEM PERDA DE DADOS (PRESERVA LOCALSTORAGE E INDEXEDDB) */
-async function checkAppUpdatesWithoutDataLoss() {
-    playSound('click');
-    saveState();
 
-    try {
-        if ('serviceWorker' in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(r => r.update().catch(() => {})));
-        }
-        if ('caches' in window) {
-            const keys = await caches.keys();
-            await Promise.all(keys.map(k => caches.delete(k)));
-        }
-    } catch (e) {}
-
-    customAlert(
-        "Atualização Aplicada",
-        "O cache de arquivos foi renovado mantendo todos os perfis, configurações e histórico intactos. O aplicativo será recarregado agora.",
-        () => {
-            window.location.reload();
-        }
-    );
-}
 
 function hardResetAppCache() {
     closeModals();
@@ -5409,8 +5615,8 @@ function getCategory(item) {
 }
 
 /* ============================================================================
-   11. INICIALIZADOR UNIFICADO: PRÉ-TESTE EM CADEIA (VAR 1 -> VAR N),
-       FONOLÓGICO (5 CICLOS), SILABÁRIO POR GEAR, PALAVRÁRIO E TRILHA N1-N5
+   11. INICIALIZADOR UNIFICADO: PRÉ-TESTE, OFICINA, FONOLÓGICO, SILABÁRIO,
+       PALAVRÁRIO, UNIDADES TEMÁTICAS E MÓDULOS DOS 6 EIXOS (HOTFIX LIMPO)
    ============================================================================ */
 function ensureSessionTimerStarted() {
     if (state.settings.timer.enabled) {
@@ -5435,14 +5641,104 @@ function ensureSessionTimerStarted() {
 
 function resetSessionStats(activeCycles, trialCount) {
     return {
-        c0: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(0) ? trialCount : 0 },
-        c1: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(1) ? trialCount : 0 },
-        c2: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(2) ? trialCount : 0 },
-        c3: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(3) ? trialCount : 0 },
-        c4: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(4) ? trialCount : 0 },
-        c5: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(5) ? trialCount : 0 },
-        c6: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(6) ? trialCount : 0 }
+        c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(0) ? trialCount : 0 },
+        c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? trialCount : 0 },
+        c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? trialCount : 0 },
+        c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(3) ? trialCount : 0 },
+        c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? trialCount : 0 },
+        c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(5) ? trialCount : 0 },
+        c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(6) ? trialCount : 0 }
     };
+}
+
+function shouldAutoStartPreTestChain(modId) {
+    if (!state || !state.settings || !state.settings.autoEntryProbe) return false;
+    const tCfg = getTaskConfig(modId);
+    if (tCfg && tCfg.forceProbeMode === 'TRAIN') return false;
+    if (tCfg && tCfg.forceProbeMode === 'PROBE') return true;
+    const prog = getModuleProgress(modId);
+    return !isModuleMasteredStatus(prog.status) && prog.baselineAcc === null && (prog.acquisitionSessions || 0) === 0;
+}
+
+function startFastTrackEntryProbe(modId, specificVar = null) {
+    closeModals();
+    if (specificVar !== null) {
+        const prog = getModuleProgress(modId);
+        prog.activeVar = specificVar;
+        prog.pendingVar = null;
+        saveState();
+    }
+    if (String(modId).startsWith('FA_')) {
+        startPhonologicalModelingModule(modId, true);
+    } else if (String(modId).startsWith('CUST_')) {
+        startCustomStudioModule(modId);
+    } else if (String(modId).startsWith('PAL_')) {
+        startPalavrarioDrawer(modId, true);
+    } else if (isSyllabaryPivotId(modId)) {
+        startSyllabaryPivot(modId, true);
+    } else if (getEffectiveEidosModules().some(m => m.id === modId)) {
+        startEidosModule(modId, true);
+    } else {
+        startStructuredSyllabary(modId, true);
+    }
+}
+
+function startCustomStudioModule(modId) {
+    const customMod = (state.customModules || []).find(m => m.id === modId);
+    if (!customMod || !ensureSessionTimerStarted()) return;
+
+    const targets = shuffleArray(getModuleVariationItems(modId, 1));
+    const safeTargets = targets.length > 0 ? targets : [...(customMod.targets || [])];
+    if (safeTargets.length === 0) return;
+
+    const totalCycles = Math.max(1, Array.isArray(customMod.cyclesConfig) ? customMod.cyclesConfig.length : 1);
+    const candidateCycles = [];
+    for (let i = 1; i <= totalCycles; i++) candidateCycles.push(i);
+    const activeCycles = filterCyclesByTaskConfig(modId, candidateCycles, false);
+
+    undoSnapshot = null;
+    session = {
+        phase: modId,
+        eidosMod: customMod,
+        activeVar: 1,
+        activeGear: null,
+        isProbeMode: isModuleInProbeMode(modId),
+        oneShotProbe: false,
+        isFastTrackEntryProbe: false,
+        isPreTestChain: false,
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: false,
+        isPalavrarioDrawer: false,
+        isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: null,
+        sylData: null,
+        phonData: null,
+        pool: [...safeTargets],
+        trials: [...safeTargets],
+        activeCycles,
+        currentCycleIdx: 0,
+        currentCycle: activeCycles[0],
+        isOnlyCycle3: false,
+        isPreReq: false,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
+        currentRenderedOptions: null,
+        isRepeating: false,
+        latencies: [],
+        itemsLog: [],
+        stats: resetSessionStats(activeCycles, safeTargets.length)
+    };
+    openGame();
+    renderTrial();
 }
 
 function filterCyclesByTaskConfig(modId, candidateCycles, isSyllabary = false) {
@@ -5457,12 +5753,8 @@ function filterCyclesByTaskConfig(modId, candidateCycles, isSyllabary = false) {
 
 function buildE31StepTrials(stepNum, baseWords, activeGearId) {
     const cleanBase = baseWords.map(w => String(w).replace(/-/g, '').trim().toUpperCase());
-    if (stepNum === 1 || stepNum === 2) {
-        return [...baseWords];
-    }
-    if (stepNum === 3) {
-        return [...cleanBase];
-    }
+    if (stepNum === 1 || stepNum === 2) return [...baseWords];
+    if (stepNum === 3) return [...cleanBase];
     if (stepNum === 4) {
         const gearNum = Number(String(activeGearId || 'GEAR_1').replace(/\D+/g, '')) || 1;
         const criteria = gearNum === 1
@@ -5512,12 +5804,7 @@ function buildPhonIdTrials(mode = 'INITIAL', count = 5) {
 
         if (dists.length >= 2) {
             usedTargets.add(entry.word);
-            trials.push({
-                mode,
-                target: entry.word,
-                targetPhoneme: ph,
-                distractors: dists
-            });
+            trials.push({ mode, target: entry.word, targetPhoneme: ph, distractors: dists });
         }
     }
     return trials;
@@ -5535,6 +5822,7 @@ function startEidosModule(modId, forcePreTest = false) {
     let pool = getPhasePool(modId, activeVar);
     let trials = [];
     let activeCycles = [1];
+    let isPreReq = false;
 
     if (mod.subType === 'TRACKING') {
         trials = shuffleArray(pool).slice(0, 5);
@@ -5542,27 +5830,21 @@ function startEidosModule(modId, forcePreTest = false) {
     } else if (mod.subType === 'SYM_DISC' || mod.subType === 'MIRROR_GRAPH') {
         trials = shuffleArray(pool);
         activeCycles = [1];
-    } else if (mod.subType === 'VOWELS_PURE' || mod.subType === 'VOCAL_ENCOUNTERS' || mod.subType === 'SYL_RECOG_CV') {
+    } else if (['VOWELS_PURE', 'VOCAL_ENCOUNTERS', 'SYL_RECOG_CV', 'CG_ALL_SOUNDS', 'QU_GU_SOUNDS'].includes(mod.subType)) {
         trials = shuffleArray(pool).slice(0, 6);
-        activeCycles = inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, [1, 2, 3]);
+        activeCycles = autoPreTest ? [3] : (inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, [1, 2, 3]));
     } else if (mod.subType === 'WORD_IDENT_MM') {
         const w = shuffleArray(pool).slice(0, 6);
         trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
         activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
     } else if (mod.subType === 'EQUIV_4STEPS_MM') {
         const w = shuffleArray(pool).slice(0, 6);
-        if (inProbe) {
-            trials = [...w];
-            activeCycles = [3, 4, 5, 6];
-        } else {
-            trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
-            activeCycles = filterCyclesByTaskConfig(modId, [1, 2]);
-        }
+        trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
+        activeCycles = inProbe ? [3, 4, 5, 6] : filterCyclesByTaskConfig(modId, [1, 2]);
     } else if (mod.subType === 'SYL_BUILD_SLIDER') {
         trials = shuffleArray(pool).slice(0, 6);
-        activeCycles = inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, [1, 2, 3]);
+        activeCycles = autoPreTest ? [3] : (inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, [1, 2, 3]));
     } else if (mod.subType === 'SYL_WORD_BUILD') {
-        // Escada CRMTS de 6 Degraus (Preset: [2, 3, 4, 5]; 1 e 6 opcionais; 5 itens por degrau)
         const baseWords = shuffleArray(pool).slice(0, 5);
         pool = [...baseWords];
         activeCycles = inProbe ? [3, 4, 5] : filterCyclesByTaskConfig(modId, [1, 2, 3, 4, 5, 6]);
@@ -5598,14 +5880,30 @@ function startEidosModule(modId, forcePreTest = false) {
         pool = trials.map(t => t.target);
         activeCycles = [1];
     } else if (mod.subType === 'WORD_SPACE') {
-        // 5.2 Segmentação Lexical em 2 ciclos: Ciclo 1 (espaços marcados) + Ciclo 2 (frase aglutinada sem dica)
         trials = shuffleArray(pool).slice(0, 4);
         activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
-    } else if (['FADEOUT_COLOR_MM', 'CASE_GEN_MM', 'TYPO_GEN_MM', 'FIG_WORD_MM', 'SEMANTIC_CAT_MM'].includes(mod.subType)) {
+    } else if (mod.subType === 'TYPO_GEN_MM') {
+        const safePool = pool.length >= 3 ? shuffleArray(pool) : ['BOLA', 'GATO', 'MALA', 'SAPO', 'FACA', 'BOLO'];
+        trials = [
+            { words: safePool.slice(0, 3), pairMode: 'UPPER_CURSIVE' },
+            { words: shuffleArray(safePool).slice(0, 3), pairMode: 'LOWER_CURSIVE' },
+            { words: shuffleArray(safePool).slice(0, 3), pairMode: 'CURSIVE_UPPER' }
+        ];
+        activeCycles = [1];
+    } else if (['FADEOUT_COLOR_MM', 'CASE_GEN_MM', 'FIG_WORD_MM', 'SEMANTIC_CAT_MM'].includes(mod.subType)) {
         const w = shuffleArray(pool).slice(0, 6);
         trials = [w.slice(0, 3), w.slice(3, 6)].filter(g => g.length > 0);
         activeCycles = [1];
-    } else if (mod.subType === 'COPY_CRMTS' || mod.subType === 'DICT_CRMTS' || mod.subType === 'RECOMB_STT' || mod.subType === 'SPRINT_3S' || mod.subType === 'SYNTACTIC_GROUP' || mod.subType === 'SENTENCE_BUILD' || mod.subType === 'SYL_COUNT') {
+    } else if (mod.subType === 'RECOMB_STT') {
+        trials = shuffleArray(pool).slice(0, 6);
+        activeCycles = [3];
+    } else if (mod.subType === 'SENTENCE_BUILD') {
+        trials = shuffleArray(pool).slice(0, 5).map(s => {
+            const clean = String(s).replace(/[.!?]/g, '').trim().toUpperCase();
+            return { shortSpoken: clean, wordsArray: clean.split(/\s+/) };
+        });
+        activeCycles = [1];
+    } else if (['COPY_CRMTS', 'DICT_CRMTS', 'SPRINT_3S', 'SYNTACTIC_GROUP', 'SYL_COUNT'].includes(mod.subType)) {
         trials = shuffleArray(pool).slice(0, mod.subType === 'SPRINT_3S' ? 8 : 5);
         activeCycles = [1];
     } else if (mod.subType === 'SYNTACTIC_WH') {
@@ -5613,10 +5911,20 @@ function startEidosModule(modId, forcePreTest = false) {
         for (let i = 0; i < 5; i++) trials.push(generateLogicalSentenceTrial());
         activeCycles = [1];
     } else if (mod.subType === 'NARRATIVE_COHERENCE') {
-        trials = shuffleArray(NARRATIVES_DB).slice(0, 3);
-        activeCycles = activeVar === 2 ? [2] : [1];
-    } else if (mod.subType === 'CLASS_VC') {
-        trials = shuffleArray(pool).slice(0, 6);
+        if (activeVar === 2) {
+            trials = NARRATIVES_DB.map(n => ({ steps: n.steps }));
+        } else {
+            trials = NARRATIVES_DB.map(n => ({
+                words: n.intruderSentence,
+                intruder: n.intruderWord,
+                fix: n.correctReplacement,
+                distractors: n.distractorReplacements || ['PEDRA', 'JANELA']
+            }));
+        }
+        activeCycles = [1];
+    } else if (mod.subType === 'CLASS_VC' || mod.subType === 'CLASS_SP') {
+        isPreReq = true;
+        trials = shuffleArray(pool).slice(0, 8);
         activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2]);
     } else if (mod.subType === 'RHYME') {
         trials = shuffleArray(RHYME_VARIATIONS[activeVar] || RHYME_VARIATIONS[1]).slice(0, 5);
@@ -5628,16 +5936,15 @@ function startEidosModule(modId, forcePreTest = false) {
         const mp = MINIMAL_PAIRS_DB.filter(p => !p.var || p.var === activeVar);
         trials = shuffleArray(mp.length > 0 ? mp : MINIMAL_PAIRS_DB).slice(0, 5);
         activeCycles = [1];
-    } else if (mod.subType === 'CLASS_SP') {
-        trials = shuffleArray(pool).slice(0, 6);
-        activeCycles = [1];
     } else if (mod.subType === 'CLASS_TOTAL_MM') {
-        trials = [['A', 'M', 'FA', 'BOLA'], ['E', 'P', 'LA', 'GATO']];
+        trials = [1, 2, 3, 4];
         activeCycles = [1];
-    } else if (mod.subType === 'WORDS_EQ' || mod.subType === 'CG_ALL_SOUNDS' || mod.subType === 'QU_GU_SOUNDS') {
-        trials = shuffleArray(pool).slice(0, 6);
-        const baseCyc = (mod.subType === 'WORDS_EQ') ? [1, 2, 3, 4, 5] : [1, 2, 3];
-        activeCycles = inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, baseCyc);
+    } else if (mod.subType === 'WORDS_EQ') {
+        trials = shuffleArray(pool).slice(0, 5);
+        const allHaveIcons = trials.every(w => hasValidVisualRepresentation(w));
+        if (autoPreTest) activeCycles = [3];
+        else if (inProbe) activeCycles = allHaveIcons ? [4, 5, 3, 2] : [3, 2];
+        else activeCycles = filterCyclesByTaskConfig(modId, allHaveIcons ? [1, 2, 3, 4, 5] : [1, 2, 3]);
     } else {
         trials = shuffleArray(pool).slice(0, 5);
         activeCycles = [1];
@@ -5673,8 +5980,8 @@ function startEidosModule(modId, forcePreTest = false) {
         activeCycles,
         currentCycleIdx: 0,
         currentCycle: activeCycles[0],
-        isOnlyCycle3: false,
-        isPreReq: false,
+        isOnlyCycle3: (mod.subType === 'RECOMB_STT'),
+        isPreReq,
         currentTrialIdx: 0,
         attemptsOnCurrent: 0,
         currentCrmtsOutcome: null,
@@ -5688,6 +5995,7 @@ function startEidosModule(modId, forcePreTest = false) {
     renderTrial();
 }
 
+/* MOTOR DE GAVETAS DO PALAVRÁRIO (3 ETAPAS PADRÃO + DEGRAUS 4–6 OPCIONAIS) */
 function startPalavrarioDrawer(drawerId, forcePreTest = false) {
     const drawer = getEffectivePalavrarioDrawers().find(d => d.id === drawerId);
     if (!drawer || !ensureSessionTimerStarted()) return;
@@ -5699,15 +6007,14 @@ function startPalavrarioDrawer(drawerId, forcePreTest = false) {
     const groups3x3 = [words.slice(0, 3), words.slice(3, 6)].filter(g => g.length > 0);
     const activeGearId = getActiveSyllabaryGearId();
 
-    const activeCycles = inProbe
-        ? [3, 4, 5, 6]
-        : filterCyclesByTaskConfig(drawerId, [1, 2, 3, 4, 5, 6]);
+    const activeCycles = autoPreTest
+        ? [5]
+        : (inProbe ? [3, 4, 5, 6] : filterCyclesByTaskConfig(drawerId, [1, 2, 3, 4, 5, 6]));
     const firstCycle = activeCycles[0];
 
     let initialTrials = groups3x3;
-    if (inProbe) initialTrials = [...words];
-    else if (firstCycle === 2) initialTrials = [...words];
-    else if (firstCycle >= 4) initialTrials = buildE31StepTrials(firstCycle, words, activeGearId);
+    if (!inProbe && firstCycle === 2) initialTrials = [...words];
+    else if (!inProbe && firstCycle >= 4) initialTrials = buildE31StepTrials(firstCycle, words, activeGearId);
 
     undoSnapshot = null;
     session = {
@@ -5719,7 +6026,7 @@ function startPalavrarioDrawer(drawerId, forcePreTest = false) {
             title: drawer.title,
             desc: drawer.desc,
             engine: 'PALAVRARIO_ENGINE',
-            subType: inProbe ? 'EQUIV_4STEPS_MM' : 'PALAVRARIO_DRAWER'
+            subType: inProbe ? 'EQUIV_4STEPS_MM' : 'PALAVRARIO_TRAIN'
         },
         activeVar,
         activeGear: activeGearId,
@@ -5740,7 +6047,7 @@ function startPalavrarioDrawer(drawerId, forcePreTest = false) {
         nextVrTarget: 3,
         scheduleTokensEarned: 0,
         crmtsStepStats: { 1: { i: 0, t: 0 }, 2: { i: 0, t: 0 }, 3: { i: 0, t: 0 }, 4: { i: 0, t: 0 }, 5: { i: 0, t: 0 }, 6: { i: 0, t: 0 } },
-        sylData: { words },
+        sylData: { words, groups: groups3x3 },
         phonData: null,
         pool: [...words],
         trials: initialTrials,
@@ -5756,86 +6063,16 @@ function startPalavrarioDrawer(drawerId, forcePreTest = false) {
         isRepeating: false,
         latencies: [],
         itemsLog: [],
-        stats: resetSessionStats(activeCycles, initialTrials.length)
-    };
-    openGame();
-    renderTrial();
-}
-
-
-/* MOTOR DE GAVETAS DO PALAVRÁRIO (CAP. 4 & 5: PRÉ-TESTE EM CADEIA + TREINO + SONDAGEM) */
-function startPalavrarioDrawer(drawerId, forcePreTest = false) {
-    const drawer = getEffectivePalavrarioDrawers().find(d => d.id === drawerId);
-    if (!drawer) return;
-    if (!ensureSessionTimerStarted()) return;
-
-    const autoPreTest = forcePreTest || shouldAutoStartPreTestChain(drawerId);
-    const activeVar = getActiveVariationForModule(drawerId);
-    const inProbe = autoPreTest || isModuleInProbeMode(drawerId);
-    const wordsPool = shuffleArray(getModuleVariationItems(drawerId, activeVar)).slice(0, 6);
-
-    const group3x3 = [wordsPool.slice(0, 3), wordsPool.slice(3, 6)].filter(g => g.length > 0);
-    const activeCycles = autoPreTest
-        ? [5]
-        : (inProbe ? [3, 4, 5, 6] : filterCyclesByTaskConfig(drawerId, [1, 2, 3], false));
-    const firstCycle = activeCycles[0];
-    const initialTrials = autoPreTest
-        ? group3x3
-        : ((!inProbe && firstCycle === 2) ? [...wordsPool] : group3x3);
-
-    const modDescriptor = {
-        id: drawer.id,
-        code: drawer.code,
-        level: 'PALAVRARIO',
-        title: drawer.title,
-        desc: drawer.desc,
-        engine: 'PALAVRARIO_ENGINE',
-        subType: inProbe ? 'EQUIV_4STEPS_MM' : 'PALAVRARIO_TRAIN',
-        isAudioModel: false
-    };
-
-    undoSnapshot = null;
-    session = {
-        phase: drawer.id,
-        eidosMod: modDescriptor,
-        activeVar,
-        activeGear: null,
-        isProbeMode: inProbe,
-        isFastTrackEntryProbe: autoPreTest,
-        isPreTestChain: autoPreTest,
-        preTestErrorsCount: 0,
-        probeGateFailed: false,
-        isStructuredSyllabary: false,
-        isPalavrarioDrawer: true,
-        isPhonemeCheckpoint: false,
-        sylData: {
-            words: wordsPool,
-            groups: group3x3
-        },
-        phonData: null,
-        pool: wordsPool,
-        trials: initialTrials,
-        activeCycles,
-        currentCycleIdx: 0,
-        currentCycle: firstCycle,
-        isOnlyCycle3: false,
-        isPreReq: false,
-        currentTrialIdx: 0,
-        attemptsOnCurrent: 0,
-        currentRenderedOptions: null,
-        isRepeating: false,
-        latencies: [],
-        itemsLog: [],
         stats: inProbe
             ? resetSessionStats(activeCycles, initialTrials.length)
             : {
-                c0: { indep: 0, dica: 0, erro: 0, total: 0 },
-                c1: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(1) ? group3x3.length : 0 },
-                c2: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(2) ? wordsPool.length : 0 },
-                c3: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(3) ? group3x3.length : 0 },
-                c4: { indep: 0, dica: 0, erro: 0, total: 0 },
-                c5: { indep: 0, dica: 0, erro: 0, total: 0 },
-                c6: { indep: 0, dica: 0, erro: 0, total: 0 }
+                c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? groups3x3.length : 0 },
+                c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? words.length : 0 },
+                c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(3) ? groups3x3.length : 0 },
+                c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? 5 : 0 },
+                c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(5) ? 5 : 0 },
+                c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(6) ? 5 : 0 }
             }
     };
     openGame();
@@ -5872,6 +6109,7 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
             activeVar: 1,
             activeGear: isBaseVocal ? activeGearId : null,
             isProbeMode: inProbe,
+            oneShotProbe: false,
             isFastTrackEntryProbe: false,
             isPreTestChain: false,
             preTestErrorsCount: 0,
@@ -5879,6 +6117,14 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
             isStructuredSyllabary: false,
             isPalavrarioDrawer: false,
             isPhonemeCheckpoint: false,
+            inWarmup: false,
+            warmupQueue: [],
+            warmupIdx: 0,
+            activeReinforcementSchedule: 'BLOCK',
+            consecIndepForToken: 0,
+            nextVrTarget: 3,
+            scheduleTokensEarned: 0,
+            crmtsStepStats: null,
             sylData: null,
             phonData: null,
             pool,
@@ -5890,6 +6136,7 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
             isPreReq: false,
             currentTrialIdx: 0,
             attemptsOnCurrent: 0,
+            currentCrmtsOutcome: null,
             currentRenderedOptions: null,
             isRepeating: false,
             latencies: [],
@@ -5919,6 +6166,7 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
         activeVar,
         activeGear: activeGearId,
         isProbeMode: inProbe,
+        oneShotProbe: false,
         isFastTrackEntryProbe: autoPreTest,
         isPreTestChain: autoPreTest,
         preTestErrorsCount: 0,
@@ -5926,6 +6174,14 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
         isStructuredSyllabary: true,
         isPalavrarioDrawer: false,
         isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: null,
         sylData: {
             consonant: phaseId,
             gearId: activeGearId,
@@ -5943,18 +6199,19 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
         isPreReq: false,
         currentTrialIdx: 0,
         attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
         currentRenderedOptions: null,
         isRepeating: false,
         latencies: [],
         itemsLog: [],
         stats: {
-            c0: { indep: 0, dica: 0, erro: 0, total: 0 },
-            c1: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(1) ? familySyllables.length : 0 },
-            c2: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(2) ? cumulativeWords.length : 0 },
-            c3: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(3) ? Math.max(1, [cumulativeWords.slice(0, 3), cumulativeWords.slice(3, 6)].filter(g => g.length > 0).length) : 0 },
-            c4: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(4) ? cumulativeWords.length : 0 },
-            c5: { indep: 0, dica: 0, erro: 0, total: 0 },
-            c6: { indep: 0, dica: 0, erro: 0, total: 0 }
+            c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? familySyllables.length : 0 },
+            c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? cumulativeWords.length : 0 },
+            c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(3) ? Math.max(1, [cumulativeWords.slice(0, 3), cumulativeWords.slice(3, 6)].filter(g => g.length > 0).length) : 0 },
+            c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? cumulativeWords.length : 0 },
+            c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
         }
     };
     openGame();
@@ -5962,14 +6219,11 @@ function startStructuredSyllabary(phaseId, forcePreTest = false) {
 }
 
 const startLegacyGame = startStructuredSyllabary;
-/* ============================================================================
-   PIVÔS DE REVISÃO CUMULATIVA DO SILABÁRIO (SIL_G1_P1 .. SIL_G4_PF)
-   Ciclo 1: Desmame 3x3 (Cor -> Preto) | Ciclo 2: Sondagem Limpa (C -> B)
-   ============================================================================ */
+
+/* PIVÔS DE REVISÃO CUMULATIVA DO SILABÁRIO */
 function startSyllabaryPivot(pivotId, forceProbe = false) {
     const piv = getEffectiveSyllabaryPivots()[pivotId];
-    if (!piv) return;
-    if (!ensureSessionTimerStarted()) return;
+    if (!piv || !ensureSessionTimerStarted()) return;
 
     const inProbe = forceProbe || isModuleInProbeMode(pivotId);
     const wordsPool = shuffleArray(getCumulativeWordsForSyllableFamily(pivotId)).slice(0, 6);
@@ -5999,6 +6253,7 @@ function startSyllabaryPivot(pivotId, forceProbe = false) {
         consecIndepForToken: 0,
         nextVrTarget: 3,
         scheduleTokensEarned: 0,
+        crmtsStepStats: null,
         sylData: {
             consonant: piv.title,
             gearId: piv.gear || getActiveSyllabaryGearId(),
@@ -6035,7 +6290,7 @@ function startSyllabaryPivot(pivotId, forceProbe = false) {
     renderTrial();
 }
 
-/* GANCHO ESTRUTURAL PARA UNIDADES TEMÁTICAS (SALA DE AULA — PACOTE 6) */
+/* UNIDADES TEMÁTICAS ESCOLARES (EIXO 6) */
 function startThematicUnit(unitId) {
     const unit = getEffectiveThematicUnits().find(t => t.id === unitId);
     if (!unit || !ensureSessionTimerStarted()) return;
@@ -6052,7 +6307,6 @@ function startThematicUnit(unitId) {
     const targets = shuffleArray(pool).slice(0, 6);
     if (targets.length === 0) return;
 
-    const groups = [targets.slice(0, 3), targets.slice(3, 6)].filter(g => g.length > 0);
     const activeCycles = isEquivRoute ? [4, 5] : [1, 2, 3];
 
     undoSnapshot = null;
@@ -6085,6 +6339,7 @@ function startThematicUnit(unitId) {
         consecIndepForToken: 0,
         nextVrTarget: 3,
         scheduleTokensEarned: 0,
+        crmtsStepStats: null,
         sylData: null,
         phonData: null,
         pool: targets,
@@ -6107,9 +6362,7 @@ function startThematicUnit(unitId) {
     renderTrial();
 }
 
-/* ============================================================================
-   MOTOR DE AQUECIMENTO PRÉ-BLOCO (isWarmup: true) E ESQUEMA CRF -> FR -> VR
-   ============================================================================ */
+/* MOTOR DE AQUECIMENTO PRÉ-BLOCO (isWarmup: true) E ESQUEMA CRF -> FR -> VR */
 function collectConsolidatedWarmupWords(excludeModId) {
     const candidates = new Set();
     Object.keys(state.moduleProgress || {}).forEach(mId => {
@@ -6152,14 +6405,12 @@ function rollNextVrTarget() {
 function prepareSessionWarmupAndReinforcement() {
     if (!session) return;
 
-    // 1. Esquema de Reforçamento (silencioso em Sondas, Pré-testes e Check-points)
     const isEvalOnly = !!(session.isProbeMode || session.isPreTestChain || session.isFastTrackEntryProbe || session.isPhonemeCheckpoint);
     session.activeReinforcementSchedule = isEvalOnly ? 'BLOCK' : resolveSessionReinforcementSchedule(session.phase);
     session.consecIndepForToken = 0;
     session.nextVrTarget = rollNextVrTarget();
     session.scheduleTokensEarned = 0;
 
-    // 2. Aquecimento Pré-Bloco (apenas em Treino, quando ativado e com >= 3 itens consolidados)
     session.inWarmup = false;
     session.warmupQueue = [];
     session.warmupIdx = 0;
@@ -6241,22 +6492,17 @@ function startPhonologicalModelingModule(modId, forceColdProbe = false) {
     const pmIdx = allPhon.findIndex(m => m.id === modId);
     const priorPhonemes = allPhon.slice(0, Math.max(0, pmIdx));
     const overlearningSample = shuffleArray(priorPhonemes.length > 0 ? priorPhonemes : []).slice(0, 3);
-    const distractorsPool = shuffleArray(
-        allPhon.filter(m => m.letter !== pm.letter)
-    ).slice(0, 6);
+    const distractorsPool = shuffleArray(allPhon.filter(m => m.letter !== pm.letter)).slice(0, 6);
 
     const vowelsSet = getPhonemeSetsCatalog()[0];
-    const vowelsMastered = vowelsSet.members.every(vId => {
+    const vowelsMastered = vowelsSet && vowelsSet.members.every(vId => {
         const p = getModuleProgress(vId);
-        return p.streak > 0 || p.status === 'mastered';
+        return p.streak > 0 || isModuleMasteredStatus(p.status);
     });
 
     const stg = getEffectiveStagesForModule(modId, false);
     const activeCycles = [];
-    if (stg.c1 !== false) {
-        activeCycles.push(0);
-        activeCycles.push(1);
-    }
+    if (stg.c1 !== false) { activeCycles.push(0); activeCycles.push(1); }
     if (stg.c2 !== false) activeCycles.push(2);
     if (stg.c3 !== false) activeCycles.push(3);
     if (stg.c4 !== false) {
@@ -6268,7 +6514,7 @@ function startPhonologicalModelingModule(modId, forceColdProbe = false) {
     const modDescriptor = {
         id: pm.id,
         code: 'FON',
-        level: 'FONOLOGICO',
+        axis: 'EIXO_FONEMAS',
         title: pm.title,
         desc: pm.desc,
         engine: 'PHON_MODEL',
@@ -6288,6 +6534,7 @@ function startPhonologicalModelingModule(modId, forceColdProbe = false) {
         activeVar: 1,
         activeGear: null,
         isProbeMode: forceColdProbe,
+        oneShotProbe: false,
         isFastTrackEntryProbe: forceColdProbe,
         isPreTestChain: false,
         preTestErrorsCount: 0,
@@ -6295,6 +6542,14 @@ function startPhonologicalModelingModule(modId, forceColdProbe = false) {
         isStructuredSyllabary: false,
         isPalavrarioDrawer: false,
         isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: null,
         sylData: null,
         phonData: {
             targetPhoneme: pm,
@@ -6311,18 +6566,19 @@ function startPhonologicalModelingModule(modId, forceColdProbe = false) {
         isPreReq: false,
         currentTrialIdx: 0,
         attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
         currentRenderedOptions: null,
         isRepeating: false,
         latencies: [],
         itemsLog: [],
         stats: {
-            c0: { indep: 0, dica: 0, erro: 0, total: 0 },
-            c1: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(1) ? 1 : 0 },
-            c2: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(2) ? 2 : 0 },
-            c3: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(3) ? 1 : 0 },
-            c4: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(4) ? overlearningSample.length : 0 },
-            c5: { indep: 0, dica: 0, erro: 0, total: activeCycles.includes(5) ? 5 : 0 },
-            c6: { indep: 0, dica: 0, erro: 0, total: 0 }
+            c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? 1 : 0 },
+            c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? 2 : 0 },
+            c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(3) ? 1 : 0 },
+            c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? overlearningSample.length : 0 },
+            c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(5) ? 5 : 0 },
+            c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
         }
     };
     openGame();
@@ -6349,36 +6605,8 @@ function getPhonemeCycleTrials(pm, cycleNum, overlearningSample) {
     }
     if (cycleNum === 5) {
         const cons = pm.letter.toUpperCase();
-        return vowels.map(v => `${cons}${v}`);
-    }
-    return [{ letter: pm.letter, varIdx: pm.varIdx, title: pm.title, id: pm.id }];
-}
-
-function startPhonemeSetCheckpoint(chkSetOrId) {
-    const chkSet = (typeof chkSetOrId === 'string')
-        ? getPhonemeSetsCatalog().find(s => s.id === chkSetOrId)
-        : chkSetOrId;
-    if (!chkSet) return;
-
-    const allPhon = getEffectivePhonologicalModules().filter(m => !m.isCheckpoint);
-    const currentSetItems = chkSet.members
-        .map(id => allPhon.find(m => m.id === id))
-        .filter(Boolean);
-
-    const priorSetsMembers = getPhonemeSetsCatalog()
-        .filter(s => s.setNum < chkSet.setNum)
-        .flatMap(s => s.members)
-        .map(id => allPhon.find(m => m.id === id))
-        .filter(Boolean);
-
-    const maintenanceCount = Math.max(0, Math.ceil(priorSetsMembers.length * 0.2));
-    const maintenanceSample = shuffleArray(priorSetsMembers).slice(0, maintenanceCount);
-    const fullProbeBattery = shuffleArray([...currentSetItems, ...maintenanceSample]);
-
-    const modDescriptor = {
-        id: chkSet.id,
-        code: `CONJ ${chkSet.setNum}`,
-        level: 'FONOLOGICO',
+        return vowels.map(v => `${cons}${v}`); } return [{ letter: pm.letter, varIdx: pm.varIdx, title: pm.title, id: pm.id }]; }  function startPhonemeSetCheckpoint(chkSetOrId) { const chkSet = (typeof chkSetOrId === 'string') ? getPhonemeSetsCatalog().find(s => s.id === chkSetOrId) : chkSetOrId; if (!chkSet) return;  const allPhon = getEffectivePhonologicalModules().filter(m => !m.isCheckpoint); const currentSetItems = chkSet.members.map(id => allPhon.find(m => m.id === id)).filter(Boolean); const priorSetsMembers = getPhonemeSetsCatalog() .filter(s => s.setNum < chkSet.setNum) .flatMap(s => s.members) .map(id => allPhon.find(m => m.id === id)) .filter(Boolean);  const maintenanceCount = Math.max(0, Math.ceil(priorSetsMembers.length * 0.2)); const maintenanceSample = shuffleArray(priorSetsMembers).slice(0, maintenanceCount); const fullProbeBattery = shuffleArray([...currentSetItems, ...maintenanceSample]);  const modDescriptor = { id: chkSet.id, code: `CONJ ${chkSet.setNum}`,
+        axis: 'EIXO_FONEMAS',
         title: chkSet.title,
         desc: 'Sondagem mista de retenção dos fonemas do conjunto.',
         engine: 'PHON_MODEL',
@@ -6394,6 +6622,7 @@ function startPhonemeSetCheckpoint(chkSetOrId) {
         activeVar: 1,
         activeGear: null,
         isProbeMode: true,
+        oneShotProbe: false,
         isFastTrackEntryProbe: false,
         isPreTestChain: false,
         preTestErrorsCount: 0,
@@ -6401,12 +6630,16 @@ function startPhonemeSetCheckpoint(chkSetOrId) {
         isStructuredSyllabary: false,
         isPalavrarioDrawer: false,
         isPhonemeCheckpoint: true,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: null,
         sylData: null,
-        phonData: {
-            setObj: chkSet,
-            failedPhonemes: [],
-            isRetrainingErrors: false
-        },
+        phonData: { setObj: chkSet, failedPhonemes: [], isRetrainingErrors: false },
         pool: fullProbeBattery.map(m => m.letter),
         trials: fullProbeBattery,
         activeCycles: [1],
@@ -6416,251 +6649,12 @@ function startPhonemeSetCheckpoint(chkSetOrId) {
         isPreReq: false,
         currentTrialIdx: 0,
         attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
         currentRenderedOptions: null,
         isRepeating: false,
         latencies: [],
         itemsLog: [],
         stats: resetSessionStats([1], fullProbeBattery.length)
-    };
-    openGame();
-    renderTrial();
-}
-
-function startEidosModule(modId, forcePreTest = false) {
-    const mod = getEffectiveEidosModules().find(m => m.id === modId);
-    if (!mod) return;
-    if (mod.engine === 'REWARD_PORTAL') {
-        executeRewardPortalAction(modId);
-        return;
-    }
-    if (!ensureSessionTimerStarted()) return;
-
-    const autoPreTest = forcePreTest || shouldAutoStartPreTestChain(modId);
-    const activeVar = getActiveVariationForModule(modId);
-    const inProbe = autoPreTest || isModuleInProbeMode(modId);
-    let pool = getPhasePool(modId);
-    let trials = [];
-    let activeCycles = [1];
-    let isPreReq = false;
-
-    switch (mod.subType) {
-        case 'TRACKING':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 5);
-            break;
-        case 'SYM_DISC':
-            trials = ['A', 'B', 'E', 'M', 'P', 'S'];
-            break;
-        case 'MIRROR_GRAPH':
-            trials = ['b', 'd', 'p', 'q', 'E', 'S'];
-            break;
-        case 'VOWELS_PURE':
-        case 'VOCAL_ENCOUNTERS':
-        case 'SYL_RECOG_CV':
-        case 'CV_FUSION':
-        case 'CG_ALL_SOUNDS':
-        case 'QU_GU_SOUNDS': {
-            trials = shuffleArray(pool).slice(0, 6);
-            const baseOrder = autoPreTest ? [3] : (inProbe ? [3, 2] : [1, 2, 3]);
-            activeCycles = autoPreTest ? [3] : filterCyclesByTaskConfig(modId, baseOrder, false);
-            break;
-        }
-        case 'WORD_IDENT_MM': {
-            const wList = shuffleArray(getModuleVariationItems(modId));
-            trials = [
-                wList.slice(0, 3),
-                shuffleArray(wList).slice(0, 3),
-                shuffleArray(wList).slice(0, 3)
-            ];
-            activeCycles = filterCyclesByTaskConfig(modId, [1, 2], false);
-            break;
-        }
-        case 'SYL_BUILD_SLIDER':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 5);
-            activeCycles = autoPreTest ? [3] : (inProbe ? [3, 2] : filterCyclesByTaskConfig(modId, [1, 2, 3], false));
-            break;
-        case 'CLASS_VC':
-        case 'CLASS_SP':
-            isPreReq = true;
-            trials = shuffleArray(pool).slice(0, 8);
-            activeCycles = filterCyclesByTaskConfig(modId, [1, 2], false);
-            break;
-        case 'CLASS_TOTAL_MM':
-            trials = [1, 2, 3, 4];
-            break;
-        case 'RHYME':
-            trials = shuffleArray(RHYME_VARIATIONS[activeVar] || RHYME_VARIATIONS[1]);
-            break;
-        case 'ALLITERATION':
-            trials = shuffleArray(ALLIT_VARIATIONS[activeVar] || ALLIT_VARIATIONS[1]);
-            break;
-        case 'SYL_COUNT':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 6);
-            break;
-        case 'SYL_WORD_BUILD':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 5);
-            activeCycles = inProbe ? [2] : filterCyclesByTaskConfig(modId, [1, 2], false);
-            break;
-        case 'FADEOUT_COLOR_MM':
-        case 'CASE_GEN_MM': {
-            const mmWords = shuffleArray(getModuleVariationItems(modId));
-            trials = [
-                mmWords.slice(0, 3),
-                shuffleArray(mmWords).slice(0, 3),
-                shuffleArray(mmWords).slice(0, 3)
-            ];
-            activeCycles = [1];
-            break;
-        }
-        case 'TYPO_GEN_MM': {
-            const tgWords = shuffleArray(getModuleVariationItems(modId));
-            const safePool = tgWords.length >= 3 ? tgWords : ['BOLA', 'GATO', 'MALA', 'SAPO', 'FACA', 'BOLO'];
-            trials = [
-                { words: safePool.slice(0, 3), pairMode: 'UPPER_CURSIVE' },
-                { words: shuffleArray(safePool).slice(0, 3), pairMode: 'LOWER_CURSIVE' },
-                { words: shuffleArray(safePool).slice(0, 3), pairMode: 'CURSIVE_UPPER' }
-            ];
-            activeCycles = [1];
-            break;
-        }
-        case 'EQUIV_4STEPS_MM': {
-            const eqList = shuffleArray(getModuleVariationItems(modId));
-            trials = [
-                eqList.slice(0, 3),
-                shuffleArray(eqList).slice(0, 3)
-            ];
-            activeCycles = inProbe ? [3, 4, 5, 6] : filterCyclesByTaskConfig(modId, [1, 2], false);
-            break;
-        }
-        case 'FIG_WORD_MM': {
-            const fwList = shuffleArray(getModuleVariationItems(modId));
-            trials = [
-                fwList.slice(0, 3),
-                shuffleArray(fwList).slice(0, 3),
-                shuffleArray(fwList).slice(0, 3)
-            ];
-            break;
-        }
-        case 'SEMANTIC_CAT_MM': {
-            const scList = shuffleArray(getModuleVariationItems(modId));
-            trials = [
-                scList.slice(0, 3),
-                shuffleArray(scList).slice(0, 3),
-                shuffleArray(scList).slice(0, 3)
-            ];
-            break;
-        }
-        case 'COPY_CRMTS':
-        case 'DICT_CRMTS':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 5);
-            break;
-        case 'WORD_SPACE':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 4).map(s =>
-                Array.isArray(s) ? s : String(s).trim().toUpperCase().split(/\s+/)
-            );
-            break;
-        case 'MIN_PAIRS': {
-            const varPairs = MINIMAL_PAIRS_DB.filter(p => !p.var || p.var === activeVar);
-            trials = shuffleArray(varPairs.length >= 4 ? varPairs : MINIMAL_PAIRS_DB).slice(0, 6);
-            break;
-        }
-        case 'WORDS_EQ': {
-            trials = shuffleArray(pool).slice(0, 5);
-            const allHaveIcons = trials.every(w => hasValidVisualRepresentation(w));
-            if (autoPreTest) {
-                activeCycles = [3];
-            } else if (inProbe) {
-                activeCycles = allHaveIcons ? [4, 5, 3, 2] : [3, 2];
-            } else {
-                const baseEq = allHaveIcons ? [1, 2, 3, 4, 5] : [1, 2, 3];
-                activeCycles = filterCyclesByTaskConfig(modId, baseEq, false);
-            }
-            break;
-        }
-        case 'SPRINT_3S':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 8);
-            break;
-        case 'RECOMB_STT':
-            trials = shuffleArray(getModuleVariationItems(modId).map(s => s.trim())).slice(0, 6);
-            activeCycles = [3];
-            break;
-        case 'SYNTACTIC_GROUP':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 4);
-            break;
-        case 'SENTENCE_BUILD':
-            trials = shuffleArray(getModuleVariationItems(modId)).slice(0, 5).map(s => {
-                const clean = String(s).replace(/[.!?]/g, '').trim().toUpperCase();
-                return {
-                    shortSpoken: clean,
-                    wordsArray: clean.split(/\s+/)
-                };
-            });
-            break;
-        case 'SYNTACTIC_WH':
-            trials = [
-                generateLogicalSentenceTrial(),
-                generateLogicalSentenceTrial(),
-                generateLogicalSentenceTrial(),
-                generateLogicalSentenceTrial(),
-                generateLogicalSentenceTrial()
-            ];
-            break;
-        case 'NARRATIVE_COHERENCE':
-            if (activeVar === 2) {
-                trials = NARRATIVES_DB.map(n => ({ steps: n.steps }));
-            } else {
-                trials = NARRATIVES_DB.map(n => ({
-                    words: n.intruderSentence,
-                    intruder: n.intruderWord,
-                    fix: n.correctReplacement,
-                    distractors: n.distractorReplacements || ['PEDRA', 'JANELA']
-                }));
-            }
-            break;
-        case 'INTRUDER_WORD':
-            trials = NARRATIVES_DB.map(n => ({
-                words: n.intruderSentence,
-                intruder: n.intruderWord,
-                fix: n.correctReplacement,
-                distractors: n.distractorReplacements || ['PEDRA', 'JANELA']
-            }));
-            break;
-        case 'CHRONO_SEQ':
-            trials = NARRATIVES_DB.map(n => ({
-                steps: n.steps
-            }));
-            break;
-    }
-
-    undoSnapshot = null;
-    session = {
-        phase: mod.id,
-        eidosMod: mod,
-        activeVar,
-        activeGear: null,
-        isProbeMode: inProbe,
-        isFastTrackEntryProbe: autoPreTest,
-        isPreTestChain: autoPreTest,
-        preTestErrorsCount: 0,
-        probeGateFailed: false,
-        isStructuredSyllabary: false,
-        isPalavrarioDrawer: false,
-        isPhonemeCheckpoint: false,
-        sylData: null,
-        phonData: null,
-        pool,
-        trials,
-        activeCycles,
-        currentCycleIdx: 0,
-        currentCycle: activeCycles[0],
-        isOnlyCycle3: (mod.subType === 'RECOMB_STT'),
-        isPreReq,
-        currentTrialIdx: 0,
-        attemptsOnCurrent: 0,
-        currentRenderedOptions: null,
-        isRepeating: false,
-        latencies: [],
-        itemsLog: [],
-        stats: resetSessionStats(activeCycles, trials.length)
     };
     openGame();
     renderTrial();
@@ -6683,6 +6677,7 @@ function getTopographicClasses(modId = null) {
     const found = CUSTOM_FONTS_CATALOG.find(f => f.id === fontKey);
     return found ? (found.cssClass || '') : '';
 }
+
 
 /* ============================================================================
    12. MOTOR DE RENDERIZAÇÃO, DRAG (SEM A->C), HOLD OPCIONAL NO CRMTS E DMTS
@@ -9427,7 +9422,7 @@ function bindSyllableFusionSlider(trackId, consId, vowId, fillId, resultId, sylS
 }
 
 /* ============================================================================
-   13.5 RENDERIZADORES DO PACOTE 4 (v3.6.0)
+   13.5 RENDERIZADORES DO PACOTE 4 (HOTFIX: NOMES REAIS + LIBERAÇÃO DE CLIQUES)
    5 MECÂNICAS FONÊMICAS • ESCADA CRMTS 6 DEGRAUS • 5.2 AGLUTINADA SEM DICA
    ============================================================================ */
 let activePhonemeSeqToken = 0;
@@ -9453,18 +9448,18 @@ function playIsolatedPhonemeAudio(phonemeSym, onFinished = null) {
             };
             audio.onended = finishOnce;
             audio.onerror = () => {
-                speak(mapEntry.key.toLowerCase());
+                speakTTS(mapEntry.key.toLowerCase());
                 setTimeout(finishOnce, 450);
             };
             audio.play().catch(() => {
-                speak(mapEntry.key.toLowerCase());
+                speakTTS(mapEntry.key.toLowerCase());
                 setTimeout(finishOnce, 450);
             });
             setTimeout(finishOnce, 1400);
             return;
         }
     }
-    speak(String(phonemeSym || ''));
+    speakTTS(String(phonemeSym || ''));
     setTimeout(() => { if (typeof onFinished === 'function') onFinished(); }, 450);
 }
 
@@ -9520,7 +9515,8 @@ function renderPhonIdTrial(trialObj, modelArea, compArea, badge) {
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'model-audio-btn';
-    playBtn.innerHTML = `${UI_SVGS.speaker} <span style="font-size:1.05rem; font-weight:900; margin-left:8px;">${isFinal ? 'Termina com este som' : 'Começa com este som'}</span>`;
+    playBtn.style.cssText = 'width:auto; padding:14px 24px; border-radius:20px; gap:10px;';
+    playBtn.innerHTML = `${UI_SVGS.volumeSm} <span style="font-size:1.05rem; font-weight:900;">${isFinal ? 'Termina com este som' : 'Começa com este som'}</span>`;
     playBtn.onclick = () => playIsolatedPhonemeAudio(trialObj.targetPhoneme);
     modelArea.appendChild(playBtn);
 
@@ -9529,10 +9525,11 @@ function renderPhonIdTrial(trialObj, modelArea, compArea, badge) {
     const opts = shuffleArray([trialObj.target, ...(trialObj.distractors || [])]);
     opts.forEach(word => {
         const card = document.createElement('div');
-        card.className = 'comp-card';
+        card.className = 'comp-card img-only';
         card.dataset.correct = (word === trialObj.target) ? 'true' : 'false';
-        card.innerHTML = renderWordVisualHTML(word, '96px');
+        card.innerHTML = getWordVisualRepresentationHTML(word, 3.6);
         card.onclick = () => {
+            if (blockClicks) return;
             stopActivePhonemeSequence();
             handleAnswer(word === trialObj.target, card);
         };
@@ -9556,7 +9553,8 @@ function renderPhonSynthTrial(targetWord, modelArea, compArea, badge) {
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'model-audio-btn';
-    playBtn.innerHTML = `${UI_SVGS.speaker} <span style="font-size:1.05rem; font-weight:900; margin-left:8px;">Ouvir Fonemas</span>`;
+    playBtn.style.cssText = 'width:auto; padding:14px 24px; border-radius:20px; gap:10px;';
+    playBtn.innerHTML = `${UI_SVGS.volumeSm} <span style="font-size:1.05rem; font-weight:900;">Ouvir Fonemas</span>`;
 
     const pulseRow = document.createElement('div');
     pulseRow.className = 'phoneme-pulse-row';
@@ -9571,13 +9569,15 @@ function renderPhonSynthTrial(targetWord, modelArea, compArea, badge) {
 
     const opts = generateComparisons(key);
     opts.forEach(opt => {
+        const cleanOpt = getNormalizedWordKey(opt);
         const card = document.createElement('div');
-        card.className = 'comp-card';
-        card.dataset.correct = (opt === key) ? 'true' : 'false';
-        card.innerHTML = isTextCycle ? formatCardText(opt) : renderWordVisualHTML(opt, '96px');
+        card.className = isTextCycle ? `comp-card ${getTopographicClasses()}` : 'comp-card img-only';
+        card.dataset.correct = (cleanOpt === key) ? 'true' : 'false';
+        card.innerHTML = isTextCycle ? formatStimulusTextHTML(cleanOpt) : getWordVisualRepresentationHTML(cleanOpt, 3.6);
         card.onclick = () => {
+            if (blockClicks) return;
             stopActivePhonemeSequence();
-            handleAnswer(opt === key, card);
+            handleAnswer(cleanOpt === key, card);
         };
         compArea.appendChild(card);
     });
@@ -9598,26 +9598,26 @@ function renderElkoninTrial(targetWord, modelArea, compArea, badge) {
     const figBox = document.createElement('div');
     figBox.className = 'model-card';
     figBox.style.cssText = 'padding:10px 16px; min-height:auto;';
-    figBox.innerHTML = renderWordVisualHTML(key, '78px');
-    figBox.onclick = () => speak(key.toLowerCase());
+    figBox.innerHTML = getWordVisualRepresentationHTML(key, 3.2);
+    figBox.onclick = () => speakTTS(key);
 
     const audioBtn = document.createElement('button');
     audioBtn.type = 'button';
     audioBtn.className = 'model-audio-btn';
-    audioBtn.innerHTML = `${UI_SVGS.speaker}`;
-    audioBtn.onclick = () => speak(key.toLowerCase());
+    audioBtn.style.cssText = 'width:76px; height:76px;';
+    audioBtn.innerHTML = `${UI_SVGS.volumeSm}`;
+    audioBtn.onclick = () => speakTTS(key);
 
     topWrap.appendChild(figBox);
     topWrap.appendChild(audioBtn);
     modelArea.appendChild(topWrap);
-    setTimeout(() => speak(key.toLowerCase()), 250);
+    setTimeout(() => speakTTS(key), 250);
 
     const board = document.createElement('div');
     board.className = 'elkonin-board';
     compArea.appendChild(board);
 
     if (!isStep2) {
-        // Etapa 1: 6 caixas fixas para exigir contagem real de fonemas (não apenas preencher caixas vazias)
         const totalBoxes = Math.max(6, phonemes.length);
         let filledCount = 0;
 
@@ -9662,7 +9662,7 @@ function renderElkoninTrial(targetWord, modelArea, compArea, badge) {
         const btnCheck = document.createElement('button');
         btnCheck.type = 'button';
         btnCheck.className = 'btn-action';
-        btnCheck.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg> Confirmar`;
+        btnCheck.innerHTML = `${UI_SVGS.check} Confirmar`;
         btnCheck.onclick = () => {
             if (blockClicks) return;
             if (filledCount === phonemes.length) {
@@ -9672,9 +9672,7 @@ function renderElkoninTrial(targetWord, modelArea, compArea, badge) {
                 boxesRow.classList.add('feedback-error');
                 setTimeout(() => boxesRow.classList.remove('feedback-error'), 380);
                 session.attemptsOnCurrent++;
-                if (session.attemptsOnCurrent >= 2) {
-                    handleAnswer(false, boxesRow);
-                }
+                if (session.attemptsOnCurrent >= 2) handleAnswer(false, boxesRow);
             }
         };
 
@@ -9685,7 +9683,6 @@ function renderElkoninTrial(targetWord, modelArea, compArea, badge) {
         return;
     }
 
-    // Etapa 2: Mapeamento Grafema-Fonema (fichas preenchidas + encaixe de grafemas/dígrafos)
     const colsRow = document.createElement('div');
     colsRow.className = 'elkonin-boxes-row';
     const slotsEls = [];
@@ -9734,9 +9731,7 @@ function renderElkoninTrial(targetWord, modelArea, compArea, badge) {
                 btn.classList.add('feedback-error');
                 setTimeout(() => btn.classList.remove('feedback-error'), 350);
                 session.attemptsOnCurrent++;
-                if (session.attemptsOnCurrent >= 2) {
-                    handleAnswer(false, btn);
-                }
+                if (session.attemptsOnCurrent >= 2) handleAnswer(false, btn);
             }
         };
         tray.appendChild(btn);
@@ -9767,24 +9762,27 @@ function renderPhonOmissionTrial(trialObj, modelArea, compArea, badge) {
     wordBox.className = 'omission-word-box';
     const targetSpan = `<span class="omission-target-char ${isFading ? 'faded' : ''}">${targetChar}</span>`;
     wordBox.innerHTML = isInit ? `${targetSpan}<span>${restText}</span>` : `<span>${restText}</span>${targetSpan}`;
-    wordBox.onclick = () => speak(w.toLowerCase());
+    wordBox.onclick = () => speakTTS(w);
 
     wrap.appendChild(cutBadge);
     wrap.appendChild(wordBox);
     modelArea.appendChild(wrap);
 
     setTimeout(() => {
-        speak(w.toLowerCase());
+        speakTTS(w);
         setTimeout(() => playIsolatedPhonemeAudio(trialObj.removePhoneme), 750);
     }, 250);
 
     const opts = shuffleArray([trialObj.result, ...(trialObj.distractors || []).slice(0, 2)]);
     opts.forEach(opt => {
         const card = document.createElement('div');
-        card.className = 'comp-card';
+        card.className = `comp-card ${getTopographicClasses()}`;
         card.dataset.correct = (opt === trialObj.result) ? 'true' : 'false';
-        card.innerHTML = formatCardText(opt);
-        card.onclick = () => handleAnswer(opt === trialObj.result, card);
+        card.innerHTML = formatStimulusTextHTML(opt);
+        card.onclick = () => {
+            if (blockClicks) return;
+            handleAnswer(opt === trialObj.result, card);
+        };
         compArea.appendChild(card);
     });
 }
@@ -9804,14 +9802,15 @@ function renderWordFormerTrial(trialObj, modelArea, compArea, badge, abaDock) {
     const figPreview = document.createElement('div');
     figPreview.className = 'model-card';
     figPreview.style.cssText = 'padding:8px 14px; min-height:auto;';
-    figPreview.innerHTML = renderWordVisualHTML(target, '74px');
-    figPreview.onclick = () => speak(target.toLowerCase());
+    figPreview.innerHTML = getWordVisualRepresentationHTML(target, 3.0);
+    figPreview.onclick = () => speakTTS(target);
 
     const audioBtn = document.createElement('button');
     audioBtn.type = 'button';
     audioBtn.className = 'model-audio-btn';
-    audioBtn.innerHTML = `${UI_SVGS.speaker}`;
-    audioBtn.onclick = () => speak(target.toLowerCase());
+    audioBtn.style.cssText = 'width:74px; height:74px;';
+    audioBtn.innerHTML = `${UI_SVGS.volumeSm}`;
+    audioBtn.onclick = () => speakTTS(target);
     promptRow.appendChild(figPreview);
     promptRow.appendChild(audioBtn);
 
@@ -9830,7 +9829,7 @@ function renderWordFormerTrial(trialObj, modelArea, compArea, badge, abaDock) {
     topWrap.appendChild(promptRow);
     topWrap.appendChild(slotsRow);
     modelArea.appendChild(topWrap);
-    setTimeout(() => speak(target.toLowerCase()), 250);
+    setTimeout(() => speakTTS(target), 250);
 
     const letters = shuffleArray([trialObj.targetLetter, ...(trialObj.distractors || ['B', 'L', 'S']).slice(0, 3)]);
     letters.forEach(lt => {
@@ -9848,7 +9847,6 @@ function renderWordFormerTrial(trialObj, modelArea, compArea, badge, abaDock) {
                     targetSlotEl.classList.remove('target-slot');
                     targetSlotEl.classList.add('filled-slot');
                 }
-                // Separa desfecho da troca e libera validação da leitura oral no Bottom Sheet ABA
                 session.currentCrmtsOutcome = (session.attemptsOnCurrent === 0) ? 'I' : 'D';
                 session.attemptsOnCurrent = 0;
                 trialStartTime = Date.now();
@@ -9878,7 +9876,6 @@ function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, 
     };
     badge.innerText = stepBadges[stepNum] || 'CRMTS';
 
-    // Degraus 1 e 2: Montagem por Sílabas (com ou sem modelo escrito)
     if (stepNum === 1 || stepNum === 2) {
         const rawStr = String(curTrial || 'BO-LA');
         const cleanWord = rawStr.replace(/-/g, '').trim().toUpperCase();
@@ -9898,14 +9895,15 @@ function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, 
         const figCard = document.createElement('div');
         figCard.className = 'model-card';
         figCard.style.cssText = 'padding:10px 18px; min-height:auto; display:flex; align-items:center; gap:14px;';
-        figCard.innerHTML = `${renderWordVisualHTML(cleanWord, '76px')}${stepNum === 1 ? `<span style="font-size:2.3rem; font-weight:900;">${cleanWord}</span>` : ''}`;
-        figCard.onclick = () => speak(cleanWord.toLowerCase());
+        figCard.innerHTML = `${getWordVisualRepresentationHTML(cleanWord, 3.2)}${stepNum === 1 ? `<span style="font-size:2.3rem; font-weight:900;">${cleanWord}</span>` : ''}`;
+        figCard.onclick = () => speakTTS(cleanWord);
 
         const audioBtn = document.createElement('button');
         audioBtn.type = 'button';
         audioBtn.className = 'model-audio-btn';
-        audioBtn.innerHTML = `${UI_SVGS.speaker}`;
-        audioBtn.onclick = () => speak(cleanWord.toLowerCase());
+        audioBtn.style.cssText = 'width:76px; height:76px;';
+        audioBtn.innerHTML = `${UI_SVGS.volumeSm}`;
+        audioBtn.onclick = () => speakTTS(cleanWord);
 
         promptBox.appendChild(figCard);
         promptBox.appendChild(audioBtn);
@@ -9925,7 +9923,7 @@ function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, 
         topWrap.appendChild(slotsWrap);
         modelArea.appendChild(topWrap);
 
-        setTimeout(() => speak(cleanWord.toLowerCase()), 250);
+        setTimeout(() => speakTTS(cleanWord), 250);
 
         const distSyls = shuffleArray(['BA', 'LA', 'MA', 'PA', 'SA', 'TA', 'BO', 'LO', 'TO', 'CA', 'GA', 'FA'].filter(s => !targetSyls.includes(s))).slice(0, 2);
         const sylPool = shuffleArray([...targetSyls, ...distSyls]);
@@ -9957,9 +9955,7 @@ function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, 
                     btn.classList.add('feedback-error');
                     setTimeout(() => btn.classList.remove('feedback-error'), 350);
                     session.attemptsOnCurrent++;
-                    if (session.attemptsOnCurrent >= 2) {
-                        handleAnswer(false, btn);
-                    }
+                    if (session.attemptsOnCurrent >= 2) handleAnswer(false, btn);
                 }
             };
             compArea.appendChild(btn);
@@ -9967,13 +9963,12 @@ function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, 
         return;
     }
 
-    // Degraus 3, 4, 5 e 6: Leitura Oral Limpa (sem áudio-modelo) validada no Bottom Sheet ABA
     const wrap = document.createElement('div');
     wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:14px;';
     wrap.innerHTML = renderCrmtsStepPillHTML(stepNum);
 
     const card = document.createElement('div');
-    card.className = 'model-card';
+    card.className = `model-card ${getTopographicClasses()}`;
     if (stepNum === 6 && typeof curTrial === 'object' && curTrial.sentence) {
         const tw = String(curTrial.targetWord || '');
         const regex = tw ? new RegExp(`(${tw})`, 'i') : null;
@@ -9985,7 +9980,7 @@ function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, 
     } else {
         const displayWord = String(curTrial || '').replace(/-/g, '').trim().toUpperCase();
         card.style.cssText = 'font-size:3.2rem; padding:26px 46px; color:#0F172A;';
-        card.innerHTML = formatCardText(displayWord);
+        card.innerHTML = formatStimulusTextHTML(displayWord, session.phase, false, true);
     }
 
     wrap.appendChild(card);
@@ -9997,14 +9992,14 @@ function renderCrmtsTransferLadderTrial(curTrial, stepNum, modelArea, compArea, 
 
 /* 7) 5.2 SEGMENTAÇÃO LEXICAL EM 2 CICLOS (CICLO 1 MODELAGEM • CICLO 2 AGLUTINADA SEM DICA) */
 function renderWordSpaceTwoCyclesTrial(sentenceStr, modelArea, compArea, badge) {
-    const cleanSentence = String(sentenceStr || 'A BOLA ROLOU').trim().toUpperCase();
+    const rawText = Array.isArray(sentenceStr) ? sentenceStr.join(' ') : String(sentenceStr || 'A BOLA ROLOU');
+    const cleanSentence = rawText.trim().toUpperCase();
     const words = cleanSentence.split(/\s+/).filter(Boolean);
     const isAgglutinated = (session.currentCycle === 2 || session.isProbeMode);
 
     badge.innerText = isAgglutinated ? '5.2 Segmentação • Sem Dica' : '5.2 Segmentação • Com Apoio';
 
     if (!isAgglutinated) {
-        // Ciclo 1: Espaços marcados entre palavras
         const strip = document.createElement('div');
         strip.className = 'agglutinated-word-strip';
         strip.style.gap = '6px';
@@ -10039,7 +10034,6 @@ function renderWordSpaceTwoCyclesTrial(sentenceStr, modelArea, compArea, badge) 
         return;
     }
 
-    // Ciclo 2: Frase totalmente aglutinada (ABOLAROLOU) com hotspots neutros entre TODAS as letras
     const joined = words.join('');
     const boundaryIndices = new Set();
     let acc = 0;
@@ -10071,17 +10065,13 @@ function renderWordSpaceTwoCyclesTrial(sentenceStr, modelArea, compArea, badge) 
                     hotspot.classList.add('cut');
                     hotspot.innerText = '|';
                     remainingCuts--;
-                    if (remainingCuts <= 0) {
-                        handleAnswer(true, strip);
-                    }
+                    if (remainingCuts <= 0) handleAnswer(true, strip);
                 } else {
                     playSound('click');
                     hotspot.classList.add('wrong-cut');
                     setTimeout(() => hotspot.classList.remove('wrong-cut'), 380);
                     session.attemptsOnCurrent++;
-                    if (session.attemptsOnCurrent >= 2) {
-                        handleAnswer(false, hotspot);
-                    }
+                    if (session.attemptsOnCurrent >= 2) handleAnswer(false, hotspot);
                 }
             };
             strip.appendChild(hotspot);
@@ -10092,14 +10082,21 @@ function renderWordSpaceTwoCyclesTrial(sentenceStr, modelArea, compArea, badge) 
     compArea.innerHTML = `<div style="font-size:0.9rem; font-weight:800; color:var(--text-light);">Toque exatamente entre as palavras para separar a frase</div>`;
 }
 
-/* ROTEADOR ÚNICO CHAMADO POR renderTrial() */
+/* ROTEADOR ÚNICO CHAMADO POR renderTrial() — COM COUNTER E LIBERAÇÃO DE CLIQUES */
 function dispatchPacote4Renderer(modelArea, compArea, badge, abaDock) {
     stopActivePhonemeSequence();
     const curTrial = session.trials[session.currentTrialIdx];
+    const counterPill = document.getElementById('trial-counter-pill');
+
+    const finalizeDispatch = () => {
+        if (counterPill) counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
+        setTimeout(() => { blockClicks = false; }, state.settings.latency || 400);
+        return true;
+    };
 
     if (session.isPalavrarioDrawer && !session.isProbeMode && session.currentCycle >= 4) {
         renderCrmtsTransferLadderTrial(curTrial, session.currentCycle, modelArea, compArea, badge, abaDock);
-        return true;
+        return finalizeDispatch();
     }
 
     if (!session.eidosMod) return false;
@@ -10107,34 +10104,850 @@ function dispatchPacote4Renderer(modelArea, compArea, badge, abaDock) {
 
     if (st === 'PHON_ID') {
         renderPhonIdTrial(curTrial, modelArea, compArea, badge);
-        return true;
+        return finalizeDispatch();
     }
     if (st === 'PHON_SYNTH') {
         renderPhonSynthTrial(curTrial, modelArea, compArea, badge);
-        return true;
+        return finalizeDispatch();
     }
     if (st === 'ELKONIN_BOXES') {
         renderElkoninTrial(curTrial, modelArea, compArea, badge);
-        return true;
+        return finalizeDispatch();
     }
     if (st === 'PHON_OMISSION') {
         renderPhonOmissionTrial(curTrial, modelArea, compArea, badge);
-        return true;
+        return finalizeDispatch();
     }
     if (st === 'WORD_FORMER') {
         renderWordFormerTrial(curTrial, modelArea, compArea, badge, abaDock);
-        return true;
+        return finalizeDispatch();
     }
     if (st === 'SYL_WORD_BUILD') {
         renderCrmtsTransferLadderTrial(curTrial, session.currentCycle, modelArea, compArea, badge, abaDock);
-        return true;
+        return finalizeDispatch();
     }
     if (st === 'WORD_SPACE') {
         renderWordSpaceTwoCyclesTrial(curTrial, modelArea, compArea, badge);
-        return true;
+        return finalizeDispatch();
     }
     return false;
 }
+
+/* ============================================================================
+   13.6 PACOTES 5 E 6 (v3.7.0)
+   FLUÊNCIA 2 CAMADAS (PCPM/PROSÓDIA) • ORAL VS. LEITORA • ROTEAMENTO CAA
+   ============================================================================ */
+let fluencyLayerBState = null;
+
+function stopFluencyLayerBRuntime() {
+    if (fluencyLayerBState && fluencyLayerBState.timerId) {
+        clearInterval(fluencyLayerBState.timerId);
+    }
+    if (window._alfaFluencyKeyHandler) {
+        window.removeEventListener('keydown', window._alfaFluencyKeyHandler, true);
+        window._alfaFluencyKeyHandler = null;
+    }
+    fluencyLayerBState = null;
+}
+
+/* GERADORES DE ITENS PARA E5_1 (2 CAMADAS) E E5_7 (ORAL VS. LEITORA) */
+function buildFluencyLayerATrials(gearId) {
+    const gearNum = Number(String(gearId || 'GEAR_1').replace(/\D+/g, '')) || 1;
+    const trainedSet = new Set();
+
+    Object.keys(state.moduleProgress || {}).forEach(mId => {
+        const p = state.moduleProgress[mId];
+        if (!p || (!isModuleMasteredStatus(p.status) && (p.acquisitionSessions || 0) === 0)) return;
+        (getPhasePool(mId) || []).forEach(it => {
+            if (typeof it !== 'string') return;
+            const k = getNormalizedWordKey(it);
+            if (k && WORD_BANK[k] && !k.includes(' ')) trainedSet.add(k);
+        });
+    });
+
+    const fallbackTrained = ['BOLA', 'GATO', 'PATO', 'SAPO', 'MALA', 'FACA', 'CAMA', 'BOLO'];
+    const trainedPick = shuffleArray(trainedSet.size >= 3 ? Array.from(trainedSet) : fallbackTrained).slice(0, 3);
+
+    const regCriteria = gearNum === 1
+        ? { syllableStructure: ['CV'], regularity: ['REGULAR'], familiarityMax: 2 }
+        : (gearNum <= 3 ? { syllableStructure: ['CVC', 'CVVC'], familiarityMax: 2 } : { syllableStructure: ['CCV', 'CCVC'], familiarityMax: 2 });
+    const novelPool = (typeof queryWordBank === 'function')
+        ? queryWordBank(regCriteria).map(e => e.word).filter(w => !trainedPick.includes(w))
+        : [];
+    const novelPick = shuffleArray(novelPool.length >= 3 ? novelPool : ['VELA', 'LATA', 'MOLA', 'TELA', 'FITA']).slice(0, 3);
+
+    const pseudoPick = (typeof generatePseudowords === 'function')
+        ? generatePseudowords({ gear: gearNum, targetPosition: 'MIXED', count: 3 })
+        : ['BATO', 'LOME', 'FIPA'];
+
+    const combined = [
+        ...trainedPick.map(w => ({ word: w, lexCategory: 'TRAINED', catLabel: 'Treinada' })),
+        ...novelPick.map(w => ({ word: w, lexCategory: 'NOVEL_REGULAR', catLabel: 'Inédita' })),
+        ...pseudoPick.map(w => ({ word: w, lexCategory: 'PSEUDOWORD', catLabel: 'Pseudopalavra' }))
+    ];
+    return shuffleArray(combined);
+}
+
+function pickFluencyPassageForGear(gearId, activeVar = 1) {
+    const list = (typeof FLUENCY_PASSAGES_DB !== 'undefined' && Array.isArray(FLUENCY_PASSAGES_DB)) ? FLUENCY_PASSAGES_DB : [];
+    const byGear = list.filter(p => p.gear === gearId);
+    const pool = byGear.length > 0 ? byGear : list;
+    if (pool.length === 0) {
+        return { id: 'FL_FALLBACK', gear: 'GEAR_1', title: 'Leitura Curta', text: 'O gato viu a bola na sala e pulou no tapete.' };
+    }
+    const idx = Math.max(0, (activeVar - 1) % pool.length);
+    return pool[idx] || pool[0];
+}
+
+function buildOralVsReadingCompData(gearId) {
+    const db = (typeof COMPREHENSION_PASSAGES_DB !== 'undefined' && Array.isArray(COMPREHENSION_PASSAGES_DB)) ? COMPREHENSION_PASSAGES_DB : [];
+    const match = db.find(p => p.gear === gearId) || db[0];
+    if (!match) return { pairId: 'COMP_FALLBACK', oralTrials: [], readingTrials: [] };
+
+    const mapBlock = (block, mode) => (block.questions || []).map(q => ({
+        pairId: match.pairId,
+        mode,
+        passageTitle: block.title,
+        passageText: block.text,
+        qType: q.type,
+        question: q.question,
+        correct: q.correct,
+        distractors: q.distractors || []
+    }));
+
+    return {
+        pairId: match.pairId,
+        oralTrials: mapBlock(match.oral, 'ORAL'),
+        readingTrials: mapBlock(match.reading, 'READING')
+    };
+}
+
+/* ============================================================================
+   ROTEAMENTO AUTOMÁTICO NÃO-VOCAL / CAA (SEM PENALIZAR PROGRESSÃO)
+   ============================================================================ */
+function isCurrentTrialOralDemand() {
+    if (!session) return false;
+    const st = session.eidosMod ? session.eidosMod.subType : null;
+    if (st === 'RECOMB_STT' || st === 'SYNTACTIC_GROUP') return true;
+    if (st === 'SYL_WORD_BUILD' && session.currentCycle >= 3) return true;
+    if (session.isPalavrarioDrawer && !session.isProbeMode && session.currentCycle >= 4) return true;
+    if (st === 'EQUIV_4STEPS_MM' && session.currentCycle === 5) return true;
+    if (st === 'SYL_BUILD_SLIDER' && session.currentCycle === 3) return true;
+    if (session.currentCycle === 3 && !session.isStructuredSyllabary && !session.isPalavrarioDrawer) {
+        if (!st || ['VOWELS_PURE', 'VOCAL_ENCOUNTERS', 'SYL_RECOG_CV', 'WORDS_EQ', 'CG_ALL_SOUNDS', 'QU_GU_SOUNDS'].includes(st)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function renderCaaNonVocalAdaptedTrial(curTrial, modelArea, compArea, badge, abaDock) {
+    session.caaAdaptedTrial = true;
+    const topoClass = getTopographicClasses();
+    const rawStr = (typeof curTrial === 'object' && curTrial !== null)
+        ? (curTrial.targetWord || curTrial.word || curTrial.sentence || (Array.isArray(curTrial) ? curTrial[0] : ''))
+        : String(curTrial || '');
+    const cleanWord = getNormalizedWordKey(rawStr);
+    const hasWordImage = !!(cleanWord && WORD_BANK[cleanWord] && hasValidVisualRepresentation(cleanWord));
+
+    // 1) Se há figura para a palavra: converte C -> D em seleção Palavra -> Figura (C -> B)
+    if (hasWordImage) {
+        badge.innerText = 'CAA • Palavra → Figura (C → B)';
+        modelArea.innerHTML = `<div class="model-card ${topoClass}" style="font-size:3.1rem;">${formatStimulusTextHTML(cleanWord, session.phase, false, true)}</div>`;
+
+        const bankPool = Object.keys(WORD_BANK).filter(w => w !== cleanWord && WORD_BANK[w].familiarity <= 2);
+        const dists = shuffleArray(bankPool).slice(0, Math.max(2, getEffectiveOptsForCurrentSession() - 1));
+        const opts = shuffleArray([cleanWord, ...dists]);
+
+        opts.forEach(opt => {
+            const btn = document.createElement('div');
+            btn.className = 'comp-card img-only';
+            btn.dataset.correct = (opt === cleanWord) ? 'true' : 'false';
+            btn.innerHTML = getWordVisualRepresentationHTML(opt, 3.6);
+            bindMTSCardInteraction(btn, opt === cleanWord);
+            compArea.appendChild(btn);
+        });
+        return;
+    }
+
+    // 2) Se for sílaba/vogal/pseudopalavra sem figura: converte em associação Auditivo -> Escrita (A -> C)
+    if (cleanWord && !cleanWord.includes(' ') && cleanWord.length <= 9) {
+        badge.innerText = 'CAA • Auditivo → Escrita (A → C)';
+        modelArea.innerHTML = `<button type="button" class="model-audio-btn" onclick="speakTTS('${cleanWord}')">${UI_SVGS.volume}</button>`;
+        setTimeout(() => speakTTS(cleanWord), 250);
+
+        const opts = generateComparisons(cleanWord);
+        opts.forEach(opt => {
+            const cleanOpt = getNormalizedWordKey(opt);
+            const btn = document.createElement('div');
+            btn.className = `comp-card ${topoClass}`;
+            btn.dataset.correct = (cleanOpt === cleanWord) ? 'true' : 'false';
+            btn.innerHTML = formatStimulusTextHTML(cleanOpt, session.phase, false, true);
+            bindMTSCardInteraction(btn, cleanOpt === cleanWord);
+            compArea.appendChild(btn);
+        });
+        return;
+    }
+
+    // 3) Frases / textos: confirmação via Prancha CAA no Bottom Sheet ABA
+    badge.innerText = 'CAA • Confirmação via Prancha';
+    modelArea.innerHTML = `<div class="model-card sentence-mode ${topoClass}">${formatStimulusTextHTML(rawStr)}</div>`;
+    compArea.innerHTML = `<div style="font-size:0.92rem; font-weight:800; color:var(--text-light);">Aguardando resposta na prancha CAA ou sinal manual</div>`;
+    if (abaDock) abaDock.style.display = 'flex';
+}
+
+/* ============================================================================
+   E5_1 CAMADA A — AUTOMATICIDADE LEXICAL COMPARATIVA (SEM PUNIÇÃO POR TEMPO)
+   ============================================================================ */
+function renderFluencyLayerATrial(trialObj, modelArea, compArea, badge, abaDock, fluencyPill) {
+    const word = (typeof trialObj === 'object' && trialObj.word) ? trialObj.word : String(trialObj || 'BOLA');
+    const catLabel = (typeof trialObj === 'object' && trialObj.catLabel) ? trialObj.catLabel : 'Palavra';
+    const topoClass = getTopographicClasses();
+
+    badge.innerText = `5.1 Automaticidade • ${catLabel}`;
+
+    if (state.expressiveProfile === 'NAO_VOCAL_CAA') {
+        renderCaaNonVocalAdaptedTrial(word, modelArea, compArea, badge, abaDock);
+        return;
+    }
+
+    if (fluencyPill) fluencyPill.style.display = 'inline-flex';
+    modelArea.innerHTML = `<div class="model-card ${topoClass}" style="font-size:4.2rem;">${formatStimulusTextHTML(word, session.phase, false, true)}</div>`;
+    compArea.innerHTML = `<div style="font-size:0.9rem; font-weight:800; color:var(--text-light);">Tempo informativo • Registre precisão no painel abaixo</div>`;
+    if (abaDock) abaDock.style.display = 'flex';
+
+    const msSpan = document.getElementById('fluency-ms-text');
+    fluencyTimerInterval = setInterval(() => {
+        const elapsed = ((Date.now() - trialStartTime) / 1000).toFixed(1);
+        if (msSpan) msSpan.innerText = `${elapsed}s`;
+    }, 100);
+}
+
+/* ============================================================================
+   E5_1 CAMADA B — LEITURA CONECTADA (60s) • ARENA LIMPA + PAINEL SEPARADO
+   ============================================================================ */
+function renderFluencyLayerBTrial(passageObj, modelArea, compArea, badge, abaDock) {
+    stopFluencyLayerBRuntime();
+    if (abaDock) abaDock.style.display = 'none';
+
+    // Desliga timeout genérico de resposta para não interromper os 60s
+    setTimeout(() => {
+        if (responseTimeoutTimer) { clearTimeout(responseTimeoutTimer); responseTimeoutTimer = null; }
+        if (responseCountdownInterval) { clearInterval(responseCountdownInterval); responseCountdownInterval = null; }
+        const latPill = document.getElementById('latency-countdown-pill');
+        if (latPill) latPill.style.display = 'none';
+    }, 30);
+
+    const tCfg = getTaskConfig('E5_1');
+    const useUnderline = (tCfg.trackingUnderline !== false);
+    const words = String(passageObj.text || '').trim().split(/\s+/).filter(Boolean);
+    const km = getFluencyKeymap();
+
+    badge.innerText = `5.1 Leitura Conectada (60s) • ${passageObj.title || ''}`;
+
+    fluencyLayerBState = {
+        passage: passageObj,
+        words,
+        marks: [], // 'NORMAL' | 'OMISSION' | 'SUB_INV' | 'SELF_CORR'
+        activeIdx: 0,
+        started: false,
+        finished: false,
+        startTimeMs: 0,
+        elapsedSec: 0,
+        remainingSec: 60,
+        timerId: null
+    };
+
+    // Cartão Superior de Texto (100% limpo durante a leitura)
+    const passageCard = document.createElement('div');
+    passageCard.className = 'fluency-passage-card';
+    passageCard.innerHTML = `
+        <div class="fluency-passage-title">${passageObj.title || 'Texto Graduado'}</div>
+        <div class="fluency-passage-text" id="fluency-passage-text-el"></div>
+    `;
+    modelArea.appendChild(passageCard);
+
+    const textEl = passageCard.querySelector('#fluency-passage-text-el');
+    const wordSpans = words.map((w, i) => {
+        const sp = document.createElement('span');
+        sp.className = 'fluency-word';
+        sp.innerText = w;
+        textEl.appendChild(sp);
+        if (i < words.length - 1) textEl.appendChild(document.createTextNode(' '));
+        return sp;
+    });
+
+    // Painel Inferior Separado de Aferição
+    const ctrlBar = document.createElement('div');
+    ctrlBar.className = 'fluency-control-bar';
+    ctrlBar.id = 'fluency-control-bar';
+    ctrlBar.innerHTML = `
+        <div class="fluency-timer-row">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="fluency-clock-pill" id="fl-clock-pill">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span id="fl-clock-text">00:60</span>
+                </span>
+                <span class="fluency-active-word-pill" id="fl-active-word-pill">#1: ${words[0] || ''}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-action" id="fl-btn-start" style="padding:7px 14px; font-size:0.82rem;">Iniciar 60s</button>
+                <button type="button" class="btn-action btn-cancel" id="fl-btn-undo" style="padding:7px 12px; font-size:0.82rem;">
+                    ${UI_SVGS.undoMini} <span class="fl-kbd-badge">${formatKeyBadgeLabel(km.undo)}</span>
+                </button>
+                <button type="button" class="btn-action" id="fl-btn-finish" style="padding:7px 14px; font-size:0.82rem; background:var(--success); border-bottom-color:var(--success-dark);">
+                    Concluir <span class="fl-kbd-badge">${formatKeyBadgeLabel(km.finish)}</span>
+                </button>
+                <button type="button" class="btn-action btn-cancel" id="fl-btn-invalid" style="padding:7px 12px; font-size:0.82rem; color:var(--danger);">Inválida</button>
+            </div>
+        </div>
+        <div class="fluency-score-btns">
+            <button type="button" class="fl-score-btn fl-btn-normal" data-fl-act="NORMAL">
+                <span>Normal</span>
+                <span class="fl-kbd-badge">${formatKeyBadgeLabel(km.normal)}</span>
+            </button>
+            <button type="button" class="fl-score-btn fl-btn-omission" data-fl-act="OMISSION">
+                <span>Omissão</span>
+                <span class="fl-kbd-badge">${formatKeyBadgeLabel(km.omission)}</span>
+            </button>
+            <button type="button" class="fl-score-btn fl-btn-subinv" data-fl-act="SUB_INV">
+                <span>Troca / Inv.</span>
+                <span class="fl-kbd-badge">${formatKeyBadgeLabel(km.subInv)}</span>
+            </button>
+            <button type="button" class="fl-score-btn fl-btn-selfcorr" data-fl-act="SELF_CORR">
+                <span>Autocorreção</span>
+                <span class="fl-kbd-badge">${formatKeyBadgeLabel(km.selfCorr)}</span>
+            </button>
+        </div>
+    `;
+    compArea.appendChild(ctrlBar);
+
+    const clockText = ctrlBar.querySelector('#fl-clock-text');
+    const activeWordPill = ctrlBar.querySelector('#fl-active-word-pill');
+    const startBtn = ctrlBar.querySelector('#fl-btn-start');
+
+    const updateTrackingVisuals = () => {
+        const st = fluencyLayerBState;
+        if (!st) return;
+        wordSpans.forEach((sp, idx) => {
+            sp.classList.toggle('active-underline', useUnderline && !st.finished && idx === st.activeIdx);
+        });
+        if (st.activeIdx < st.words.length) {
+            activeWordPill.innerText = `#${st.activeIdx + 1}/${st.words.length}: ${st.words[st.activeIdx]}`;
+            if (useUnderline && wordSpans[st.activeIdx]) {
+                wordSpans[st.activeIdx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        } else {
+            activeWordPill.innerText = `Fim do texto (${st.words.length}/${st.words.length})`;
+        }
+    };
+
+    const ensureTimerStarted = () => {
+        const st = fluencyLayerBState;
+        if (!st || st.started || st.finished) return;
+        st.started = true;
+        st.startTimeMs = Date.now();
+        if (startBtn) startBtn.style.display = 'none';
+        st.timerId = setInterval(() => {
+            if (!fluencyLayerBState || fluencyLayerBState.finished) return;
+            const elapsed = Math.floor((Date.now() - fluencyLayerBState.startTimeMs) / 1000);
+            fluencyLayerBState.elapsedSec = Math.min(60, elapsed);
+            fluencyLayerBState.remainingSec = Math.max(0, 60 - elapsed);
+            if (clockText) clockText.innerText = `00:${String(fluencyLayerBState.remainingSec).padStart(2, '0')}`;
+            if (fluencyLayerBState.remainingSec <= 0) {
+                finalizeReadingAndShowProsody();
+            }
+        }, 250);
+    };
+
+    const markCurrentWord = (markType) => {
+        const st = fluencyLayerBState;
+        if (!st || st.finished || st.activeIdx >= st.words.length) return;
+        ensureTimerStarted();
+        playSound('click');
+        st.marks[st.activeIdx] = markType;
+        st.activeIdx++;
+        updateTrackingVisuals();
+        if (st.activeIdx >= st.words.length) {
+            finalizeReadingAndShowProsody();
+        }
+    };
+
+    const undoWordMark = () => {
+        const st = fluencyLayerBState;
+        if (!st || st.finished || st.activeIdx <= 0) return;
+        playSound('click');
+        st.activeIdx--;
+        st.marks.pop();
+        updateTrackingVisuals();
+    };
+
+    const finalizeReadingAndShowProsody = () => {
+        const st = fluencyLayerBState;
+        if (!st || st.finished) return;
+        st.finished = true;
+        if (st.timerId) { clearInterval(st.timerId); st.timerId = null; }
+        if (window._alfaFluencyKeyHandler) {
+            window.removeEventListener('keydown', window._alfaFluencyKeyHandler, true);
+            window._alfaFluencyKeyHandler = null;
+        }
+
+        const rawElapsed = st.started ? Math.max(1, Math.round((Date.now() - st.startTimeMs) / 1000)) : 60;
+        st.elapsedSec = Math.min(60, rawElapsed);
+
+        const wordsRead = st.activeIdx;
+        let omissions = 0, subInvs = 0, selfCorrs = 0;
+
+        // Revela o mapa colorido palavra por palavra somente após encerrar os 60s / Concluir
+        wordSpans.forEach((sp, idx) => {
+            sp.classList.remove('active-underline');
+            if (idx >= wordsRead) {
+                sp.classList.add('post-unread');
+                return;
+            }
+            const mk = st.marks[idx] || 'NORMAL';
+            if (mk === 'OMISSION') { omissions++; sp.classList.add('post-omission'); }
+            else if (mk === 'SUB_INV') { subInvs++; sp.classList.add('post-subinv'); }
+            else if (mk === 'SELF_CORR') { selfCorrs++; sp.classList.add('post-selfcorr'); }
+            else { sp.classList.add('post-normal'); }
+        });
+
+        const realErrors = omissions + subInvs; // Autocorreção NÃO penaliza precisão
+        const correctWords = Math.max(0, wordsRead - realErrors);
+        const pcpm = wordsRead > 0 ? Math.round((correctWords / Math.max(1, st.elapsedSec)) * 60) : 0;
+        const precisionPct = wordsRead > 0 ? Math.round((correctWords / wordsRead) * 100) : 0;
+
+        compArea.innerHTML = `
+            <div class="prosody-rubric-card">
+                <div class="fluency-kpi-strip">
+                    <div class="fluency-kpi-box"><span>PCPM</span><strong style="color:var(--primary-dark);">${pcpm}</strong></div>
+                    <div class="fluency-kpi-box"><span>Precisão</span><strong style="color:var(--success);">${precisionPct}%</strong></div>
+                    <div class="fluency-kpi-box"><span>Erros Reais</span><strong style="color:var(--danger);">${realErrors}</strong></div>
+                    <div class="fluency-kpi-box"><span>Autocorreções</span><strong style="color:#059669;">${selfCorrs}</strong></div>
+                </div>
+                <strong style="font-size:0.84rem; color:var(--text); text-transform:uppercase;">Rubrica de Prosódia (0 a 3 pontos)</strong>
+                <div class="prosody-checks-grid">
+                    <label class="prosody-check-item"><input type="checkbox" id="pros-chk-group" style="width:18px; height:18px;"> Agrupamento Sintático</label>
+                    <label class="prosody-check-item"><input type="checkbox" id="pros-chk-pause" style="width:18px; height:18px;"> Pausas na Pontuação</label>
+                    <label class="prosody-check-item"><input type="checkbox" id="pros-chk-inton" style="width:18px; height:18px;"> Entonação Expressiva</label>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" class="btn-action" id="btn-save-fluency-b" style="padding:10px 22px;">
+                        ${UI_SVGS.check} Salvar e Concluir
+                    </button>
+                </div>
+            </div>
+        `;
+
+        compArea.querySelector('#btn-save-fluency-b').onclick = () => {
+            const pGroup = !!document.getElementById('pros-chk-group')?.checked;
+            const pPause = !!document.getElementById('pros-chk-pause')?.checked;
+            const pInton = !!document.getElementById('pros-chk-inton')?.checked;
+            const prosodyScore = (pGroup ? 1 : 0) + (pPause ? 1 : 0) + (pInton ? 1 : 0);
+
+            session.fluencyLayerBResult = {
+                passageId: st.passage.id,
+                passageTitle: st.passage.title,
+                gear: st.passage.gear,
+                wordsRead,
+                correctWords,
+                elapsedSec: st.elapsedSec,
+                pcpm,
+                precisionPct,
+                omissions,
+                subInvs,
+                selfCorrs,
+                prosodyScore,
+                prosodyDetails: { grouping: pGroup, pauses: pPause, intonation: pInton }
+            };
+
+            const crit = state.settings.crit || 90;
+            const passed = (wordsRead > 0 && precisionPct >= crit);
+            const cat = getCurrentStatCat();
+            if (!session.stats[cat]) session.stats[cat] = { indep: 0, dica: 0, erro: 0, nr: 0, total: 1 };
+            if (passed) session.stats[cat].indep++;
+            else session.stats[cat].erro++;
+
+            logCurrentTrialOutcome(passed ? 'I' : 'N', {
+                latencySec: st.elapsedSec,
+                responseModality: 'CONNECTED_READING'
+            });
+            stopFluencyLayerBRuntime();
+            advanceTrial();
+        };
+    };
+
+    startBtn.onclick = () => { playSound('click'); ensureTimerStarted(); };
+    ctrlBar.querySelector('#fl-btn-undo').onclick = undoWordMark;
+    ctrlBar.querySelector('#fl-btn-finish').onclick = finalizeReadingAndShowProsody;
+    ctrlBar.querySelector('#fl-btn-invalid').onclick = () => {
+        stopFluencyLayerBRuntime();
+        recordInvalidTrial();
+    };
+    ctrlBar.querySelectorAll('.fl-score-btn').forEach(btn => {
+        btn.onclick = () => markCurrentWord(btn.dataset.flAct);
+    });
+
+    // Detecção Dinâmica de Teclado Físico (revela badges e processa atalhos do fluencyKeymap)
+    window._alfaFluencyKeyHandler = (e) => {
+        if (!fluencyLayerBState || fluencyLayerBState.finished) return;
+        if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        const k = String(e.key || '').toLowerCase();
+        const curKm = getFluencyKeymap();
+
+        const matches = (targetKey) => String(targetKey || '').toLowerCase() === k;
+        if (matches(curKm.normal) || matches(curKm.omission) || matches(curKm.subInv) || matches(curKm.selfCorr) || matches(curKm.undo) || matches(curKm.finish)) {
+            e.preventDefault();
+            e.stopPropagation();
+            ctrlBar.classList.add('keyboard-detected');
+
+            if (matches(curKm.normal)) markCurrentWord('NORMAL');
+            else if (matches(curKm.omission)) markCurrentWord('OMISSION');
+            else if (matches(curKm.subInv)) markCurrentWord('SUB_INV');
+            else if (matches(curKm.selfCorr)) markCurrentWord('SELF_CORR');
+            else if (matches(curKm.undo)) undoWordMark();
+            else if (matches(curKm.finish)) finalizeReadingAndShowProsody();
+        }
+    };
+    window.addEventListener('keydown', window._alfaFluencyKeyHandler, true);
+    updateTrackingVisuals();
+}
+
+/* ============================================================================
+   E5_7 — COMPREENSÃO ORAL (MODO A) VS. COMPREENSÃO LEITORA (MODO B)
+   ============================================================================ */
+function renderOralVsReadingCompTrial(trialObj, modelArea, compArea, badge) {
+    const isOral = (trialObj.mode === 'ORAL');
+    const topoClass = getTopographicClasses();
+    const qTypeMap = { LITERAL: 'Literal', INFERENTIAL: 'Inferencial', SEQUENCE: 'Sequência' };
+    const qLabel = qTypeMap[trialObj.qType] || 'Pergunta';
+
+    badge.innerText = isOral
+        ? `5.7 Modo A • Compreensão Oral (${qLabel})`
+        : `5.7 Modo B • Compreensão Leitora (${qLabel})`;
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; width:100%; max-width:840px; gap:10px;';
+
+    if (isOral) {
+        // Modo A: Exclusivamente áudio (sem texto escrito da passagem)
+        const playRow = document.createElement('div');
+        playRow.style.cssText = 'display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:center;';
+        const playPassageBtn = document.createElement('button');
+        playPassageBtn.type = 'button';
+        playPassageBtn.className = 'model-audio-btn';
+        playPassageBtn.style.cssText = 'width:auto; padding:12px 22px; border-radius:18px; gap:10px;';
+        playPassageBtn.innerHTML = `${UI_SVGS.volumeSm} <span style="font-size:0.98rem; font-weight:900;">Ouvir História</span>`;
+        playPassageBtn.onclick = () => speakTTS(trialObj.passageText);
+
+        const playQBtn = document.createElement('button');
+        playQBtn.type = 'button';
+        playQBtn.className = 'btn-action btn-cancel';
+        playQBtn.style.padding = '12px 18px';
+        playQBtn.innerHTML = `${UI_SVGS.volumeSm} Ouvir Pergunta`;
+        playQBtn.onclick = () => speakTTS(trialObj.question);
+
+        playRow.appendChild(playPassageBtn);
+        playRow.appendChild(playQBtn);
+        wrap.appendChild(playRow);
+
+        const qCard = document.createElement('div');
+        qCard.className = `model-card sentence-mode ${topoClass}`;
+        qCard.style.cssText = 'font-size:1.35rem; padding:14px 20px; width:100%;';
+        qCard.innerText = trialObj.question;
+        wrap.appendChild(qCard);
+
+        if (session.currentTrialIdx === 0) {
+            setTimeout(() => speakTTS(trialObj.passageText), 250);
+        } else {
+            setTimeout(() => speakTTS(trialObj.question), 250);
+        }
+    } else {
+        // Modo B: Leitura silenciosa estrita (áudio desativado + aviso de protocolo)
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        const banner = document.createElement('div');
+        banner.className = 'comp-silent-protocol-banner';
+        banner.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg> Modo Leitura Silenciosa — Não ler o texto em voz alta`;
+        wrap.appendChild(banner);
+
+        const pCard = document.createElement('div');
+        pCard.className = 'comp-passage-card';
+        pCard.innerHTML = `
+            <strong style="display:block; font-size:0.82rem; color:var(--primary-dark); text-transform:uppercase; margin-bottom:6px;">${trialObj.passageTitle || ''}</strong>
+            <p class="comp-passage-text ${topoClass}">${trialObj.passageText}</p>
+            <div style="margin-top:12px; padding-top:10px; border-top:1.5px dashed var(--border); font-size:1.15rem; font-weight:900; color:var(--primary-dark);">${trialObj.question}</div>
+        `;
+        wrap.appendChild(pCard);
+    }
+
+    modelArea.appendChild(wrap);
+
+    const opts = shuffleArray([trialObj.correct, ...(trialObj.distractors || []).slice(0, 3)]);
+    opts.forEach(opt => {
+        const btn = document.createElement('div');
+        btn.className = `comp-card ${topoClass}`;
+        btn.style.cssText = 'font-size:1.05rem; padding:12px 16px; min-height:66px; max-width:340px;';
+        btn.dataset.correct = (opt === trialObj.correct) ? 'true' : 'false';
+        btn.innerHTML = formatStimulusTextHTML(opt, session.phase, false, true);
+        bindMTSCardInteraction(btn, opt === trialObj.correct);
+        compArea.appendChild(btn);
+    });
+}
+
+/* ============================================================================
+   HOOKS SEGUROS DA v3.7.0 (SEM DUPLICAR SEÇÕES 5, 11 E 12)
+   ============================================================================ */
+(function installV37EngineHooks() {
+    // 1. Limpar timer/teclado da Fluência 60s ao encerrar ou sair da tela
+    if (typeof clearAllTrialTimers === 'function' && !clearAllTrialTimers._v37Hooked) {
+        const origClear = clearAllTrialTimers;
+        clearAllTrialTimers = function () {
+            stopFluencyLayerBRuntime();
+            origClear();
+        };
+        clearAllTrialTimers._v37Hooked = true;
+    }
+
+    // 2. Capacidades de E5_1 (2 Camadas) e E5_7 (Oral vs. Leitora)
+    if (typeof getTaskCapabilities === 'function' && !getTaskCapabilities._v37Hooked) {
+        const origCap = getTaskCapabilities;
+        getTaskCapabilities = function (modId) {
+            const cap = origCap(modId);
+            if (modId === 'E5_1') {
+                cap.cyclesLabels = [
+                    { key: 'c1', label: 'Camada A: Automaticidade Lexical Comparativa' },
+                    { key: 'c2', label: 'Camada B: Leitura Conectada 60s (PCPM & Prosódia)' }
+                ];
+            } else if (modId === 'E5_7') {
+                cap.canColorCV = false; cap.canSylBox = false; cap.canChangeOpts = false; cap.canUseDMTS = false;
+                cap.cyclesLabels = [
+                    { key: 'c1', label: 'Modo A: Compreensão Oral (Áudio)' },
+                    { key: 'c2', label: 'Modo B: Compreensão Leitora (Texto Silencioso)' }
+                ];
+            }
+            return cap;
+        };
+        getTaskCapabilities._v37Hooked = true;
+    }
+
+    // 3. Inicialização especializada de E5_1 (2 Camadas) e E5_7 (Oral vs. Leitora)
+    if (typeof startEidosModule === 'function' && !startEidosModule._v37Hooked) {
+        const origStart = startEidosModule;
+        startEidosModule = function (modId, forcePreTest = false) {
+            ensureV37StateFields(state);
+            const mod = getEffectiveEidosModules().find(m => m.id === modId);
+            if (mod && mod.subType === 'SPRINT_3S') {
+                if (!ensureSessionTimerStarted()) return;
+                const activeGearId = getActiveSyllabaryGearId();
+                const activeVar = getActiveVariationForModule(modId);
+                const isCaa = (state.expressiveProfile === 'NAO_VOCAL_CAA');
+                const activeCycles = isCaa ? [1] : filterCyclesByTaskConfig(modId, [1, 2]);
+                const layerATrials = buildFluencyLayerATrials(activeGearId);
+                const passageObj = pickFluencyPassageForGear(activeGearId, activeVar);
+                const firstCycle = activeCycles[0];
+
+                undoSnapshot = null;
+                session = {
+                    phase: modId,
+                    eidosMod: mod,
+                    activeVar,
+                    activeGear: activeGearId,
+                    isProbeMode: forcePreTest || isModuleInProbeMode(modId),
+                    oneShotProbe: false,
+                    isFastTrackEntryProbe: false,
+                    isPreTestChain: false,
+                    preTestErrorsCount: 0,
+                    probeGateFailed: false,
+                    isStructuredSyllabary: false,
+                    isPalavrarioDrawer: false,
+                    isPhonemeCheckpoint: false,
+                    inWarmup: false,
+                    warmupQueue: [],
+                    warmupIdx: 0,
+                    activeReinforcementSchedule: 'BLOCK',
+                    consecIndepForToken: 0,
+                    nextVrTarget: 3,
+                    scheduleTokensEarned: 0,
+                    crmtsStepStats: null,
+                    fluencyPassageObj: passageObj,
+                    fluencyLayerAStats: {
+                        TRAINED: { indep: 0, total: 0, latencies: [] },
+                        NOVEL_REGULAR: { indep: 0, total: 0, latencies: [] },
+                        PSEUDOWORD: { indep: 0, total: 0, latencies: [] }
+                    },
+                    fluencyLayerBResult: null,
+                    sylData: null,
+                    phonData: null,
+                    pool: layerATrials.map(x => x.word),
+                    trials: firstCycle === 2 ? [passageObj] : layerATrials,
+                    activeCycles,
+                    currentCycleIdx: 0,
+                    currentCycle: firstCycle,
+                    isOnlyCycle3: false,
+                    isPreReq: false,
+                    currentTrialIdx: 0,
+                    attemptsOnCurrent: 0,
+                    currentCrmtsOutcome: null,
+                    currentRenderedOptions: null,
+                    isRepeating: false,
+                    latencies: [],
+                    itemsLog: [],
+                    stats: {
+                        c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? layerATrials.length : 0 },
+                        c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? 1 : 0 },
+                        c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
+                    }
+                };
+                openGame();
+                renderTrial();
+                return;
+            }
+
+            if (mod && mod.subType === 'ORAL_VS_READING_COMP') {
+                if (!ensureSessionTimerStarted()) return;
+                const activeGearId = getActiveSyllabaryGearId();
+                const activeVar = getActiveVariationForModule(modId);
+                const compData = buildOralVsReadingCompData(activeGearId);
+                const activeCycles = filterCyclesByTaskConfig(modId, [1, 2]);
+                const firstCycle = activeCycles[0];
+                const firstTrials = firstCycle === 2 ? compData.readingTrials : compData.oralTrials;
+
+                undoSnapshot = null;
+                session = {
+                    phase: modId,
+                    eidosMod: mod,
+                    activeVar,
+                    activeGear: activeGearId,
+                    isProbeMode: forcePreTest || isModuleInProbeMode(modId),
+                    oneShotProbe: false,
+                    isFastTrackEntryProbe: false,
+                    isPreTestChain: false,
+                    preTestErrorsCount: 0,
+                    probeGateFailed: false,
+                    isStructuredSyllabary: false,
+                    isPalavrarioDrawer: false,
+                    isPhonemeCheckpoint: false,
+                    inWarmup: false,
+                    warmupQueue: [],
+                    warmupIdx: 0,
+                    activeReinforcementSchedule: 'BLOCK',
+                    consecIndepForToken: 0,
+                    nextVrTarget: 3,
+                    scheduleTokensEarned: 0,
+                    crmtsStepStats: null,
+                    compPairData: compData,
+                    compCompareStats: {
+                        ORAL: { indep: 0, total: 0 },
+                        READING: { indep: 0, total: 0 }
+                    },
+                    sylData: null,
+                    phonData: null,
+                    pool: [],
+                    trials: [...firstTrials],
+                    activeCycles,
+                    currentCycleIdx: 0,
+                    currentCycle: firstCycle,
+                    isOnlyCycle3: false,
+                    isPreReq: false,
+                    currentTrialIdx: 0,
+                    attemptsOnCurrent: 0,
+                    currentCrmtsOutcome: null,
+                    currentRenderedOptions: null,
+                    isRepeating: false,
+                    latencies: [],
+                    itemsLog: [],
+                    stats: {
+                        c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? compData.oralTrials.length : 0 },
+                        c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? compData.readingTrials.length : 0 },
+                        c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                        c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
+                    }
+                };
+                openGame();
+                renderTrial();
+                return;
+            }
+
+            return origStart(modId, forcePreTest);
+        };
+        startEidosModule._v37Hooked = true;
+    }
+
+    // 4. Transição de ciclo para E5_1 (Camada A -> Camada B) e E5_7 (Oral -> Leitora)
+    if (typeof finishCycle === 'function' && !finishCycle._v37Hooked) {
+        const origFinish = finishCycle;
+        finishCycle = function () {
+            if (session && session.eidosMod && (session.eidosMod.subType === 'SPRINT_3S' || session.eidosMod.subType === 'ORAL_VS_READING_COMP')) {
+                stopFluencyLayerBRuntime();
+                session.currentTrialIdx = 0;
+                session.currentCycleIdx++;
+                if (session.currentCycleIdx >= session.activeCycles.length) {
+                    checkBlockMastery();
+                    return;
+                }
+                session.currentCycle = session.activeCycles[session.currentCycleIdx];
+                if (session.eidosMod.subType === 'SPRINT_3S' && session.currentCycle === 2) {
+                    session.trials = [session.fluencyPassageObj];
+                } else if (session.eidosMod.subType === 'ORAL_VS_READING_COMP' && session.compPairData) {
+                    session.trials = session.currentCycle === 2
+                        ? [...session.compPairData.readingTrials]
+                        : [...session.compPairData.oralTrials];
+                }
+                renderTrial();
+                return;
+            }
+            return origFinish();
+        };
+        finishCycle._v37Hooked = true;
+    }
+
+    // 5. Roteamento unificado em dispatchPacote4Renderer (E5_1, E5_7 e NAO_VOCAL_CAA)
+    if (typeof dispatchPacote4Renderer === 'function' && !dispatchPacote4Renderer._v37Hooked) {
+        const origDispatch = dispatchPacote4Renderer;
+        dispatchPacote4Renderer = function (modelArea, compArea, badge, abaDock) {
+            ensureV37StateFields(state);
+            session.caaAdaptedTrial = false;
+            const curTrial = session.trials[session.currentTrialIdx];
+            const counterPill = document.getElementById('trial-counter-pill');
+            const fluencyPill = document.getElementById('fluency-timer-pill');
+
+            const done = () => {
+                if (counterPill) counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
+                setTimeout(() => { blockClicks = false; }, state.settings.latency || 400);
+                return true;
+            };
+
+            if (session.eidosMod && session.eidosMod.subType === 'SPRINT_3S') {
+                if (session.currentCycle === 2) {
+                    renderFluencyLayerBTrial(curTrial, modelArea, compArea, badge, abaDock);
+                } else {
+                    renderFluencyLayerATrial(curTrial, modelArea, compArea, badge, abaDock, fluencyPill);
+                }
+                return done();
+            }
+
+            if (session.eidosMod && session.eidosMod.subType === 'ORAL_VS_READING_COMP') {
+                renderOralVsReadingCompTrial(curTrial, modelArea, compArea, badge);
+                return done();
+            }
+
+            if (state.expressiveProfile === 'NAO_VOCAL_CAA' && isCurrentTrialOralDemand()) {
+                renderCaaNonVocalAdaptedTrial(curTrial, modelArea, compArea, badge, abaDock);
+                return done();
+            }
+
+            return origDispatch(modelArea, compArea, badge, abaDock);
+        };
+        dispatchPacote4Renderer._v37Hooked = true;
+    }
+})();
 
 
 /* ============================================================================
@@ -10143,7 +10956,7 @@ function dispatchPacote4Renderer(modelArea, compArea, badge, abaDock) {
    ============================================================================ */
 
 /* ============================================================================
-   14. RESPOSTAS, BOTTOM SHEET HORIZONTAL ABA, SCHEMA COMPLETO E UNDO (v3.3.0)
+   14. RESPOSTAS, BOTTOM SHEET ABA, APRAXIA, CAA, TENTATIVA INVÁLIDA E ITI (v3.7.0)
    ============================================================================ */
 function generateComparisons(target) {
     const desiredCount = getEffectiveOptsForCurrentSession();
@@ -10167,6 +10980,9 @@ function extractStimulusKeysFromTrial(trialVal) {
         return trialVal.map(it => getNormalizedWordKey(typeof it === 'object' ? (it.target || it.word || it.letter || '') : it)).filter(Boolean);
     }
     if (typeof trialVal === 'object') {
+        if (trialVal.word && trialVal.lexCategory) return [getNormalizedWordKey(trialVal.word)];
+        if (trialVal.targetWord) return [getNormalizedWordKey(trialVal.targetWord)];
+        if (trialVal.question && trialVal.mode) return [`${trialVal.mode}_${trialVal.qType || 'Q'}`];
         if (Array.isArray(trialVal.words)) {
             return trialVal.words.map(w => getNormalizedWordKey(w)).filter(Boolean);
         }
@@ -10206,20 +11022,33 @@ function toggleAbaDockPin() {
     playSound('click');
 }
 
+function syncApraxiaIntelligibilityChip() {
+    ensureV37StateFields(state);
+    const chip = document.getElementById('apraxia-intelligibility-chip');
+    if (chip) {
+        chip.style.display = (state.expressiveProfile === 'VOCAL_APRAXIA') ? 'inline-flex' : 'none';
+    }
+}
+
 function readAbaDockModifiers() {
     const accEl = document.getElementById('toggle-prompt-accidental');
     const repEl = document.getElementById('toggle-instruction-repeated');
+    const apxEl = document.getElementById('toggle-apraxia-intelligibility');
     return {
         promptPlanned: !(accEl && accEl.checked),
-        instructionRepeated: !!(repEl && repEl.checked)
+        instructionRepeated: !!(repEl && repEl.checked),
+        intelligibilityCompromised: (state.expressiveProfile === 'VOCAL_APRAXIA') ? !!(apxEl && apxEl.checked) : false
     };
 }
 
 function resetAbaDockModifiers() {
     const accEl = document.getElementById('toggle-prompt-accidental');
     const repEl = document.getElementById('toggle-instruction-repeated');
+    const apxEl = document.getElementById('toggle-apraxia-intelligibility');
     if (accEl) accEl.checked = false;
     if (repEl) repEl.checked = false;
+    if (apxEl) apxEl.checked = false;
+    syncApraxiaIntelligibilityChip();
 }
 
 function setupAbaBottomSheetGestures() {
@@ -10282,13 +11111,52 @@ function setupAbaBottomSheetGestures() {
 }
 
 function inferCurrentResponseModality() {
+    ensureV37StateFields(state);
+    if (state.expressiveProfile === 'NAO_VOCAL_CAA') {
+        if (session && session.caaAdaptedTrial) return 'CAA_NON_VOCAL';
+    }
     if (session && session.eidosMod) {
         const st = session.eidosMod.subType;
         if (['SPRINT_3S', 'RECOMB_STT', 'SYNTACTIC_GROUP'].includes(st)) return 'ORAL';
-        if (['COPY_CRMTS', 'DICT_CRMTS', 'SYL_WORD_BUILD', 'SENTENCE_BUILD'].includes(st)) return 'CRMTS';
+        if (['COPY_CRMTS', 'DICT_CRMTS', 'SYL_WORD_BUILD', 'SENTENCE_BUILD', 'ELKONIN_BOXES', 'WORD_FORMER'].includes(st)) return 'CRMTS';
     }
     if (session && session.currentCycle === 3 && !session.isStructuredSyllabary) return 'ORAL';
     return 'TOUCH';
+}
+
+/* BOTÃO INV: TENTATIVA INVÁLIDA (EXCLUI DO DENOMINADOR SEM CONTAR COMO ERRO) */
+function recordInvalidTrial() {
+    if (blockClicks) return;
+    blockClicks = true;
+    clearAllTrialTimers();
+    playSound('click');
+
+    const curTrial = session.trials[session.currentTrialIdx];
+    const keys = extractStimulusKeysFromTrial(curTrial);
+    const cyc = (session.currentCycle !== undefined && session.currentCycle !== null) ? session.currentCycle : 1;
+    const cat = getCurrentStatCat();
+
+    if (!Array.isArray(session.itemsLog)) session.itemsLog = [];
+    keys.forEach(itemKey => {
+        session.itemsLog.push({
+            item: itemKey,
+            cycle: cyc,
+            outcome: 'INVALID',
+            excludedFromDenominator: true,
+            latencySec: Number(((Date.now() - trialStartTime) / 1000).toFixed(2)),
+            responseModality: inferCurrentResponseModality(),
+            isProbe: !!session.isProbeMode
+        });
+    });
+
+    // Reduz o denominador daquele ciclo para que a tentativa inválida não prejudique a acurácia
+    if (!session.isRepeating && session.stats[cat] && session.stats[cat].total > 0) {
+        session.stats[cat].total = Math.max(0, session.stats[cat].total - 1);
+    }
+
+    if (!abaDockPinned) setAbaDockExpanded(false);
+    resetAbaDockModifiers();
+    advanceTrial();
 }
 
 function logCurrentTrialOutcome(outcomeCode, meta = {}) {
@@ -10326,21 +11194,47 @@ function logCurrentTrialOutcome(outcomeCode, meta = {}) {
         if (outcomeCode === 'I') session.crmtsStepStats[cyc].i++;
     }
 
+    // Registra métricas da Camada A de Fluência (Automaticidade Lexical comparativa)
+    if (curTrial && typeof curTrial === 'object' && curTrial.lexCategory && session.fluencyLayerAStats) {
+        const bucket = session.fluencyLayerAStats[curTrial.lexCategory];
+        if (bucket) {
+            bucket.total++;
+            if (outcomeCode === 'I') bucket.indep++;
+            bucket.latencies.push(elapsed);
+        }
+    }
+
+    // Registra métricas de Compreensão Oral vs. Leitora (E5_7)
+    if (curTrial && typeof curTrial === 'object' && (curTrial.mode === 'ORAL' || curTrial.mode === 'READING') && session.compCompareStats) {
+        const bucket = session.compCompareStats[curTrial.mode];
+        if (bucket) {
+            bucket.total++;
+            if (outcomeCode === 'I') bucket.indep++;
+        }
+    }
+
     const entryMeta = {
         outcome: outcomeCode,
         promptLevel: (outcomeCode === 'D') ? (meta.promptLevel || null) : null,
         promptPlanned: (typeof meta.promptPlanned === 'boolean') ? meta.promptPlanned : true,
         instructionRepeated: !!meta.instructionRepeated,
+        intelligibilityCompromised: !!meta.intelligibilityCompromised,
         latencySec: elapsed,
         responseModality: meta.responseModality || inferCurrentResponseModality(),
         fluencyTargetMet: (typeof meta.fluencyTargetMet === 'boolean') ? meta.fluencyTargetMet : true,
         isProbe: isProbeFlag
     };
 
+    if (curTrial && typeof curTrial === 'object' && curTrial.lexCategory) {
+        entryMeta.lexCategory = curTrial.lexCategory;
+    }
+    if (curTrial && typeof curTrial === 'object' && curTrial.mode && curTrial.qType) {
+        entryMeta.compMode = curTrial.mode;
+        entryMeta.compQType = curTrial.qType;
+    }
     if (isCrmtsLadder) {
         entryMeta.crmtsStep = cyc;
     }
-
     if (session.currentCrmtsOutcome) {
         entryMeta.crmtsOutcome = session.currentCrmtsOutcome;
         entryMeta.readingOutcome = outcomeCode;
@@ -10572,12 +11466,12 @@ function recordMediatedTrial(code, promptLevel = null) {
 
     const mods = readAbaDockModifiers();
     const isSprint = !!(session.eidosMod && session.eidosMod.subType === 'SPRINT_3S');
-    // 1.4 Correção Conceitual: leitura independente acima de 3,0s mantém 'I' com fluencyTargetMet: false
     const fluencyTargetMet = isSprint ? (code === 'I' && elapsedSec <= 3.0) : true;
     const trialMeta = {
         promptLevel: (code === 'D') ? (promptLevel || null) : null,
         promptPlanned: mods.promptPlanned,
         instructionRepeated: mods.instructionRepeated,
+        intelligibilityCompromised: mods.intelligibilityCompromised,
         latencySec: elapsedSec,
         responseModality: inferCurrentResponseModality(),
         fluencyTargetMet
@@ -10699,6 +11593,8 @@ function recordMediatedTrial(code, promptLevel = null) {
 }
 
 function advanceTrial() {
+    ensureV37StateFields(state);
+    const itiMs = Math.max(200, Math.min(5000, parseInt(state.settings.itiMs, 10) || 520));
     setTimeout(() => {
         session.currentTrialIdx++;
         if (session.currentTrialIdx >= session.trials.length) {
@@ -10706,18 +11602,20 @@ function advanceTrial() {
         } else {
             renderTrial();
         }
-    }, 520);
+    }, itiMs);
 }
 
 function syncDockSafetyLockVisual() {
     const lockInd = document.getElementById('aba-dock-lock-indicator');
     const isLocked = !!(state && state.settings && state.settings.dockSafetyLock);
     if (lockInd) lockInd.style.display = isLocked ? 'inline-flex' : 'none';
+    syncApraxiaIntelligibilityChip();
 }
 
 function setupDockSafetyLock() {
     setupAbaBottomSheetGestures();
     syncDockSafetyLockVisual();
+    applyAccessibilityPreferences();
 }
 
 /* ============================================================================
@@ -10912,6 +11810,7 @@ function finishCycle() {
 
 function checkBlockMastery() {
     if (typeof stopActivePhonemeSequence === 'function') stopActivePhonemeSequence();
+    if (typeof stopFluencyLayerBRuntime === 'function') stopFluencyLayerBRuntime();
     clearAllTrialTimers();
     if (typeof updateGameProgressBar === 'function') {
         updateGameProgressBar(true, 100);
@@ -10926,11 +11825,8 @@ function checkBlockMastery() {
     const totalNR = (s.c1.nr || 0) + (s.c2.nr || 0) + (s.c3.nr || 0) + (s.c4.nr || 0) + (s.c5.nr || 0) + (c6.nr || 0);
 
     let accuracy = totalTrials > 0 ? Math.round((totalIndep / totalTrials) * 100) : 0;
-    if (session.phonemePreTestMastered && totalTrials === 0) {
-        accuracy = 100;
-    }
+    if (session.phonemePreTestMastered && totalTrials === 0) accuracy = 100;
 
-    // Trava de Transferência CRMTS: acertos nos Degraus 1/2 não substituem Degraus 4/5 quando ativos
     let crmtsTransferFailed = false;
     const crit = state.settings.crit || 90;
     if (session.eidosMod && session.eidosMod.subType === 'SYL_WORD_BUILD' && session.crmtsStepStats) {
@@ -10946,7 +11842,6 @@ function checkBlockMastery() {
     }
 
     const effectiveGateFailed = !!(session.probeGateFailed || crmtsTransferFailed);
-
     const avgLatency = session.latencies.length > 0
         ? Number((session.latencies.reduce((a, b) => a + b, 0) / session.latencies.length).toFixed(2))
         : 0;
@@ -10961,6 +11856,36 @@ function checkBlockMastery() {
     const availVars = getAvailableVariationKeys(session.phase);
     const isOneShotProbe = !!session.oneShotProbe;
     const isProbeSession = !!(session.isProbeMode || isOneShotProbe || session.isPreTestChain || session.isFastTrackEntryProbe || session.isPhonemeCheckpoint || session.phonemePreTestMastered);
+
+    // Resumo de Fluência (Camada A + Camada B) e Compreensão Oral vs. Leitora
+    let fluencyMetrics = null;
+    if (session.fluencyLayerAStats || session.fluencyLayerBResult) {
+        const summarizeCat = (b) => {
+            if (!b || b.total === 0) return null;
+            const avgL = b.latencies.length > 0 ? Number((b.latencies.reduce((x, y) => x + y, 0) / b.latencies.length).toFixed(2)) : 0;
+            return { acc: Math.round((b.indep / b.total) * 100), avgLatency: avgL, total: b.total };
+        };
+        fluencyMetrics = {
+            layerA: session.fluencyLayerAStats ? {
+                TRAINED: summarizeCat(session.fluencyLayerAStats.TRAINED),
+                NOVEL_REGULAR: summarizeCat(session.fluencyLayerAStats.NOVEL_REGULAR),
+                PSEUDOWORD: summarizeCat(session.fluencyLayerAStats.PSEUDOWORD)
+            } : null,
+            layerB: session.fluencyLayerBResult || null
+        };
+    }
+
+    let compCompareSummary = null;
+    if (session.compCompareStats) {
+        const o = session.compCompareStats.ORAL;
+        const r = session.compCompareStats.READING;
+        compCompareSummary = {
+            oralAcc: o.total > 0 ? Math.round((o.indep / o.total) * 100) : null,
+            readingAcc: r.total > 0 ? Math.round((r.indep / r.total) * 100) : null,
+            oralTotal: o.total,
+            readingTotal: r.total
+        };
+    }
 
     if (!session.isRepeating) {
         if (isOneShotProbe) {
@@ -10981,12 +11906,9 @@ function checkBlockMastery() {
             saveState();
         } else if (session.isPreTestChain || session.isFastTrackEntryProbe) {
             if (accuracy === 100 && !effectiveGateFailed) {
-                if (!prog.preTestCompletedVars.includes(usedVar)) {
-                    prog.preTestCompletedVars.push(usedVar);
-                }
+                if (!prog.preTestCompletedVars.includes(usedVar)) prog.preTestCompletedVars.push(usedVar);
                 const curVarIdx = availVars.indexOf(usedVar);
                 const nextVar = (hasExplicitVariations && curVarIdx >= 0 && curVarIdx < availVars.length - 1) ? availVars[curVarIdx + 1] : null;
-
                 if (nextVar !== null && !String(session.phase).startsWith('FA_')) {
                     prog.activeVar = nextVar;
                     saveState();
@@ -10994,7 +11916,6 @@ function checkBlockMastery() {
                     startFastTrackEntryProbe(session.phase, nextVar);
                     return;
                 }
-
                 prog.baselineAcc = 100;
                 prog.status = 'mastered_pretest';
                 prog.masteryOrigin = 'mastered_pretest';
@@ -11021,7 +11942,6 @@ function checkBlockMastery() {
             saveState();
         } else {
             prog = registerMasteryAttempt(session.phase, accuracy, avgLatency, effectiveGateFailed);
-
             if (session.isPhonemeCheckpoint && accuracy === 100 && !effectiveGateFailed && session.phonData && session.phonData.setObj) {
                 const curSet = session.phonData.setObj;
                 curSet.members.forEach(mId => {
@@ -11035,9 +11955,7 @@ function checkBlockMastery() {
                 const nextSet = getPhonemeSetsCatalog().find(st => st.setNum === curSet.setNum + 1);
                 if (nextSet) {
                     if (!state.unlocked.includes(nextSet.id)) state.unlocked.push(nextSet.id);
-                    nextSet.members.forEach(mId => {
-                        if (!state.unlocked.includes(mId)) state.unlocked.push(mId);
-                    });
+                    nextSet.members.forEach(mId => { if (!state.unlocked.includes(mId)) state.unlocked.push(mId); });
                 }
                 saveState();
             }
@@ -11095,6 +12013,10 @@ function checkBlockMastery() {
             itemsLog: itemsArr,
             slowIndepCount,
             crmtsStepStats: session.crmtsStepStats ? JSON.parse(JSON.stringify(session.crmtsStepStats)) : null,
+            fluencyMetrics,
+            compCompareStats: compCompareSummary,
+            adaptationsSnapshot: (typeof buildAdaptationsSnapshot === 'function') ? buildAdaptationsSnapshot(session.phase) : null,
+            sessionNote: '',
             variacao: usedVar,
             nv: (session.eidosMod && session.eidosMod.axis) ? session.eidosMod.axis : "EIXO_SILABAS",
             crit,
@@ -11122,6 +12044,12 @@ function checkBlockMastery() {
     showResultModal(accuracy >= crit && !effectiveGateFailed, accuracy, avgLatency, prog);
 }
 
+function saveResultSessionNote() {
+    const inp = document.getElementById('result-session-note');
+    if (!inp || !Array.isArray(state.log) || state.log.length === 0) return;
+    state.log[state.log.length - 1].sessionNote = inp.value.trim();
+    saveState();
+}
 
 function showResultModal(isSuccess, accuracy, avgLatency, prog) {
     if (state.settings.timer.enabled && state.session.expired) {
@@ -11135,10 +12063,13 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
     const desc = document.getElementById('result-desc');
     const banner = document.getElementById('result-streak-banner');
     const actions = document.getElementById('result-actions');
+    const noteInp = document.getElementById('result-session-note');
     const targetDays = state.settings.consecDays || 2;
     const firstName = getActiveFirstName();
     const isMasteredAny = isModuleMasteredStatus(prog.status);
     const isPretestMastery = (prog.status === 'mastered_pretest');
+
+    if (noteInp) noteInp.value = '';
 
     if (avatarStage) {
         avatarStage.classList.remove('is-success', 'is-retry');
@@ -11149,9 +12080,7 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
     }
 
     if (isSuccess) {
-        title.innerText = isMasteredAny
-            ? `Incrível, ${firstName}!`
-            : `Muito bem, ${firstName}!`;
+        title.innerText = isMasteredAny ? `Incrível, ${firstName}!` : `Muito bem, ${firstName}!`;
         desc.innerText = isPretestMastery
             ? 'Domínio prévio confirmado! Próximo módulo liberado.'
             : (isMasteredAny ? 'Você concluiu este desafio!' : 'Você mandou muito bem na atividade!');
@@ -11175,7 +12104,20 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
         ? `<span class="token-balance-pill" style="height:34px; padding:4px 12px; font-size:0.88rem; cursor:default; box-shadow:none;">${UI_SVGS.coin} +${prog.lastEarnedTokens}</span>`
         : '';
 
-    banner.innerHTML = `${starsHTML}${earnedBadge}`;
+    const extraChips = [];
+    if (session.fluencyLayerBResult) {
+        const fb = session.fluencyLayerBResult;
+        extraChips.push(`<span class="meta-chip" style="background:var(--primary-light); color:var(--primary-dark);">${fb.pcpm} PCPM • Prosódia ${fb.prosodyScore}/3</span>`);
+    }
+    if (session.compCompareStats && (session.compCompareStats.ORAL.total > 0 || session.compCompareStats.READING.total > 0)) {
+        const o = session.compCompareStats.ORAL;
+        const r = session.compCompareStats.READING;
+        const oPct = o.total > 0 ? Math.round((o.indep / o.total) * 100) + '%' : '-';
+        const rPct = r.total > 0 ? Math.round((r.indep / r.total) * 100) + '%' : '-';
+        extraChips.push(`<span class="meta-chip" style="background:#EDE9FE; color:#6D28D9;">Oral ${oPct} • Leitora ${rPct}</span>`);
+    }
+
+    banner.innerHTML = `${starsHTML}${earnedBadge}${extraChips.join('')}`;
 
     const immEnabled = isSuccess && state.tokens && state.tokens.rules && state.tokens.rules.enableImmediateMiniReward;
     const immSec = (state.tokens && state.tokens.rules && state.tokens.rules.immediateMiniRewardDurationSec) || 20;
@@ -11194,23 +12136,11 @@ function showResultModal(isSuccess, accuracy, avgLatency, prog) {
 }
 
 function closeResult() {
+    saveResultSessionNote();
     const modal = document.getElementById('modal-result');
     if (modal) modal.style.display = 'none';
 }
 
-function repeatLesson() {
-    if (String(session.phase).startsWith('FA_')) {
-        startPhonologicalModelingModule(session.phase);
-    } else if (String(session.phase).startsWith('CUST_')) {
-        startCustomStudioModule(session.phase);
-    } else if (String(session.phase).startsWith('PAL_')) {
-        startPalavrarioDrawer(session.phase);
-    } else if (session.eidosMod) {
-        startEidosModule(session.phase);
-    } else {
-        startStructuredSyllabary(session.phase);
-    }
-}
 
 /* ============================================================================
    17. TELEMETRIA (3 ABAS), REPERTÓRIO LEXICAL (JANELA RECENTE) E PDF FILTRADO
@@ -11967,6 +12897,296 @@ function exportEidosChecklistPDF() {
 }
 
 /* ============================================================================
+   17.5 TELEMETRIA AVANÇADA (v3.7.0)
+   ALERTA ADAPTATIONS SNAPSHOT • GRÁFICO ORAL VS. LEITORA • COMPARADOR IOA
+   ============================================================================ */
+function drawCompCompareChart(compSessions) {
+    const card = document.getElementById('tel-comp-compare-card');
+    const canvas = document.getElementById('comp-compare-chart');
+    const diagPill = document.getElementById('tel-comp-diag-pill');
+    if (!card || !canvas) return;
+
+    const valid = (compSessions || []).filter(s => s.compCompareStats && (s.compCompareStats.oralAcc !== null || s.compCompareStats.readingAcc !== null));
+    if (valid.length === 0) {
+        card.style.display = 'none';
+        return;
+    }
+
+    card.style.display = 'block';
+    const last = valid[valid.length - 1].compCompareStats;
+    if (diagPill) {
+        if (last.oralAcc !== null && last.readingAcc !== null) {
+            const diff = last.oralAcc - last.readingAcc;
+            if (diff >= 20) diagPill.innerText = 'Gargalo em Decodificação (Oral > Leitora)';
+            else if (last.oralAcc < 70 && last.readingAcc < 70) diagPill.innerText = 'Atenção em Linguagem Receptiva';
+            else diagPill.innerText = `Equilibrado (Oral ${last.oralAcc}% • Leitora ${last.readingAcc}%)`;
+        } else {
+            diagPill.innerText = 'Comparativo Parcial';
+        }
+    }
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width || 640;
+    const h = 160;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 36, padR = 16, padT = 22, padB = 28;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const recent = valid.slice(-6);
+    const groupW = plotW / Math.max(1, recent.length);
+    const barW = Math.min(28, groupW * 0.28);
+
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1;
+    [0, 50, 100].forEach(v => {
+        const y = padT + plotH - (v / 100) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillStyle = '#64748B';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.fillText(`${v}%`, 4, y + 4);
+    });
+
+    recent.forEach((sess, idx) => {
+        const cx = padL + groupW * idx + groupW / 2;
+        const oVal = sess.compCompareStats.oralAcc ?? 0;
+        const rVal = sess.compCompareStats.readingAcc ?? 0;
+
+        const oH = (oVal / 100) * plotH;
+        const rH = (rVal / 100) * plotH;
+
+        ctx.fillStyle = '#8B5CF6';
+        ctx.fillRect(cx - barW - 3, padT + plotH - oH, barW, oH);
+        ctx.fillStyle = '#10B981';
+        ctx.fillRect(cx + 3, padT + plotH - rH, barW, rH);
+
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.fillText(String(sess.d || '').slice(0, 5), cx - 14, h - 8);
+    });
+
+    // Legenda compacta no topo
+    ctx.fillStyle = '#8B5CF6';
+    ctx.fillRect(padL, 4, 10, 10);
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 10px Inter, sans-serif';
+    ctx.fillText('Oral (Modo A)', padL + 14, 13);
+
+    ctx.fillStyle = '#10B981';
+    ctx.fillRect(padL + 106, 4, 10, 10);
+    ctx.fillStyle = '#334155';
+    ctx.fillText('Leitora (Modo B)', padL + 120, 13);
+}
+
+/* Hooks de Telemetria para adaptationsSnapshot, Oral vs. Leitora e Observação no Histórico */
+(function installV37TelemetryHooks() {
+    if (typeof renderTelemetryDttView === 'function' && !renderTelemetryDttView._v37Hooked) {
+        const origDtt = renderTelemetryDttView;
+        renderTelemetryDttView = function () {
+            origDtt();
+
+            const logs = getNormalizedTelemetryLogs();
+            const wantProbe = (telemetryDttMode === 'PROBE');
+            const filtered = logs.filter(l => l.taskKey === telemetrySelectedTaskId && l.isProbe === wantProbe);
+
+            const alertEl = document.getElementById('tel-adaptations-alert');
+            if (alertEl) {
+                const changeMessages = [];
+                for (let i = 1; i < filtered.length; i++) {
+                    const diffs = (typeof describeAdaptationsChanges === 'function')
+                        ? describeAdaptationsChanges(filtered[i - 1].adaptationsSnapshot, filtered[i].adaptationsSnapshot)
+                        : [];
+                    if (diffs.length > 0) {
+                        changeMessages.push(`S${i} → S${i + 1} (${filtered[i].d}): ${diffs.join(', ')}`);
+                    }
+                }
+                if (changeMessages.length > 0) {
+                    alertEl.style.display = 'block';
+                    alertEl.innerHTML = `<strong>Mudança nas condições de aplicação detectada:</strong><br>${changeMessages.join('<br>')}`;
+                } else {
+                    alertEl.style.display = 'none';
+                }
+            }
+
+            const compSessions = logs.filter(l => l.modId === 'E5_7' && l.compCompareStats);
+            drawCompCompareChart(compSessions);
+        };
+        renderTelemetryDttView._v37Hooked = true;
+    }
+
+    if (typeof renderTelemetryHistoryView === 'function' && !renderTelemetryHistoryView._v37Hooked) {
+        const origHist = renderTelemetryHistoryView;
+        renderTelemetryHistoryView = function () {
+            origHist();
+            const container = document.getElementById('dashboard-content');
+            if (!container) return;
+            const logs = [...getFilteredHistoryLogs()].reverse();
+            const cards = Array.from(container.querySelectorAll('.log-card'));
+
+            cards.forEach((card, idx) => {
+                const entry = logs[idx];
+                if (!entry) return;
+                const extras = [];
+                if (entry.fluencyMetrics && entry.fluencyMetrics.layerB) {
+                    const fb = entry.fluencyMetrics.layerB;
+                    extras.push(`PCPM: ${fb.pcpm} • Precisão: ${fb.precisionPct}% • Prosódia: ${fb.prosodyScore}/3`);
+                }
+                if (entry.compCompareStats) {
+                    const cc = entry.compCompareStats;
+                    extras.push(`Oral: ${cc.oralAcc ?? '-'}% | Leitora: ${cc.readingAcc ?? '-'}%`);
+                }
+                if (entry.adaptationsSnapshot && entry.adaptationsSnapshot.expressiveProfile !== 'VOCAL_PADRAO') {
+                    extras.push(`Perfil: ${entry.adaptationsSnapshot.expressiveProfile}`);
+                }
+                if (extras.length > 0) {
+                    const div = document.createElement('div');
+                    div.style.cssText = 'margin-top:6px; font-size:0.78rem; font-weight:800; color:var(--primary-dark);';
+                    div.innerText = extras.join('  •  ');
+                    card.appendChild(div);
+                }
+                if (entry.sessionNote) {
+                    const noteDiv = document.createElement('div');
+                    noteDiv.style.cssText = 'margin-top:6px; padding:6px 10px; background:#F8FAFC; border-radius:8px; font-size:0.78rem; font-weight:700; color:var(--text-light);';
+                    noteDiv.innerText = `Obs.: ${entry.sessionNote}`;
+                    card.appendChild(noteDiv);
+                }
+            });
+        };
+        renderTelemetryHistoryView._v37Hooked = true;
+    }
+})();
+
+/* ============================================================================
+   COMPARADOR IOA (CONCORDÂNCIA ENTRE OBSERVADORES — TENTATIVA A TENTATIVA)
+   ============================================================================ */
+function openIOAComparatorModal() {
+    closeModals();
+    playSound('click');
+    const sel = document.getElementById('ioa-local-session-select');
+    const resBox = document.getElementById('ioa-result-box');
+    const fileInp = document.getElementById('ioa-file-input');
+    if (resBox) { resBox.style.display = 'none'; resBox.innerHTML = ''; }
+    if (fileInp) fileInp.value = '';
+
+    const logs = getNormalizedTelemetryLogs().filter(l => Array.isArray(l.itemsLog) && l.itemsLog.length > 0);
+    if (sel) {
+        if (logs.length === 0) {
+            sel.innerHTML = `<option value="">Nenhuma sessão com tentativas registradas</option>`;
+        } else {
+            sel.innerHTML = [...logs].reverse().map((l, revIdx) => {
+                const origIdx = logs.length - 1 - revIdx;
+                return `<option value="${origIdx}">${l.d} ${l.h || ''} — ${l.fase} (${l.itemsLog.length} itens)</option>`;
+            }).join('');
+        }
+    }
+
+    const modal = document.getElementById('modal-ioa-comparator');
+    if (modal) modal.style.display = 'flex';
+}
+
+function handleIOASecondObserverFile(fileList) {
+    if (!fileList || fileList.length === 0) return;
+    const sel = document.getElementById('ioa-local-session-select');
+    const resBox = document.getElementById('ioa-result-box');
+    const logs = getNormalizedTelemetryLogs().filter(l => Array.isArray(l.itemsLog) && l.itemsLog.length > 0);
+    const chosenIdx = parseInt(sel ? sel.value : '-1', 10);
+    const obs1Session = logs[chosenIdx];
+
+    if (!obs1Session) {
+        customAlert('Sessão Local Necessária', 'Selecione uma sessão do Observador 1 antes de importar o JSON.');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        try {
+            const parsed = JSON.parse(ev.target.result);
+            let obs2Logs = [];
+            if (parsed && parsed.studentProfile && Array.isArray(parsed.studentProfile.log)) {
+                obs2Logs = parsed.studentProfile.log;
+            } else if (Array.isArray(parsed)) {
+                obs2Logs = parsed;
+            } else if (parsed && Array.isArray(parsed.itemsLog)) {
+                obs2Logs = [parsed];
+            }
+
+            const candidates = obs2Logs.filter(l => l && Array.isArray(l.itemsLog) && l.itemsLog.length > 0);
+            const obs2Session = [...candidates].reverse().find(l => l.modId === obs1Session.modId) || candidates[candidates.length - 1];
+
+            if (!obs2Session) {
+                customAlert('Sem Tentativas no Arquivo', 'O JSON importado não contém registros de tentativas (itemsLog).');
+                return;
+            }
+
+            const list1 = obs1Session.itemsLog.filter(it => !it.isWarmup);
+            const list2 = obs2Session.itemsLog.filter(it => !it.isWarmup);
+            const pairCount = Math.min(list1.length, list2.length);
+
+            if (pairCount === 0) {
+                customAlert('Comparação Vazia', 'Não há tentativas válidas suficientes para calcular IOA.');
+                return;
+            }
+
+            let agreements = 0;
+            let itemMismatches = 0;
+            const diffs = [];
+
+            for (let i = 0; i < pairCount; i++) {
+                const a = list1[i];
+                const b = list2[i];
+                if (String(a.item || '') !== String(b.item || '')) itemMismatches++;
+                if (a.outcome === b.outcome) {
+                    agreements++;
+                } else {
+                    diffs.push({
+                        trialNum: i + 1,
+                        item: a.item || b.item || '-',
+                        o1: a.outcome,
+                        o2: b.outcome
+                    });
+                }
+            }
+
+            const ioaPct = Math.round((agreements / pairCount) * 100);
+            const warnMismatch = (obs1Session.modId !== obs2Session.modId || itemMismatches > 0 || list1.length !== list2.length)
+                ? `<div style="background:#FEF3C7; color:#92400E; padding:8px 10px; border-radius:10px; font-size:0.76rem; font-weight:800; margin-bottom:10px;">Atenção: houve diferença no nº de tentativas ou na ordem de estímulos (${itemMismatches} divergência(s) de item). Verifique se ambos os arquivos pertencem à mesma aplicação.</div>`
+                : '';
+
+            const diffsTable = diffs.length > 0
+                ? `<table class="ioa-diff-table"><thead><tr><th>#</th><th>Estímulo</th><th>Obs. 1</th><th>Obs. 2</th></tr></thead><tbody>${diffs.map(d => `<tr><td>${d.trialNum}</td><td>${d.item}</td><td>${d.o1}</td><td>${d.o2}</td></tr>`).join('')}</tbody></table>`
+                : `<div style="color:#065F46; font-weight:800; font-size:0.86rem;">Concordância total — nenhuma discordância encontrada.</div>`;
+
+            if (resBox) {
+                resBox.style.display = 'block';
+                resBox.innerHTML = `
+                    ${warnMismatch}
+                    <div class="ioa-score-hero">
+                        <div>
+                            <strong style="font-size:0.95rem; color:var(--text); display:block;">IOA Tentativa a Tentativa</strong>
+                            <span style="font-size:0.78rem; color:var(--text-light); font-weight:700;">${agreements} concordâncias em ${pairCount} tentativas</span>
+                        </div>
+                        <span class="log-badge" style="background:${ioaPct >= 80 ? 'var(--success)' : 'var(--danger)'}; font-size:1.1rem; padding:6px 14px;">${ioaPct}%</span>
+                    </div>
+                    ${diffsTable}
+                `;
+            }
+            playSound('win');
+        } catch (err) {
+            customAlert('Erro no JSON', 'Não foi possível ler o arquivo do Observador 2.');
+        }
+    };
+    reader.readAsText(fileList[0]);
+}
+
+/* ============================================================================
    18. CONFIGURAÇÕES GLOBAIS (CONTROLE MOTOR, IMPULSIVIDADE E UPDATE PWA)
    ============================================================================ */
 function togglePasswordField() {
@@ -12044,16 +13264,36 @@ function ensureTactileControlsInSettingsUI() {
 
 function openSettings() {
     ensureTactileControlsInSettingsUI();
+    ensureV37StateFields(state);
+
     document.getElementById('set-name').value = getActiveFirstName();
-if (document.getElementById('set-entry-route')) {
+    if (document.getElementById('set-entry-route')) {
         document.getElementById('set-entry-route').value = state.entryRoute || 'FONICA';
     }
     if (document.getElementById('set-warmup-enable')) {
         document.getElementById('set-warmup-enable').checked = state.settings.warmupEnabled !== false;
     }
+
+    // Acessibilidade Clínica (Pacote 6) + Atalhos de Fluência (Pacote 5)
+    if (document.getElementById('set-expressive-profile')) {
+        document.getElementById('set-expressive-profile').value = state.expressiveProfile || 'VOCAL_PADRAO';
+    }
+    if (document.getElementById('set-font-scale')) {
+        document.getElementById('set-font-scale').value = String(state.settings.fontScale || 1);
+    }
+    if (document.getElementById('set-iti-ms')) {
+        document.getElementById('set-iti-ms').value = state.settings.itiMs || 520;
+    }
+    if (document.getElementById('set-high-contrast')) {
+        document.getElementById('set-high-contrast').checked = !!state.settings.highContrast;
+    }
+    capturingFluencyKeyAction = null;
+    renderFluencyKeymapButtons();
+
     document.getElementById('set-crit').value = state.settings.crit;
     document.getElementById('set-consec-days').value = state.settings.consecDays || 2;
-if (document.getElementById('set-maintenance-days')) {document.getElementById('set-maintenance-days').value = state.settings.maintenanceDays || 14;
+    if (document.getElementById('set-maintenance-days')) {
+        document.getElementById('set-maintenance-days').value = state.settings.maintenanceDays || 14;
     }
     document.getElementById('set-strict-day').checked = state.settings.strictDay !== false;
     document.getElementById('set-errorless').checked = state.settings.errorless !== false;
@@ -12085,7 +13325,7 @@ if (document.getElementById('set-maintenance-days')) {document.getElementById('s
     syncHoldCRMTSVisibility();
 
     const colorInp = document.getElementById('set-theme-color');
-    if (colorInp) colorInp.value = state.settings.themeColor || '#3B82F6';
+    if (colorInp) colorInp.value = state.settings.themeColor || '#1CB0F6';
 
     const sc = state.settings.sylComplex || {};
     if (document.getElementById('set-syl-ccv')) document.getElementById('set-syl-ccv').checked = !!sc.ccv;
@@ -12123,6 +13363,9 @@ if (document.getElementById('set-maintenance-days')) {document.getElementById('s
 }
 
 function saveSettings() {
+    ensureV37StateFields(state);
+    capturingFluencyKeyAction = null;
+
     const elAnalystPin = document.getElementById('set-analyst-pin');
     const elApplicatorPin = document.getElementById('set-applicator-pin');
     const elSecEnable = document.getElementById('set-sec-enable');
@@ -12155,15 +13398,35 @@ function saveSettings() {
 
     const firstName = String(document.getElementById('set-name').value || "ALUNO").trim().split(/\s+/)[0].toUpperCase() || "ALUNO";
     state.student = firstName;
-if (document.getElementById('set-entry-route')) {
+    if (document.getElementById('set-entry-route')) {
         state.entryRoute = document.getElementById('set-entry-route').value === 'EQUIVALENCIA' ? 'EQUIVALENCIA' : 'FONICA';
     }
     if (document.getElementById('set-warmup-enable')) {
         state.settings.warmupEnabled = document.getElementById('set-warmup-enable').checked;
     }
+
+    // Acessibilidade Clínica (Pacote 6)
+    const expSel = document.getElementById('set-expressive-profile');
+    if (expSel && ['VOCAL_PADRAO', 'VOCAL_APRAXIA', 'NAO_VOCAL_CAA'].includes(expSel.value)) {
+        state.expressiveProfile = expSel.value;
+    }
+    const fontScaleSel = document.getElementById('set-font-scale');
+    if (fontScaleSel) {
+        const scVal = parseFloat(fontScaleSel.value);
+        state.settings.fontScale = [1, 1.15, 1.3].includes(scVal) ? scVal : 1;
+    }
+    const itiInp = document.getElementById('set-iti-ms');
+    if (itiInp) {
+        state.settings.itiMs = Math.max(200, Math.min(5000, parseInt(itiInp.value, 10) || 520));
+    }
+    const hcChk = document.getElementById('set-high-contrast');
+    if (hcChk) {
+        state.settings.highContrast = !!hcChk.checked;
+    }
+
     state.settings.crit = parseInt(document.getElementById('set-crit').value) || 90;
     state.settings.consecDays = parseInt(document.getElementById('set-consec-days').value) || 2;
-if (document.getElementById('set-maintenance-days')) {
+    if (document.getElementById('set-maintenance-days')) {
         state.settings.maintenanceDays = Math.max(3, Math.min(90, parseInt(document.getElementById('set-maintenance-days').value) || 14));
     }
     state.settings.strictDay = document.getElementById('set-strict-day').checked;
@@ -12186,7 +13449,7 @@ if (document.getElementById('set-maintenance-days')) {
     };
 
     const colorInp = document.getElementById('set-theme-color');
-    state.settings.themeColor = (colorInp && colorInp.value) ? colorInp.value : '#3B82F6';
+    state.settings.themeColor = (colorInp && colorInp.value) ? colorInp.value : '#1CB0F6';
     state.settings.latency = parseInt(document.getElementById('set-latency').value) || 400;
     state.settings.stages = { c1, c2, c3, c4: true };
     state.settings.useMic = document.getElementById('set-use-mic').checked;
@@ -12231,6 +13494,7 @@ if (document.getElementById('set-maintenance-days')) {
     state.setupDone = true;
     saveState();
     applyTheme();
+    applyAccessibilityPreferences();
     syncDockSafetyLockVisual();
     goSplash();
 }
@@ -12502,79 +13766,6 @@ function ensureDetailedReinforcementControlsInSidebar() {
         `;
         section3.appendChild(extraDiv);
     }
-}
-
-function initPrintStudioCascades() {
-    ensureDetailedReinforcementControlsInSidebar();
-    const catSel = document.getElementById('pk-cat-select');
-    if (!catSel) return;
-    if (!Array.from(catSel.options).some(o => o.value === 'PALAVRARIO')) {
-        const palOpt = document.createElement('option');
-        palOpt.value = 'PALAVRARIO';
-        palOpt.innerText = 'Palavrário';
-        const sylOpt = Array.from(catSel.options).find(o => o.value === 'SILABARIO');
-        if (sylOpt && sylOpt.nextSibling) {
-            catSel.insertBefore(palOpt, sylOpt.nextSibling);
-        } else {
-            catSel.appendChild(palOpt);
-        }
-    }
-    if (!catSel.value) catSel.value = 'N1';
-    onPrintStudioCategoryChange();
-}
-
-function onPrintStudioCategoryChange() {
-    const catSel = document.getElementById('pk-cat-select');
-    const modSel = document.getElementById('pk-mod-select');
-    if (!catSel || !modSel) return;
-
-    const cat = catSel.value;
-    modSel.innerHTML = '';
-    let options = [];
-    const allEidos = getEffectiveEidosModules();
-
-    if (['N1', 'N2', 'N3', 'N4', 'N5'].includes(cat)) {
-        options = allEidos.filter(m => m.level === cat && m.engine !== 'REWARD_PORTAL').map(m => ({
-            id: m.id,
-            label: `${m.code} — ${m.title}`
-        }));
-    } else if (cat === 'SILABARIO') {
-        options = getEffectiveSyllabaryOrder().map(s => ({
-            id: s,
-            label: ['VOGAIS', 'ENCONTROS'].includes(s) ? s : `Família ${s} (${getSyllableSetLabel(s).split('•')[0].trim()})`
-        }));
-    } else if (cat === 'PALAVRARIO') {
-        options = getEffectivePalavrarioDrawers().map(d => ({
-            id: d.id,
-            label: `${d.code} — ${d.title}`
-        }));
-    } else if (cat === 'EXTRAS') {
-        options = [
-            ...allEidos.filter(m => m.level === 'EXTRAS').map(m => ({ id: m.id, label: `${m.code} — ${m.title}` })),
-            ...extraModules.map(e => ({ id: e, label: e === 'PALAVRAS' ? 'Palavras Livres' : e }))
-        ];
-    } else if (cat === 'PERSONALIZADOS') {
-        options = (state.customModules || []).map(cm => ({
-            id: cm.id,
-            label: cm.title
-        }));
-    }
-
-    if (options.length === 0) {
-        const opt = document.createElement('option');
-        opt.value = '';
-        opt.innerText = 'Nenhuma tarefa nesta categoria';
-        modSel.appendChild(opt);
-    } else {
-        options.forEach(o => {
-            const opt = document.createElement('option');
-            opt.value = o.id;
-            opt.innerText = o.label;
-            modSel.appendChild(opt);
-        });
-    }
-
-    onPrintStudioModuleChange();
 }
 
 function onPrintStudioModuleChange() {
