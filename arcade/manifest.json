@@ -70,5 +70,14 @@
     "cost": 5,
     "durationSec": 60,
     "entry": "arcade/engenhoca/index.html"
-  }
+  },
+  {
+    "id": "girafa",
+    "title": "Girafa A–Z",
+    "desc": "Monte o quebra-cabeça alfabético da girafa de A a Z.",
+    "entry": "arcade/girafa/index.html",
+    "cost": 2,
+    "durationSec": 90
+}
+
 ]
