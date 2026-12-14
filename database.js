@@ -131,7 +131,7 @@ function getInitialUnlockedByRoute(entryRoute = 'FONICA') {
 }
 
 /* ============================================================================
-   2. ÁUDIOS FONÊMICOS, PONTE PHONEME_TO_AUDIO_KEY E RESOLVEDOR SILÁBICO
+   2. ÁUDIOS FONÊMICOS, LISTA COMPLETA DE SÍLABAS (.OGG) E RESOLVEDOR SEM 404
    ============================================================================ */
 const FONEMAS_AUDIO_MAP = {
     'A': { '1': 'v-a-1.ogg', '2': 'v-a-2.ogg' },
@@ -196,14 +196,113 @@ const PHONEME_TO_AUDIO_KEY = {
     'ɾ':  { key: 'R', varIdx: '2' }
 };
 
-const SILABAS_AUDIO_EXCEPTIONS = {
-    'quo': 'quo.ogg',
-    'ao': 'ao.ogg',
-    'ai': 'ai.ogg',
-    'ui': 'ui.ogg',
-    'au': 'au.ogg',
-    'ou': 'ou.ogg'
-};
+const SYLLABLES_AUDIO_LIST = [
+    // Vogais e encontros iniciais (23)
+    "a-1", "a-3", "e-1", "e-2", "e-3", "i", "i-3", "o-1", "o-2", "o-3", "u", "u-3",
+    "ai", "ui", "au", "ou", "ao", "ei-1", "ei-2", "oi-1", "oi-2", "eu-1", "eu-2",
+    // CV (110)
+    "ba", "be-1", "be-2", "bi", "bo-1", "bo-2", "bu",
+    "ca", "ce-1", "ce-2", "ci", "co-1", "co-2", "cu",
+    "da", "de-1", "de-2", "di", "do-1", "do-2", "du",
+    "fa", "fe-1", "fe-2", "fi", "fo-1", "fo-2", "fu",
+    "ga", "ge-1", "ge-2", "gi", "go-1", "go-2", "gu",
+    "ja", "je-1", "je-2", "ji", "jo-1", "jo-2", "ju",
+    "la", "le-1", "le-2", "li", "lo-1", "lo-2", "lu",
+    "ma", "me-1", "me-2", "mi", "mo-1", "mo-2", "mu",
+    "na", "ne-1", "ne-2", "ni", "no-1", "no-2", "nu",
+    "pa", "pe-1", "pe-2", "pi", "po-1", "po-2", "pu",
+    "qua", "que-1", "que-2", "qui", "quo-2",
+    "ra", "re-1", "re-2", "ri", "ro-1", "ro-2", "ru",
+    "sa", "se-1", "se-2", "si", "so-1", "so-2", "su",
+    "ta", "te-1", "te-2", "ti", "to-1", "to-2", "tu",
+    "va", "ve-1", "ve-2", "vi", "vo-1", "vo-2", "vu",
+    "xa", "xe-1", "xe-2", "xi", "xo-1", "xo-2", "xu",
+    "za", "ze-1", "ze-2", "zi", "zo-1", "zo-2", "zu",
+    // CVC em R (79)
+    "ar", "ur",
+    "tar", "ter-1", "ter-2", "tir", "tor-1", "tor-2", "tur",
+    "mar", "mer-1", "mer-2", "mir", "mor-1", "mor-2", "mur",
+    "bar", "ber-1", "ber-2", "bir", "bor-1", "bor-2", "bur",
+    "par", "per-1", "per-2", "pir", "por-1", "por-2", "pur",
+    "rar", "rer-1", "rer-2", "rir", "ror-1", "ror-2", "rur",
+    "far", "fer-1", "fer-2", "fir", "for-1", "for-2", "fur",
+    "car", "cer-1", "cer-2", "cir", "cor-1", "cor-2", "cur",
+    "gar", "ger-1", "ger-2", "gir", "gor-1", "gor-2", "gur",
+    "dar", "der-1", "der-2", "dir", "dor-1", "dor-2", "dur",
+    "sar", "ser-1", "ser-2", "sir", "sor-1", "sor-2", "sur",
+    "jar", "jer-1", "jer-2", "jir", "jor-1", "jor-2", "jur",
+    "lar", "ler-1", "ler-2", "lir", "lor-1", "lor-2", "lur",
+    // CVC em L (78)
+    "al",
+    "tal", "tel-1", "tel-2", "til", "tol-1", "tol-2", "tul",
+    "mal", "mel-1", "mel-2", "mil", "mol-1", "mol-2", "mul",
+    "bal", "bel-1", "bel-2", "bil", "bol-1", "bol-2", "bul",
+    "pal", "pel-1", "pel-2", "pil", "pol-1", "pol-2", "pul",
+    "ral", "rel-1", "rel-2", "ril", "rol-1", "rol-2", "rul",
+    "fal", "fel-1", "fel-2", "fil", "fol-1", "fol-2", "ful",
+    "cal", "cel-1", "cel-2", "cil", "col-1", "col-2", "cul",
+    "gal", "gel-1", "gel-2", "gil", "gol-1", "gol-2", "gul",
+    "dal", "del-1", "del-2", "dil", "dol-1", "dol-2", "dul",
+    "sal", "sel-1", "sel-2", "sil", "sol-1", "sol-2", "sul",
+    "jal", "jel-1", "jel-2", "jil", "jol-1", "jol-2", "jul",
+    "lal", "lel-1", "lel-2", "lil", "lol-1", "lol-2", "lul",
+    // CVC Nasal (60)
+    "tan", "ten", "tin", "ton", "tun",
+    "ban", "ben", "bin", "bon", "bun",
+    "pan", "pen", "pin", "pon", "pun",
+    "man", "men", "min", "mon", "mun",
+    "lan", "len", "lin", "lon", "lun",
+    "fan", "fen", "fin", "fon", "fun",
+    "dan", "den", "din", "don", "dun",
+    "nan", "nen", "nin", "non", "nun",
+    "can", "cen", "cin", "con", "cun",
+    "gan", "gen", "gin", "gon", "gun",
+    "van", "ven", "vin", "von", "vun",
+    "ran", "ren", "rin", "ron", "run",
+    "jan", "jen", "jin", "jon", "jun",
+    "san", "sen", "sin", "son", "sun",
+    // CVC em S (88)
+    "es-1", "es-2", "os-1", "os-2",
+    "tas", "tes-1", "tes-2", "tis", "tos-1", "tos-2", "tus",
+    "bas", "bes-1", "bes-2", "bis", "bos-1", "bos-2", "bus",
+    "pas", "pes-1", "pes-2", "pis", "pos-1", "pos-2", "pus",
+    "mas", "mes-1", "mes-2", "mis", "mos-1", "mos-2", "mus",
+    "las", "les-1", "les-2", "lis", "los-1", "los-2", "lus",
+    "fas", "fes-1", "fes-2", "fis", "fos-1", "fos-2", "fus",
+    "das", "des-1", "des-2", "dis", "dos-1", "dos-2", "dus",
+    "nas", "nes-1", "nes-2", "nis", "nos-1", "nos-2", "nus",
+    "cas", "ces-1", "ces-2", "cis", "cos-1", "cos-2", "cus",
+    "gas", "ges-1", "ges-2", "gis", "gos-1", "gos-2", "gus",
+    "vas", "ves-1", "ves-2", "vis", "vos-1", "vos-2", "vus",
+    "ras", "res-1", "res-2", "ris", "ros-1", "ros-2", "rus",
+    "jas", "jes-1", "jes-2", "jis", "jos-1", "jos-2", "jus",
+    "sas", "ses-1", "ses-2", "sis", "sos-1", "sos-2", "sus",
+    // CCV (84)
+    "bra", "bre-1", "bre-2", "bri", "bro-1", "bro-2", "bru",
+    "cra", "cre-1", "cre-2", "cri", "cro-1", "cro-2", "cru",
+    "dra", "dre-1", "dre-2", "dri", "dro-1", "dro-2", "dru",
+    "fra", "fre-1", "fre-2", "fri", "fro-1", "fro-2", "fru",
+    "gra", "gre-1", "gre-2", "gri", "gro-1", "gro-2", "gru",
+    "pra", "pre-1", "pre-2", "pri", "pro-1", "pro-2", "pru",
+    "tra", "tre-1", "tre-2", "tri", "tro-1", "tro-2", "tru",
+    "vra", "vre-1", "vre-2", "vri", "vro-1", "vro-2", "vru",
+    "bla", "ble-1", "ble-2", "bli", "blo-1", "blo-2", "blu",
+    "cla", "cle-1", "cle-2", "cli", "clo-1", "clo-2", "clu",
+    "fla", "fle-1", "fle-2", "fli", "flo-1", "flo-2", "flu",
+    "gla", "gle-1", "gle-2", "gli", "glo-1", "glo-2", "glu",
+    "pla", "ple-1", "ple-2", "pli", "plo-1", "plo-2", "plu",
+    "tla", "tle-1", "tle-2", "tli", "tlo-1", "tlo-2", "tlu",
+    // CCVC finais (21)
+    "bras", "pras", "tras", "fran", "plan", "tren", "flor",
+    "cron", "blon", "plas", "trin", "tron", "prin", "brin",
+    "bran", "blin", "cris", "cros", "gran", "fron", "dren",
+    // Dígrafos + GU finais (25)
+    "cha", "che-1", "che-2", "chi", "cho-1", "cho-2", "chu",
+    "lha", "lhe-1", "lhe-2", "lhi", "lho-1", "lho-2", "lhu",
+    "nha", "nhe-1", "nhe-2", "nhi", "nho-1", "nho-2", "nhu",
+    "gue-1", "gue-2", "gui", "guar"
+];
+const SYLLABLES_AUDIO_SET = new Set(SYLLABLES_AUDIO_LIST);
 
 function resolveSyllableAudioPath(rawSyllable, timbreHint = '1') {
     const raw = String(rawSyllable || '').trim();
@@ -222,31 +321,24 @@ function resolveSyllableAudioPath(rawSyllable, timbreHint = '1') {
 
     if (!slug) return null;
 
-    if (SILABAS_AUDIO_EXCEPTIONS[slug]) {
-        return `assets/audio/silabas/${SILABAS_AUDIO_EXCEPTIONS[slug]}`;
+    // Converte nasal final em 'm' para 'n' (ex.: tam -> tan), exceto se o slug exato já existir no Set
+    if (!SYLLABLES_AUDIO_SET.has(slug) && /[aeiou]m$/.test(slug)) {
+        slug = slug.replace(/m$/, 'n');
     }
 
-    if (/^[aeiou]$/.test(slug)) {
-        if (slug === 'e' || slug === 'o') {
-            return `assets/audio/silabas/${slug}-${effHint}.ogg`;
-        }
-        return `assets/audio/silabas/${slug}-${effHint === '3' ? '3' : '1'}.ogg`;
+    if (SYLLABLES_AUDIO_SET.has(`${slug}-${effHint}`)) {
+        return `assets/audio/silabas/${slug}-${effHint}.ogg`;
     }
-
-    if (slug === 'ei' || slug === 'oi' || slug === 'eu') {
-        return `assets/audio/silabas/${slug}-${effHint === '2' ? '2' : '1'}.ogg`;
+    if (SYLLABLES_AUDIO_SET.has(slug)) {
+        return `assets/audio/silabas/${slug}.ogg`;
     }
-
-    if (/[aeiou][mn]$/.test(slug)) {
-        const nasalSlug = slug.replace(/m$/, 'n');
-        return `assets/audio/silabas/${nasalSlug}.ogg`;
+    if (SYLLABLES_AUDIO_SET.has(`${slug}-1`)) {
+        return `assets/audio/silabas/${slug}-1.ogg`;
     }
-
-    if (/[eo][rls]?$/.test(slug)) {
-        return `assets/audio/silabas/${slug}-${effHint === '2' ? '2' : '1'}.ogg`;
+    if (SYLLABLES_AUDIO_SET.has(`${slug}-2`)) {
+        return `assets/audio/silabas/${slug}-2.ogg`;
     }
-
-    return `assets/audio/silabas/${slug}.ogg`;
+    return null;
 }
 
 const phoneticsMap = {
@@ -276,6 +368,7 @@ const preReqTerms = {
     'SILABA': ['SILABA', 'SILABAS'],
     'PALAVRA': ['PALAVRA', 'PALAVRAS']
 };
+
 
 /* ============================================================================
    3. CLASSIFICADOR, TRANSCRITOR FONÊMICO E EXTRATOR DE GRAFEMAS (ELKONIN)
