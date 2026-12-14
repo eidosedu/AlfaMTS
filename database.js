@@ -1996,14 +1996,14 @@ function buildContextSentenceForWord(rawWord) {
 }
 
 /* ============================================================================
-   13. ECONOMIA DE FICHAS (CRF -> FR -> VR) E MANIFESTO PADRÃO DO ARCADE
+   13. ECONOMIA DE FICHAS (PADRÃO BLOCK), ARCADE E MANIFESTO OFFLINE COMPLETO
    ============================================================================ */
 const DEFAULT_TOKEN_STATE = {
     balance: 0,
     totalEarned: 0,
     rules: {
         enabled: true,
-        schedule: 'AUTO',
+        schedule: 'BLOCK',
         frRatio: 3,
         vrRange: [2, 4],
         pointsPerMasteryBlock: 2,
@@ -2027,3 +2027,87 @@ const DEFAULT_ARCADE_MANIFEST = [
     { id: 'cidadepixel', title: 'Cidade Pixel', desc: 'Construa e expanda sua cidade em blocos.', entry: 'arcade/cidadepixel/index.html', cost: 3, durationSec: 60 },
     { id: 'engenhoca', title: 'Engenhoca', desc: 'Monte máquinas de reação em cadeia e crie projetos na oficina.', entry: 'arcade/engenhoca/index.html', cost: 3, durationSec: 60 }
 ];
+
+/* MANIFESTO COMPLETO PARA PRÉ-CARREGAMENTO OFFLINE NA SPLASH SCREEN */
+function getFullOfflineAssetsManifest() {
+    const core = [
+        './',
+        './index.html',
+        './style.css',
+        './animations.css',
+        './avatar/avatar-studio.css',
+        './database.js',
+        './animations.js',
+        './avatar/avatar-parts.js',
+        './avatar/avatar-studio.js',
+        './auth.js',
+        './sync.js',
+        './app.js',
+        './manifest.json',
+        './assets/fontes/MamaeQueNosFaz.ttf'
+    ];
+
+    const silabas = SYLLABLES_AUDIO_LIST.map(name => `./assets/audio/silabas/${name}.ogg`);
+
+    const fonemasSet = new Set();
+    Object.values(FONEMAS_AUDIO_MAP).forEach(entry => {
+        if (typeof entry === 'string') fonemasSet.add(`./assets/audio/fonemas/${entry}`);
+        else if (entry && typeof entry === 'object') {
+            Object.values(entry).forEach(f => fonemasSet.add(`./assets/audio/fonemas/${f}`));
+        }
+    });
+    const fonemas = Array.from(fonemasSet);
+
+    const bocasSet = new Set();
+    PHONOLOGICAL_ALPHABET_MODULES.forEach(pm => {
+        if (!pm || pm.isCheckpoint || !pm.letter) return;
+        const k = String(pm.letter).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const v = String(pm.varIdx || '1').trim().toLowerCase();
+        bocasSet.add(`./assets/img/bocas/b-${k}-${v}.webp`);
+    });
+    const bocas = Array.from(bocasSet);
+
+    const uiAssets = [
+        './assets/icons/coin.webp',
+        './assets/icons/role-analista.webp',
+        './assets/icons/role-aplicador.webp',
+        './assets/icons/home-iniciar.webp',
+        './assets/icons/home-telemetria.webp',
+        './assets/icons/home-complementos.webp',
+        './assets/icons/home-configuracoes.webp',
+        './assets/icons/comp-oficina.webp',
+        './assets/icons/comp-fichas.webp',
+        './assets/icons/comp-arcade.webp',
+        './assets/icons/comp-impressao.webp',
+        './assets/icons/comp-manuais.webp',
+        './assets/img/bg/bg-game-default.webp',
+        './assets/img/bg/bg-game-n1.webp',
+        './assets/img/bg/bg-game-fonologico.webp',
+        './assets/img/bg/bg-game-silabario.webp',
+        './assets/img/bg/bg-game-palavrario.webp',
+        './assets/img/bg/bg-game-n5.webp',
+        './assets/img/bg/bg-game-personalizados.webp',
+        './assets/img/cards/pivo-revisao.webp'
+    ];
+
+    const palavrasSet = new Set();
+    Object.values(WORD_BANK).forEach(e => {
+        if (e && e.img) palavrasSet.add(e.img.startsWith('./') ? e.img : `./${e.img}`);
+    });
+    if (typeof DEFAULT_REPO_WORDS_CATALOG !== 'undefined' && Array.isArray(DEFAULT_REPO_WORDS_CATALOG)) {
+        DEFAULT_REPO_WORDS_CATALOG.forEach(slug => palavrasSet.add(`./assets/img/palavras/${slug}.webp`));
+    }
+    const palavras = Array.from(palavrasSet);
+
+    return {
+        groups: [
+            { label: 'Preparando base do aplicativo...', urls: core },
+            { label: 'Preparando áudios dos fonemas...', urls: fonemas },
+            { label: 'Preparando áudios das sílabas...', urls: silabas },
+            { label: 'Salvando bocas articulatórias...', urls: bocas },
+            { label: 'Salvando ícones e cenários...', urls: uiAssets },
+            { label: 'Guardando figuras offline...', urls: palavras }
+        ],
+        all: [...new Set([...core, ...fonemas, ...silabas, ...bocas, ...uiAssets, ...palavras])]
+    };
+}
