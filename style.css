@@ -5195,3 +5195,42 @@ body.high-contrast-mode .model-card.feedback-error {
     line-height: 1.35;
     cursor: pointer;
 }
+
+/* ============================================================================
+   14.1 HOTFIX v4.0.1 — TELA DE ACESSO GOOGLE/OFFLINE CENTRALIZADA COM FUNDO AZUL
+   ============================================================================ */
+#screen-cloud-access {
+    background: var(--sky-grad);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+#screen-cloud-access.active {
+    display: flex;
+}
+
+#screen-cloud-access .gatekeeper-box {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.cloud-google-btn:disabled {
+    opacity: 0.72;
+    cursor: wait;
+}
+
+.cloud-local-btn {
+    background: rgba(15, 23, 42, 0.22);
+    color: #FFFFFF;
+    border: 2px solid rgba(255, 255, 255, 0.65);
+    border-bottom: 4px solid rgba(15, 23, 42, 0.28);
+}
