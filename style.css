@@ -5003,3 +5003,195 @@ body.high-contrast-mode .model-card.feedback-error {
     .fluency-kpi-strip { grid-template-columns: repeat(2, 1fr); }
     .fluency-passage-text { font-size: 1.25rem; }
 }
+
+/* ============================================================================
+   14. SUPER PATCH v4.0.0 — PRÉ-CACHE SPLASH, ACESSO GOOGLE/OFFLINE, SYNC E LGPD
+   ============================================================================ */
+.splash-precache-box {
+    width: min(320px, 82vw);
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.splash-precache-meta {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.splash-precache-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    overflow: hidden;
+    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.18);
+}
+
+/* Sem transition CSS rígida: interpolação livre para animations.js */
+.splash-precache-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: #FFFFFF;
+}
+
+.splash-precache-box.precache-complete .splash-precache-fill {
+    background: #A7F3D0;
+}
+
+.splash-skip-btn {
+    margin-top: 4px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 6px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.splash-skip-btn:active {
+    transform: scale(0.96);
+}
+
+/* Tela de Acesso Limpa (2 Opções) */
+.cloud-access-actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.cloud-google-btn,
+.cloud-local-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 15px 18px;
+    border-radius: 16px;
+    font-size: 0.96rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform 0.08s ease;
+}
+
+.cloud-google-btn {
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 2px solid #E2E8F0;
+    border-bottom: 4px solid #CBD5E1;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+}
+
+.cloud-local-btn {
+    background: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    border: 2px solid rgba(255, 255, 255, 0.48);
+    border-bottom: 4px solid rgba(15, 23, 42, 0.18);
+}
+
+.cloud-google-btn:active,
+.cloud-local-btn:active {
+    transform: translateY(2px);
+}
+
+/* Pílula de Status de Sincronização (Gatekeeper & Home do Analista) */
+.gatekeeper-cloud-bar {
+    position: absolute;
+    top: 16px;
+    right: 18px;
+    z-index: 5;
+}
+
+.cloud-sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.92);
+    color: #0F172A;
+    font-size: 0.78rem;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.cloud-sync-pill.readonly-pill {
+    cursor: default;
+    opacity: 0.92;
+}
+
+.cloud-sync-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #94A3B8;
+    flex-shrink: 0;
+}
+
+.cloud-sync-pill.sync-ok .cloud-sync-dot {
+    background: #10B981;
+}
+
+.cloud-sync-pill.sync-pending .cloud-sync-dot {
+    background: #F59E0B;
+}
+
+.cloud-sync-pill.sync-working .cloud-sync-dot {
+    background: #0EA5E9;
+    animation: syncPulseDot 0.9s infinite ease-in-out;
+}
+
+.cloud-sync-pill.sync-offline .cloud-sync-dot {
+    background: #64748B;
+}
+
+@keyframes syncPulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.45; }
+}
+
+/* Badges e Consentimento LGPD */
+.lgpd-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #065F46;
+    font-size: 0.7rem;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+}
+
+.lgpd-consent-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1.5px solid var(--border);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-light);
+    line-height: 1.35;
+    cursor: pointer;
+}
