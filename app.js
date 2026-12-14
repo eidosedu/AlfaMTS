@@ -2102,10 +2102,6 @@ function dismissSplashScreen() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(dismissSplashScreen, 900);
-});
-setTimeout(dismissSplashScreen, 3000);
 
 document.addEventListener('keydown', (e) => {
     if (document.getElementById('alfa-avatar-studio-overlay')) return;
@@ -14988,18 +14984,32 @@ function openCloudAccessScreen() {
 }
 window.openCloudAccessScreen = openCloudAccessScreen;
 
-async function handleCloudGoogleSignInClick() {
+
+async function handleCloudGoogleSignInClick(includeSheetsScope = false) {
     playSound('click');
     if (!window.AlfaAuth) return;
     if (!window.AlfaAuth.isCloudConfigured()) {
-        customAlert('Configuração Pendente', 'Informe a URL e a chave do Supabase nas Configurações antes de conectar com o Google.');
+        customAlert('Configuração Pendente', 'O serviço de sincronização em nuvem não está disponível no momento.');
         return;
     }
-    const res = await window.AlfaAuth.signInWithGooglePKCE();
+
+    const googleBtn = document.querySelector('#screen-cloud-access .cloud-google-btn');
+    const prevHTML = googleBtn ? googleBtn.innerHTML : '';
+    if (googleBtn) {
+        googleBtn.disabled = true;
+        googleBtn.innerHTML = `<span>Conectando ao Google...</span>`;
+    }
+
+    const res = await window.AlfaAuth.signInWithGooglePKCE({ includeSheetsScope });
     if (res && !res.ok) {
+        if (googleBtn) {
+            googleBtn.disabled = false;
+            googleBtn.innerHTML = prevHTML;
+        }
         customAlert('Login Google', 'Não foi possível iniciar a autenticação com o Google.');
     }
 }
+
 
 function enterLocalOfflineMode() {
     playSound('click');
@@ -15267,19 +15277,12 @@ handleAddStudentFromModal = function () {
             const elAutoProbe = document.getElementById('set-auto-entry-probe');
             if (elAutoProbe) elAutoProbe.checked = state.settings.autoEntryProbe !== false;
 
-            const cfg = (window.AlfaAuth && window.AlfaAuth.getCloudConfig) ? window.AlfaAuth.getCloudConfig() : { supabaseUrl: '', supabaseAnonKey: '' };
-            const urlInp = document.getElementById('set-cloud-supabase-url');
-            const keyInp = document.getElementById('set-cloud-supabase-key');
-            if (urlInp) urlInp.value = cfg.supabaseUrl || '';
-            if (keyInp) keyInp.value = cfg.supabaseAnonKey || '';
-
             const user = (window.AlfaAuth && window.AlfaAuth.getCurrentCloudUser) ? window.AlfaAuth.getCurrentCloudUser() : null;
             const stLbl = document.getElementById('set-cloud-status-label');
             const emLbl = document.getElementById('set-cloud-email-label');
-            if (stLbl) stLbl.innerText = user ? 'Conectado à Nuvem (OAuth 2.0)' : 'Modo Offline Local';
+            if (stLbl) stLbl.innerText = user ? 'Conectado à Nuvem' : 'Modo Offline Local';
             if (emLbl) emLbl.innerText = user ? (user.email || user.id) : 'Nenhuma conta Google conectada';
 
-            // Nunca exibir o objeto/hash de PIN nos campos de senha
             const elAnalystPin = document.getElementById('set-analyst-pin');
             const elApplicatorPin = document.getElementById('set-applicator-pin');
             const elSecEnable = document.getElementById('set-sec-enable');
@@ -15329,21 +15332,13 @@ handleAddStudentFromModal = function () {
                 finalApplicatorPin = typedApplicator ? await window.AlfaAuth.hashPin(typedApplicator) : (prevApplicatorHash || '');
             }
 
-            // Salva configuração Supabase e autoEntryProbe antes do fluxo padrão
-            const urlInp = document.getElementById('set-cloud-supabase-url');
-            const keyInp = document.getElementById('set-cloud-supabase-key');
-            if (window.AlfaAuth && urlInp && keyInp) {
-                window.AlfaAuth.saveCloudConfig(urlInp.value, keyInp.value);
-            }
             const elAutoProbe = document.getElementById('set-auto-entry-probe');
             if (elAutoProbe) state.settings.autoEntryProbe = !!elAutoProbe.checked;
 
-            // Preenche temporariamente para não falhar na validação síncrona original de PIN vazio
             if (isSecChecked && !typedAnalyst && elAnalystPin && prevAnalystHash) elAnalystPin.value = '__KEEP__';
             origSaveSettings();
             if (elAnalystPin && elAnalystPin.value === '__KEEP__') elAnalystPin.value = '';
 
-            // Grava os hashes PBKDF2 finais (nunca texto puro)
             const lockExit = document.getElementById('set-kiosk-exit') ? document.getElementById('set-kiosk-exit').checked : false;
             state.settings.security = {
                 enabled: !!(finalAnalystPin || finalApplicatorPin),
@@ -15372,6 +15367,7 @@ handleAddStudentFromModal = function () {
         saveSettings._v40Patched = true;
     }
 })();
+
 
 /* ----------------------------------------------------------------------------
    20.6 BOOT UNIFICADO v4.0.0 (MIGRAÇÃO PIN -> OAUTH CALLBACK -> PRÉ-CACHE)
