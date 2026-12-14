@@ -549,3 +549,38 @@
         animateTitleSwap
     };
 })();
+/* ============================================================================
+   HOOKS DE ANIMAÇÃO DO PRÉ-CACHE OFFLINE NA SPLASH SCREEN (v4.0.0)
+   ============================================================================ */
+(function attachPrecacheSplashAnimations() {
+    if (!window.AlfaAnimations) window.AlfaAnimations = {};
+
+    if (typeof window.AlfaAnimations.updatePrecacheProgress !== 'function') {
+        window.AlfaAnimations.updatePrecacheProgress = function (percent, statusLabel) {
+            const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+            const fillEl = document.getElementById('splash-precache-fill');
+            const pctEl = document.getElementById('splash-precache-pct');
+            const lblEl = document.getElementById('splash-precache-label');
+
+            if (fillEl) {
+                fillEl.style.transition = 'width 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+                fillEl.style.width = `${pct}%`;
+            }
+            if (pctEl) pctEl.innerText = `${pct}%`;
+            if (lblEl && statusLabel) lblEl.innerText = statusLabel;
+        };
+    }
+
+    if (typeof window.AlfaAnimations.completePrecacheSplash !== 'function') {
+        window.AlfaAnimations.completePrecacheSplash = function (onFinishCallback) {
+            window.AlfaAnimations.updatePrecacheProgress(100, 'Recursos offline prontos!');
+            const box = document.getElementById('splash-precache-box');
+            if (box) {
+                box.classList.add('precache-complete');
+            }
+            setTimeout(() => {
+                if (typeof onFinishCallback === 'function') onFinishCallback();
+            }, 350);
+        };
+    }
+})();
