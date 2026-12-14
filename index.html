@@ -57,11 +57,13 @@
     <script src="animations.js" defer></script>
     <script src="avatar/avatar-parts.js" defer></script>
     <script src="avatar/avatar-studio.js" defer></script>
+    <script src="auth.js" defer></script>
+    <script src="sync.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body>
 
-<!-- ECRÃ DE ABERTURA / SPLASH OFICIAL -->
+<!-- ECRÃ DE ABERTURA / SPLASH OFICIAL + BARRA DE PRÉ-CACHE OFFLINE -->
 <div id="splash-screen">
     <div class="splash-content">
         <div class="logo-box">
@@ -73,6 +75,17 @@
             </svg>
         </div>
         <div class="brand-name">AlfaMTS</div>
+
+        <div id="splash-precache-box" class="splash-precache-box" style="display:none;">
+            <div class="splash-precache-meta">
+                <span id="splash-precache-label">Preparando recursos offline...</span>
+                <strong id="splash-precache-pct">0%</strong>
+            </div>
+            <div id="splash-precache-track" class="splash-precache-track">
+                <div id="splash-precache-fill" class="splash-precache-fill"></div>
+            </div>
+            <button type="button" id="btn-splash-skip" class="splash-skip-btn" onclick="skipOfflinePrecache()">Pular</button>
+        </div>
     </div>
 </div>
 
@@ -82,8 +95,48 @@
     <span id="header-timer-text">30:00</span>
 </div>
 
+<!-- ================= TELA DE ACESSO INICIAL (2 OPÇÕES LIMPAS) ================= -->
+<div id="screen-cloud-access" class="screen">
+    <div class="gatekeeper-box" style="max-width:460px;">
+        <div class="home-logo-box logo-white-3d" style="width:130px; margin-bottom:14px;">
+            <svg viewBox="0 0 2423 1691" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" overflow="hidden">
+                <g transform="translate(-1139, 2344)">
+                    <path d="M1908.56-2343.89C1924.54-2343.63 1940.51-2342.91 1956.45-2341.82 2028.4-2336.93 2097.62-2318.69 2163.84-2291.57 2201.99-2275.95 2239.34-2259.09 2274.93-2239.04 2291.97-2229.44 2292.1-2225.99 2275.33-2214.89 2232.26-2186.41 2191.45-2155.38 2151.11-2123.8 2106.2-2090.44 2065.95-2055.69 2025.37-2021.28 2003.99-2003.15 1982.54-1985.05 1961.95-1966.18 1951.2-1956.34 1940.58-1959.48 1928.77-1962.75 1850.77-1984.4 1774.31-1980.06 1703.21-1943.63 1615.78-1898.82 1560.06-1830.49 1543.22-1739.35 1529.99-1667.68 1540.73-1597.97 1575.74-1532.03 1579.49-1524.98 1582.92-1517.75 1587.25-1511.01 1592.71-1502.54 1592.69-1495.18 1587.03-1486.35 1545.97-1422.37 1532.32-1352.35 1539.98-1279.67 1545.81-1224.3 1569.27-1173.98 1607.34-1129.61 1646.61-1083.85 1695.77-1051.76 1756.34-1033.87 1812.05-1017.42 1868.39-1017.85 1923.11-1034.08 1944.89-1040.54 1955.38-1032.44 1967.65-1021.86 2006.29-988.565 2043.79-954.136 2083.12-921.544 2117.34-893.186 2153.9-867.191 2188.59-839.291 2220.34-813.752 2255.92-792.813 2289-767.775 2286.28-756.247 2273.8-754.343 2265.22-749.911 2191.26-711.706 2113.35-682.508 2030.12-665.679 1960.14-651.529 1889.55-652.051 1818.78-657.733 1742.38-663.868 1670.11-684.005 1601.09-714.062 1536.79-742.067 1478.39-777.831 1425.53-821.896 1388.18-853.035 1354.14-886.516 1324.86-923.857 1265.6-999.455 1219.76-1081.01 1189.63-1170.46 1169.89-1229.07 1157.28-1288.72 1147.21-1348.85 1137.87-1404.65 1139.89-1461.3 1139.08-1517.73 1137.94-1598.04 1148.76-1677.08 1168.03-1754.96 1193.15-1856.43 1234.5-1952.51 1298.52-2039.09 1369.96-2135.71 1459.65-2214.33 1574.28-2268.48 1635.21-2297.26 1698.81-2317.55 1765.28-2331.45 1812.6-2341.35 1860.62-2344.67 1908.56-2343.89Z" fill="#FFFFFF" fill-rule="evenodd" />
+                    <path d="M2784.33-2342.71C2835.11-2344.18 2885.65-2340.07 2936.2-2331.34 3052.28-2311.29 3154.56-2264.93 3245.7-2197.9 3322.14-2141.69 3382.31-2072.36 3431.59-1994.91 3486.78-1908.17 3518.69-1814.11 3540.44-1716.41 3562.26-1618.41 3564.61-1519.27 3560.09-1420.22 3555.2-1312.9 3530.18-1208.61 3487.32-1108.25 3453.22-1028.41 3406.55-954.906 3347.17-888.843 3303.23-839.954 3251.69-798.309 3193.58-762.675 3118.38-716.561 3036.52-686.087 2949.42-667.039 2917.63-660.086 2884.72-656.154 2851.51-654.054 2818.22-651.95 2785.47-653.387 2752.49-654.963 2680.53-660.005 2614.66-675.51 2550.45-698.255 2447.83-734.602 2360.91-793.869 2274.7-854.167 2219.84-892.541 2167.88-934.091 2116.26-976.11 2047.81-1031.83 1983.12-1091 1919.24-1150.87 1867.87-1199.01 1818.22-1248.81 1770.23-1299.78 1714.42-1359.05 1661.16-1420.33 1612.48-1484.78 1607.09-1491.92 1602.81-1498.63 1609.2-1507.58 1648.03-1561.97 1692.24-1611.3 1758.89-1639.04 1843.11-1674.08 1924.98-1668.01 2004.9-1626.65 2044.45-1606.18 2073.8-1575.79 2104.12-1545.94 2150.41-1500.38 2197.31-1455.31 2244.77-1410.76 2288.94-1369.29 2332.91-1327.54 2379.25-1288.15 2442.33-1234.52 2506.75-1182.18 2575.98-1134.97 2613.99-1109.05 2652.88-1084.51 2694.22-1063.35 2760.54-1029.42 2831.29-1015.01 2907.06-1025.8 3001.13-1039.19 3068.42-1087.81 3115.97-1160.99 3152.02-1216.48 3167.15-1277.39 3160.34-1341.19 3154.97-1391.56 3141.49-1440.79 3112.48-1485.2 3103.59-1498.81 3099.55-1499.55 3089.73-1486.75 3063.19-1452.17 3035.49-1418.4 3007.19-1385 2975.05-1347.07 2940.99-1310.64 2906.7-1274.34 2858.48-1223.3 2807.72-1174.5 2755.75-1126.67 2746.02-1117.72 2738.33-1116.55 2725.9-1122.11 2669.45-1147.34 2620.41-1182.47 2571.68-1217.8 2515.32-1258.66 2462.16-1303.02 2409.15-1347.46 2403.8-1351.95 2401.64-1356.59 2406.54-1362.45 2410.34-1367 2413.6-1372.01 2417.91-1376.11 2453.53-1410.04 2489.28-1443.84 2525.1-1477.6 2544.41-1495.8 2545.49-1496.5 2527.21-1515.72 2492.72-1552 2456.42-1586.8 2419.13-1620.72 2399.88-1638.23 2401.23-1638.24 2420.54-1655.51 2463.85-1694.26 2510.57-1729.33 2557.35-1764.34 2609.94-1803.69 2664.76-1840.29 2722.44-1873.24 2732.65-1879.08 2741.2-1880.59 2751.25-1871.42 2815.97-1812.36 2877.35-1750.61 2936.99-1687.19 2985.03-1636.11 3030.5-1583.37 3074.36-1529.36 3079.8-1522.66 3084.3-1515.3 3090.07-1508.87 3099.21-1498.7 3107.46-1498.85 3114.01-1510.54 3139.63-1556.31 3159.06-1603.86 3161.2-1656.1 3163.52-1712.69 3156.26-1767.68 3127.53-1818.7 3092.96-1880.09 3043.34-1927.93 2972.59-1954.81 2895.25-1984.2 2818.02-1981.7 2741.89-1950.43 2659.26-1916.48 2587.72-1867.29 2517.98-1815.27 2454.63-1768.02 2393.53-1718.71 2334.62-1666.83 2293.04-1630.22 2255.04-1590.51 2213.01-1554.35 2202.12-1544.98 2195.56-1544.07 2185.22-1554.25 2157.6-1581.44 2129.68-1608.42 2100.78-1634.47 2056.39-1674.48 2004.08-1702.63 1942.97-1715.3 1896.81-1724.88 1850.32-1724.39 1804.19-1713.64 1801.6-1713.04 1798.83-1711.36 1794.96-1714.19 1806.96-1735.64 1827.3-1751.22 1844.21-1769.06 1870.37-1796.67 1897.09-1823.97 1925.58-1849.54 1976.02-1894.8 2024.46-1941.95 2078.45-1983.9 2106.28-2005.52 2132.6-2028.76 2159.63-2051.24 2215.77-2097.94 2274.34-2141.93 2336.05-2182.34 2388.06-2216.39 2440.02-2250.41 2498.24-2275.69 2573.11-2308.2 2651.02-2330.79 2733.46-2339.35 2750.45-2341.11 2767.4-2342.22 2784.33-2342.71Z" fill="#FFFFFF" fill-rule="evenodd" />
+                </g>
+            </svg>
+        </div>
+        <h1 class="hero-sky-title">AlfaMTS</h1>
+        <p class="gatekeeper-subtitle">Sincronize na nuvem ou use 100% offline</p>
+
+        <div class="cloud-access-actions">
+            <button type="button" class="cloud-google-btn" onclick="handleCloudGoogleSignInClick()">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3a7.17 7.17 0 0 1-10.67-3.77H1.4v3.09A12 12 0 0 0 12 24Z"/>
+                    <path fill="#FBBC05" d="M5.39 14.32A7.22 7.22 0 0 1 5 12c0-.81.14-1.59.39-2.32V6.59H1.4A12 12 0 0 0 0 12c0 1.94.46 3.77 1.4 5.41l3.99-3.09Z"/>
+                    <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.4 6.59l3.99 3.09A7.16 7.16 0 0 1 12 4.77Z"/>
+                </svg>
+                <span>Continuar com Google</span>
+            </button>
+
+            <button type="button" class="cloud-local-btn" onclick="enterLocalOfflineMode()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <span>Usar Apenas Localmente (Offline)</span>
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- ================= TELA DE SELEÇÃO DE PERFIS (GATEKEEPER) ================= -->
 <div id="screen-gatekeeper" class="screen">
+    <div class="gatekeeper-cloud-bar">
+        <button type="button" class="cloud-sync-pill sync-offline" onclick="handleCloudSyncPillClick()" title="Status da Nuvem">
+            <span class="cloud-sync-dot"></span>
+            <span class="cloud-sync-label">Offline Local</span>
+        </button>
+    </div>
+
     <div class="gatekeeper-box">
         <div class="home-logo-box logo-white-3d" style="width:135px; margin-bottom:14px;">
             <svg viewBox="0 0 2423 1691" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" overflow="hidden">
@@ -129,9 +182,15 @@
 <!-- ================= TELA HOME DO ANALISTA ================= -->
 <div id="screen-splash" class="screen">
     <div class="analyst-top-bar">
-        <button type="button" class="icon-circle-btn" onclick="openGatekeeper()" title="Trocar Perfil">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-        </button>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <button type="button" class="icon-circle-btn" onclick="openGatekeeper()" title="Trocar Perfil">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" class="cloud-sync-pill sync-offline" onclick="handleCloudSyncPillClick()" title="Conta Google e Sincronização">
+                <span class="cloud-sync-dot"></span>
+                <span class="cloud-sync-label">Offline Local</span>
+            </button>
+        </div>
 
         <div style="display:flex; align-items:center; gap:10px;">
             <button type="button" class="student-switcher-pill" id="analyst-home-switcher" onclick="openStudentSwitcherModal()" title="Trocar Aluno">
@@ -318,7 +377,7 @@
                     <span class="ui-icon-fallback" style="display:none;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9A2 2 0 0 0 13 8h-2a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4h-2a2 2 0 0 1-1.8-1"/><path d="M12 6v2m0 8v2"/></svg></span>
                 </div>
                 <h3>Economia de Fichas</h3>
-                <p>Gerencie saldo, esquema CRF → FR → VR, bônus e prêmios da loja.</p>
+                <p>Gerencie saldo, esquema de reforçamento, bônus e prêmios da loja.</p>
             </div>
 
             <div class="complement-hub-card" onclick="switchComplementsSection('ARCADE')">
@@ -357,7 +416,11 @@
                         <h3 style="font-size:1.1rem; font-weight:900; color:var(--text);">Criar ou Editar Tarefa</h3>
                         <p style="font-size:0.84rem; color:var(--text-light); font-weight:600;">Salva no Eixo 6 (Oficina & Livres) do aluno ativo. Para separar sílabas manualmente, use hífen.</p>
                     </div>
-                    <div style="display:flex; gap:8px;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn-action btn-cancel" onclick="openGoogleSheetsImportModal('STUDIO')">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                            Importar Sheets
+                        </button>
                         <button type="button" class="btn-action btn-cancel" onclick="openComplementsMediaBankModal()">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                             Subir Imagens
@@ -454,14 +517,14 @@
                 <div class="compact-param-row">
                     <div class="param-label-group"><span>Esquema de Reforçamento</span></div>
                     <select id="tok-rule-schedule" class="compact-select" onchange="saveTokenRulesFromUI(); syncTokenScheduleUI()">
-                        <option value="AUTO" selected>Automático (CRF → FR → VR)</option>
-                        <option value="BLOCK">Apenas ao Concluir Bloco</option>
+                        <option value="BLOCK" selected>Apenas ao Concluir Bloco</option>
+                        <option value="AUTO">Automático (CRF → FR → VR)</option>
                         <option value="CRF">Fixo: Contínuo 1:1 (CRF)</option>
                         <option value="FR">Fixo: Razão Fixa (FR)</option>
                         <option value="VR">Fixo: Razão Variável (VR 2–4)</option>
                     </select>
                 </div>
-                <div class="compact-param-row" id="tok-rule-fr-row">
+                <div class="compact-param-row" id="tok-rule-fr-row" style="display:none;">
                     <div class="param-label-group"><span>Razão Fixa FR (acertos independentes)</span></div>
                     <input type="number" id="tok-rule-fr-ratio" class="compact-input-num" min="2" max="10" value="3" onchange="saveTokenRulesFromUI()">
                 </div>
@@ -673,7 +736,6 @@
         </div>
     </div>
 </div>
-
 <!-- ================= TELA DE CONFIGURAÇÕES GLOBAIS ================= -->
 <div id="screen-settings" class="screen">
     <div class="settings-header">
@@ -756,8 +818,12 @@
                 </div>
             </div>
 
+            <div class="input-group" style="display: flex; align-items: center; gap: 12px; background: #F5F3FF; padding: 14px; border-radius: 14px; border: 1px solid #DDD6FE;">
+                <input type="checkbox" id="set-auto-entry-probe" checked style="width:22px; height:22px;">
+                <label for="set-auto-entry-probe" style="margin:0; color:#5B21B6; cursor:pointer;">Pré-Teste Automático — Avalia domínio prévio antes do treino em módulos novos</label>
+            </div>
             <div class="input-group" style="display: flex; align-items: center; gap: 12px; background: #ECFDF5; padding: 14px; border-radius: 14px; border: 1px solid #A7F3D0;">
-                <input type="checkbox" id="set-warmup-enable" checked style="width:22px; height:22px;">
+                <input type="checkbox" id="set-warmup-enable" style="width:22px; height:22px;">
                 <label for="set-warmup-enable" style="margin:0; color:#065F46; cursor:pointer;">Aquecimento Pré-Bloco — 3 tentativas rápidas de manutenção antes do módulo</label>
             </div>
             <div class="input-group" style="display: flex; align-items: center; gap: 12px; background: #F8FAFC; padding: 14px; border-radius: 14px; border: 1px solid var(--border);">
@@ -806,7 +872,7 @@
             </label>
         </div>
 
-        <!-- CARD 3: CONTROLE MOTOR, IMPULSIVIDADE E ATALHOS DE FLUÊNCIA -->
+        <!-- CARD 3: CONTROLE MOTOR E IMPULSIVIDADE -->
         <div class="settings-card">
             <div class="settings-card-title">Controle Motor e Impulsividade</div>
 
@@ -913,22 +979,64 @@
             </div>
         </div>
 
-        <!-- CARD 6: SEGURANÇA E TIMER -->
+        <!-- CARD 6: CONTA GOOGLE, NUVEM & LGPD -->
+        <div class="settings-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                <div class="settings-card-title" style="margin:0;">Conta Google, Nuvem & LGPD</div>
+                <span class="lgpd-badge">LGPD Art. 6º e 14</span>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:#F8FAFC; border:1.5px solid var(--border); border-radius:14px; padding:12px 14px; margin-bottom:14px;">
+                <div>
+                    <strong id="set-cloud-status-label" style="display:block; font-size:0.92rem; color:var(--text);">Modo Offline Local</strong>
+                    <span id="set-cloud-email-label" style="font-size:0.78rem; font-weight:700; color:var(--text-light);">Nenhuma conta Google conectada</span>
+                </div>
+                <button type="button" class="btn-action" style="padding:9px 14px; font-size:0.84rem;" onclick="openCloudAccountModal()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+                    Gerenciar Conta
+                </button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:14px;">
+                <div class="input-group" style="margin-bottom:0;">
+                    <label>Supabase Project URL:</label>
+                    <input type="text" id="set-cloud-supabase-url" placeholder="https://seu-projeto.supabase.co">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label>Supabase Publishable / Anon Key:</label>
+                    <input type="password" id="set-cloud-supabase-key" placeholder="sb_publishable_...">
+                </div>
+            </div>
+
+            <div class="settings-sublabel">Direitos do Titular — Aluno Ativo</div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="handleExportPortabilityClick()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Exportar Portabilidade (.json)
+                </button>
+                <button type="button" class="btn-action" style="flex:1; background:var(--danger); border-bottom-color:var(--danger-dark);" onclick="requestDefinitiveStudentDeletion()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    Excluir Perfil Definitivamente
+                </button>
+            </div>
+        </div>
+
+        <!-- CARD 7: SEGURANÇA E TIMER -->
         <div class="settings-card">
             <div class="settings-card-title">Segurança e Timer de Sessão</div>
             <div class="input-group" style="display: flex; align-items: center; gap: 12px;">
                 <input type="checkbox" id="set-sec-enable" style="width:22px; height:22px;" onchange="togglePasswordField()">
-                <label style="margin:0;">Ativar Senha Numérica</label>
+                <label style="margin:0;">Ativar Senha Numérica (Hash PBKDF2/SHA-256)</label>
             </div>
 
             <div id="pin-group" style="display:none; background:#F8FAFC; border:1px solid var(--border); padding:16px; border-radius:14px; margin-top:10px;">
                 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
                     <div class="input-group" style="margin-bottom:0;">
                         <label>PIN do Analista:</label>
-                        <input type="password" id="set-analyst-pin" inputmode="numeric" pattern="[0-9]*" placeholder="****">
+                        <input type="password" id="set-analyst-pin" inputmode="numeric" pattern="[0-9]*" placeholder="Manter ou novo PIN">
                     </div>
                     <div class="input-group" style="margin-bottom:0;">
-                        <label>PIN do Aplicador:</label>
+                        <label>PIN do Aplicador (Sessão Delegada):</label>
                         <input type="password" id="set-applicator-pin" inputmode="numeric" pattern="[0-9]*" placeholder="Opcional">
                     </div>
                 </div>
@@ -948,7 +1056,7 @@
             </div>
         </div>
 
-        <!-- CARD 7: SISTEMA, ATUALIZAÇÃO PWA E MEMÓRIA LOCAL -->
+        <!-- CARD 8: SISTEMA, ATUALIZAÇÃO PWA E MEMÓRIA LOCAL -->
         <div class="settings-card">
             <div class="settings-card-title">Sistema e Memória Local</div>
             <div style="display:flex; gap:12px; flex-wrap:wrap;">
@@ -996,9 +1104,7 @@
                 </div>
             </div>
 
-            <!-- ALERTA DE MUDANÇA NAS CONDIÇÕES DE APLICAÇÃO (adaptationsSnapshot) -->
             <div id="tel-adaptations-alert" class="tel-adaptations-alert" style="display:none;"></div>
-
             <div id="tel-dtt-table-wrap" class="tel-dtt-card"></div>
 
             <div class="chart-box">
@@ -1009,7 +1115,6 @@
                 <canvas id="aba-progress-chart" height="170" style="width:100%; display:block;"></canvas>
             </div>
 
-            <!-- GRÁFICO COMPARATIVO: COMPREENSÃO ORAL VS. LEITORA (E5_7) -->
             <div class="chart-box" id="tel-comp-compare-card" style="display:none; margin-top:14px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
                     <strong style="font-size:0.95rem; color:var(--text);">Compreensão Oral (Modo A) vs. Leitora (Modo B)</strong>
@@ -1089,7 +1194,7 @@
         <div class="comparisons-area" id="comparisons-area"></div>
     </div>
 
-    <!-- BOTTOM SHEET HORIZONTAL DE MEDIAÇÃO ABA (COM INV E INTELIGIBILIDADE APRAXIA) -->
+    <!-- BOTTOM SHEET HORIZONTAL DE MEDIAÇÃO ABA -->
     <div class="aba-mediation-dock aba-bottom-sheet collapsed" id="aba-dock" style="display:none;" role="region" aria-label="Painel de Mediação ABA">
         <button type="button" id="aba-dock-handle" class="aba-sheet-handle" aria-expanded="false" title="Abrir Mediação">
             <span class="aba-handle-pill"></span>
@@ -1192,6 +1297,70 @@
 
 <!-- ================= MODAIS DO SISTEMA ================= -->
 
+<!-- MODAL: GESTÃO DE CONTA GOOGLE & SINCRONIZAÇÃO (#modal-cloud-account) -->
+<div id="modal-cloud-account" class="modal-overlay" data-backdrop-close="true" style="z-index: 410;">
+    <div class="modal-content" style="max-width: 440px; text-align: left; padding: 24px;">
+        <div class="modal-clean-header">
+            <h2 class="modal-title" style="margin:0; font-size:1.28rem;">Conta Google & Nuvem</h2>
+            <button type="button" class="icon-circle-btn" onclick="closeModals()" title="Fechar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div style="background:#F8FAFC; border:1.5px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px;">
+            <span style="font-size:0.74rem; font-weight:900; color:var(--text-light); text-transform:uppercase;">Conta Conectada</span>
+            <strong id="cloud-account-email" style="display:block; font-size:0.98rem; color:var(--text); margin-top:3px; word-break:break-all;">Modo Offline Local</strong>
+            <div style="margin-top:8px; font-size:0.8rem; font-weight:800; color:var(--text-light);">
+                Pendências na fila local: <strong id="cloud-account-pending-count" style="color:var(--primary-dark);">0</strong>
+            </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+            <button type="button" id="btn-cloud-sync-now" class="btn-action" style="width:100%;" onclick="handleManualCloudSync()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                Sincronizar Agora
+            </button>
+            <button type="button" id="btn-cloud-switch-google" class="btn-action btn-cancel" style="width:100%;" onclick="handleSwitchGoogleAccount()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                Trocar Conta Google
+            </button>
+            <button type="button" id="btn-cloud-signout" class="btn-action" style="width:100%; background:var(--danger); border-bottom-color:var(--danger-dark);" onclick="handleSignOutCloud()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Sair da Conta (Modo Offline)
+            </button>
+            <button type="button" class="btn-action btn-cancel" style="width:100%;" onclick="closeModals()">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: IMPORTADOR GOOGLE SHEETS (SOMENTE LEITURA) -->
+<div id="modal-sheets-import" class="modal-overlay" data-backdrop-close="true" style="z-index: 415;">
+    <div class="modal-content" style="max-width: 480px; text-align: left; padding: 24px;">
+        <div class="modal-clean-header">
+            <h2 class="modal-title" style="margin:0; font-size:1.25rem;">Importar do Google Sheets</h2>
+            <button type="button" class="icon-circle-btn" onclick="closeModals()" title="Fechar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <p style="font-size:0.84rem; color:var(--text-light); font-weight:600; margin:0 0 12px 0;">
+            Cole o link ou ID de uma planilha da sua conta Google conectada (acesso somente leitura).
+        </p>
+        <div class="input-group" style="margin-bottom:10px;">
+            <label>Link ou ID da Planilha:</label>
+            <input type="text" id="sheets-url-input" placeholder="https://docs.google.com/spreadsheets/d/...">
+        </div>
+        <div class="input-group" style="margin-bottom:10px;">
+            <label>Intervalo (A1):</label>
+            <input type="text" id="sheets-range-input" value="A1:B30">
+        </div>
+        <div id="sheets-import-status" style="font-size:0.82rem; font-weight:800; color:var(--primary-dark); min-height:20px; margin-bottom:12px;"></div>
+        <div style="display:flex; gap:10px;">
+            <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeModals()">Cancelar</button>
+            <button type="button" class="btn-action" style="flex:1.5;" onclick="confirmGoogleSheetsImport()">Importar Estímulos</button>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL: GERENCIADOR DA FILA DO DIA (PEI ATIVO • 3 A 5 ALVOS) -->
 <div id="modal-daily-queue" class="modal-overlay" style="z-index: 375;">
     <div class="modal-content" style="max-width: 560px; text-align: left; padding: 24px;">
@@ -1238,7 +1407,7 @@
     </div>
 </div>
 
-<!-- NOVO MODAL: COMPARADOR IOA (CONCORDÂNCIA ENTRE OBSERVADORES) -->
+<!-- MODAL: COMPARADOR IOA (CONCORDÂNCIA ENTRE OBSERVADORES) -->
 <div id="modal-ioa-comparator" class="modal-overlay" data-backdrop-close="true" style="z-index: 395;">
     <div class="modal-content" style="max-width: 620px; text-align: left; padding: 24px;">
         <div class="modal-clean-header">
@@ -1357,7 +1526,10 @@
         <div id="task-tab-content-stim">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
                 <div class="var-tabs-bar" id="stim-var-tabs" style="margin:0; border:none; padding:0;"></div>
-                <div id="stim-editor-rules" class="meta-chips-box"></div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <div id="stim-editor-rules" class="meta-chips-box"></div>
+                    <button type="button" class="var-tab-btn" style="font-size:0.75rem; padding:5px 10px;" onclick="openGoogleSheetsImportModal('EDITOR')" title="Importar da planilha Google Sheets">Sheets</button>
+                </div>
             </div>
             <div class="stim-editor-list" id="stim-items-list"></div>
             <div id="stim-add-bar" style="display:flex; gap:8px; margin-bottom:14px;">
@@ -1609,19 +1781,22 @@
     </div>
 </div>
 
-<!-- MODAL SWITCHER MULTI-TENANT DE ALUNOS (COM SELETOR OBRIGATÓRIO DE ROTA) -->
+<!-- MODAL SWITCHER MULTI-TENANT DE ALUNOS (COM ROTA + MINIMIZAÇÃO E CONSENTIMENTO LGPD) -->
 <div id="modal-student-switcher" class="modal-overlay" data-backdrop-close="true" style="z-index: 380;">
-    <div class="modal-content" style="max-width: 480px; text-align: left; padding: 24px;">
+    <div class="modal-content" style="max-width: 500px; text-align: left; padding: 24px;">
         <div class="modal-clean-header">
             <h2 class="modal-title" style="margin:0;">Alunos</h2>
             <button type="button" class="icon-circle-btn" onclick="closeModals()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
-        <div id="tenant-students-list" style="display:flex; flex-direction:column; gap:10px; max-height:36vh; overflow-y:auto; margin-bottom:16px; padding-right:4px;"></div>
+        <div id="tenant-students-list" style="display:flex; flex-direction:column; gap:10px; max-height:30vh; overflow-y:auto; margin-bottom:14px; padding-right:4px;"></div>
 
         <div style="border-top:1.5px solid var(--border); padding-top:14px;">
-            <span style="font-size:0.76rem; font-weight:900; color:var(--text-light); text-transform:uppercase; display:block; margin-bottom:8px;">Novo Aluno — Escolha a Rota de Entrada</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <span style="font-size:0.76rem; font-weight:900; color:var(--text-light); text-transform:uppercase;">Novo Aluno — Rota de Entrada</span>
+                <span class="lgpd-badge">LGPD</span>
+            </div>
             <input type="hidden" id="new-tenant-route-input" value="">
             <div class="route-picker-grid">
                 <button type="button" id="new-stu-route-equiv" class="route-picker-btn" onclick="selectNewStudentRoute('EQUIVALENCIA')">
@@ -1633,9 +1808,17 @@
                     <span>Fonemas + Sílabas (G1)</span>
                 </button>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; margin-top:10px;">
-                <input type="text" id="new-tenant-name-input" placeholder="Nome do aluno..." style="flex:1; padding:11px 14px; border:1.5px solid var(--border); border-radius:12px; font-weight:800; font-size:0.95rem; outline:none;" onkeypress="if(event.key==='Enter') handleAddStudentFromModal()">
-                <button type="button" class="btn-action" onclick="handleAddStudentFromModal()">Novo</button>
+            <div style="display:grid; grid-template-columns:1.6fr 0.9fr; gap:8px; align-items:center; margin-top:10px;">
+                <input type="text" id="new-tenant-name-input" maxlength="24" placeholder="Primeiro nome ou código..." style="padding:11px 14px; border:1.5px solid var(--border); border-radius:12px; font-weight:800; font-size:0.92rem; outline:none;" onkeypress="if(event.key==='Enter') handleAddStudentFromModal()">
+                <input type="number" id="new-tenant-birth-year" min="2005" max="2026" placeholder="Ano nasc." style="padding:11px 12px; border:1.5px solid var(--border); border-radius:12px; font-weight:800; font-size:0.9rem; outline:none;">
+            </div>
+            <label class="lgpd-consent-box" for="new-tenant-lgpd-consent">
+                <input type="checkbox" id="new-tenant-lgpd-consent" style="width:18px; height:18px; flex-shrink:0;">
+                <span>Declaro ciência e consentimento do responsável legal para registro e sincronização deste perfil (LGPD Art. 14).</span>
+            </label>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+                <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeModals()">Cancelar</button>
+                <button type="button" class="btn-action" style="flex:1.4;" onclick="handleAddStudentFromModal()">Criar Perfil</button>
             </div>
         </div>
     </div>
@@ -1671,9 +1854,9 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-light)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
                 Dados Estruturados
             </button>
-            <button type="button" id="btn-backup-export-json" class="menu-option-row" onclick="exportStudentProfileJSON()">
+            <button type="button" id="btn-backup-export-json" class="menu-option-row" onclick="handleExportPortabilityClick()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Exportar Backup do Aluno (.json)
+                Portabilidade / Backup (.json)
             </button>
             <button type="button" id="btn-backup-import-json" class="menu-option-row" onclick="triggerImportStudentProfileJSON()">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1831,7 +2014,7 @@
 </div>
 
 <!-- MODAL ALERTA GENÉRICO -->
-<div id="modal-alert" class="modal-overlay" style="z-index: 400;">
+<div id="modal-alert" class="modal-overlay" style="z-index: 460;">
     <div class="modal-content" style="max-width: 480px;">
         <h2 class="modal-title" id="alert-title">Aviso</h2>
         <p class="modal-desc" id="alert-desc" style="color:var(--text);"></p>
