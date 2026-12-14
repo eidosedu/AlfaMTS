@@ -323,7 +323,7 @@
         else sessionStorage.removeItem(SS_LOCAL_MODE);
     }
 
-    async function signInWithGooglePKCE() {
+    async function signInWithGooglePKCE(options = {}) {
         const cfg = getCloudConfig();
         if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
             return { ok: false, reason: 'MISSING_CONFIG' };
@@ -335,7 +335,10 @@
         sessionStorage.setItem(SS_PKCE_VERIFIER, verifier);
 
         const redirectUri = window.location.origin + window.location.pathname;
-        const scopes = 'email profile https://www.googleapis.com/auth/spreadsheets.readonly';
+        const scopes = options.includeSheetsScope
+            ? 'email profile https://www.googleapis.com/auth/spreadsheets.readonly'
+            : 'email profile';
+
         const authUrl = `${cfg.supabaseUrl}/auth/v1/authorize`
             + `?provider=google`
             + `&redirect_to=${encodeURIComponent(redirectUri)}`
@@ -347,6 +350,7 @@
         window.location.assign(authUrl);
         return { ok: true };
     }
+
 
     async function handleOAuthCallbackOnBoot() {
         const params = new URLSearchParams(window.location.search);
