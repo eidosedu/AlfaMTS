@@ -14487,22 +14487,1520 @@ window.handleAndroidBack = function() {
     if (window.AppInventor) window.AppInventor.setWebViewString("VOLTAR_MENU");
 };
 
-window.onload = async function() {
+/* ============================================================================
+   20. SUPER PATCH v4.0.0 — BLOCO A
+   ÁUDIO SILÁBICO ANTI-VAZAMENTO • PRÉ-CACHE SPLASH + SKIP • OAUTH 2 OPÇÕES
+   PIN PBKDF2 ASSÍNCRONO • LGPD + MULTI-CONTA • BOTÃO VERIFICAR ATUALIZAÇÕES
+   ============================================================================ */
+const ALFAMTS_CACHE_VERSION = 'alfamts-offline-v19';
+const activeAudioRegistry = new Set();
+let activeAudioFallbackTimer = null;
+let audioPlaybackSessionToken = 0;
+let precacheAborted = false;
+let isOfflinePrecacheRunning = false;
+
+/* ----------------------------------------------------------------------------
+   20.1 CONTROLADOR GLOBAL DE ÁUDIO ANTI-VAZAMENTO & ÁUDIOS .OGG DE SÍLABAS
+   ---------------------------------------------------------------------------- */
+function stopAllActiveAudios() {
+    audioPlaybackSessionToken++;
+    if (activeAudioFallbackTimer) {
+        clearTimeout(activeAudioFallbackTimer);
+        activeAudioFallbackTimer = null;
+    }
+    if (phonemeDoublePlayTimer) {
+        clearTimeout(phonemeDoublePlayTimer);
+        phonemeDoublePlayTimer = null;
+    }
+    if (typeof stopActivePhonemeSequence === 'function') {
+        stopActivePhonemeSequence();
+    }
+    activeAudioRegistry.forEach(aud => {
+        try {
+            aud.oncanplaythrough = null;
+            aud.onplaying = null;
+            aud.onended = null;
+            aud.onerror = null;
+            aud.pause();
+            aud.currentTime = 0;
+            aud.src = '';
+        } catch (e) {}
+    });
+    activeAudioRegistry.clear();
+    if (activePhonemeAudioObj) {
+        try {
+            activePhonemeAudioObj.pause();
+            activePhonemeAudioObj.currentTime = 0;
+            activePhonemeAudioObj.src = '';
+        } catch (e) {}
+        activePhonemeAudioObj = null;
+    }
+    try {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (e) {}
+}
+
+function playSyllableAudioFile(rawSyllable, timbreHint = '1', onFinished = null) {
+    stopAllActiveAudios();
+    const myToken = audioPlaybackSessionToken;
+    const raw = String(rawSyllable || '').trim();
+    const finishOnce = (() => {
+        let called = false;
+        return () => {
+            if (called || myToken !== audioPlaybackSessionToken) return;
+            called = true;
+            if (typeof onFinished === 'function') onFinished();
+        };
+    })();
+
+    if (!raw) {
+        finishOnce();
+        return;
+    }
+
+    const src = (typeof resolveSyllableAudioPath === 'function')
+        ? resolveSyllableAudioPath(raw, timbreHint)
+        : null;
+
+    if (!src) {
+        speakTTS(raw, true);
+        setTimeout(finishOnce, 450);
+        return;
+    }
+
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.triggerAudioWave === 'function') {
+        window.AlfaAnimations.triggerAudioWave(null, 950);
+    }
+
+    let startedPlaying = false;
+    const aud = new Audio(src);
+    activeAudioRegistry.add(aud);
+
+    const triggerFallback = () => {
+        if (myToken !== audioPlaybackSessionToken || startedPlaying) return;
+        startedPlaying = true;
+        if (activeAudioFallbackTimer) {
+            clearTimeout(activeAudioFallbackTimer);
+            activeAudioFallbackTimer = null;
+        }
+        activeAudioRegistry.delete(aud);
+        try { aud.pause(); aud.src = ''; } catch (e) {}
+        speakTTS(raw, true);
+        setTimeout(finishOnce, 450);
+    };
+
+    const markStarted = () => {
+        if (myToken !== audioPlaybackSessionToken) {
+            try { aud.pause(); aud.src = ''; } catch (e) {}
+            return;
+        }
+        startedPlaying = true;
+        if (activeAudioFallbackTimer) {
+            clearTimeout(activeAudioFallbackTimer);
+            activeAudioFallbackTimer = null;
+        }
+    };
+
+    aud.oncanplaythrough = markStarted;
+    aud.onplaying = markStarted;
+    aud.onended = () => {
+        activeAudioRegistry.delete(aud);
+        finishOnce();
+    };
+    aud.onerror = triggerFallback;
+
+    activeAudioFallbackTimer = setTimeout(triggerFallback, 1400);
+
+    try {
+        const p = aud.play();
+        if (p && typeof p.catch === 'function') {
+            p.catch(() => triggerFallback());
+        }
+    } catch (e) {
+        triggerFallback();
+    }
+}
+
+/* Override seguro de playPhonemeAudioFile com registro global anti-vazamento */
+playPhonemeAudioFile = function (letter, varIdx = '1', playTwice = false) {
+    stopAllActiveAudios();
+    const myToken = audioPlaybackSessionToken;
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.triggerAudioWave === 'function') {
+        window.AlfaAnimations.triggerAudioWave(null, playTwice ? 1800 : 1000);
+    }
+
+    const src = getPhonemeAudioPath(letter, varIdx);
+    const playOnce = (onFinishCallback) => {
+        if (myToken !== audioPlaybackSessionToken) return;
+        let started = false;
+        const aud = new Audio(src);
+        activePhonemeAudioObj = aud;
+        activeAudioRegistry.add(aud);
+
+        const fallback = () => {
+            if (myToken !== audioPlaybackSessionToken || started) return;
+            started = true;
+            activeAudioRegistry.delete(aud);
+            speakTTS(getPhoneticAudioModel(letter), true);
+            if (typeof onFinishCallback === 'function') {
+                setTimeout(() => {
+                    if (myToken === audioPlaybackSessionToken) onFinishCallback();
+                }, 420);
+            }
+        };
+
+        const markOk = () => {
+            if (myToken !== audioPlaybackSessionToken) {
+                try { aud.pause(); aud.src = ''; } catch (e) {}
+                return;
+            }
+            started = true;
+            if (activeAudioFallbackTimer) { clearTimeout(activeAudioFallbackTimer); activeAudioFallbackTimer = null; }
+        };
+
+        aud.oncanplaythrough = markOk;
+        aud.onplaying = markOk;
+        aud.onended = () => {
+            activeAudioRegistry.delete(aud);
+            if (myToken === audioPlaybackSessionToken && typeof onFinishCallback === 'function') {
+                onFinishCallback();
+            }
+        };
+        aud.onerror = fallback;
+        activeAudioFallbackTimer = setTimeout(fallback, 1400);
+
+        try {
+            const pr = aud.play();
+            if (pr && typeof pr.catch === 'function') pr.catch(fallback);
+        } catch (e) {
+            fallback();
+        }
+    };
+
+    if (playTwice) {
+        playOnce(() => {
+            if (myToken !== audioPlaybackSessionToken) return;
+            phonemeDoublePlayTimer = setTimeout(() => {
+                if (myToken === audioPlaybackSessionToken) playOnce(null);
+            }, 600);
+        });
+    } else {
+        playOnce(null);
+    }
+};
+
+/* Interceptador inteligente de speakTTS para sílabas/vogais/encontros + proteção de vazamento */
+(function installV40AudioHooks() {
+    if (typeof speakTTS === 'function' && !speakTTS._v40Hooked) {
+        const origSpeakTTS = speakTTS;
+        speakTTS = function (text, skipSyllableIntercept = false) {
+            const raw = String(text || '').trim();
+            if (!skipSyllableIntercept && raw && !raw.includes(' ') && raw.length <= 5 && session) {
+                const st = session.eidosMod ? session.eidosMod.subType : null;
+                const isSylCtx = (
+                    session.phase === 'VOGAIS' ||
+                    session.phase === 'ENCONTROS' ||
+                    (session.isStructuredSyllabary && session.currentCycle === 1) ||
+                    ['VOWELS_PURE', 'VOCAL_ENCOUNTERS', 'SYL_RECOG_CV', 'SYL_BUILD_SLIDER'].includes(st) ||
+                    (st === 'PHON_MODELING' && session.currentCycle === 5)
+                );
+                if (isSylCtx && typeof resolveSyllableAudioPath === 'function' && resolveSyllableAudioPath(raw)) {
+                    playSyllableAudioFile(raw);
+                    return;
+                }
+            }
+            return origSpeakTTS(text);
+        };
+        speakTTS._v40Hooked = true;
+    }
+
+    if (typeof clearAllTrialTimers === 'function' && !clearAllTrialTimers._v40AudioHooked) {
+        const origClear = clearAllTrialTimers;
+        clearAllTrialTimers = function () {
+            stopAllActiveAudios();
+            origClear();
+        };
+        clearAllTrialTimers._v40AudioHooked = true;
+    }
+
+    if (typeof abortGame === 'function' && !abortGame._v40AudioHooked) {
+        const origAbort = abortGame;
+        abortGame = function () {
+            stopAllActiveAudios();
+            origAbort();
+        };
+        abortGame._v40AudioHooked = true;
+    }
+
+    // Fusão silábica (E2_2, E2_3 e Ciclo 5 do Fonológico): tocar consoante + vogal + sílaba fundida
+    if (typeof bindSyllableFusionSlider === 'function' && !bindSyllableFusionSlider._v40Hooked) {
+        const origBindFusion = bindSyllableFusionSlider;
+        bindSyllableFusionSlider = function (trackId, consId, vowId, fillId, resultId, sylStr) {
+            origBindFusion(trackId, consId, vowId, fillId, resultId, sylStr);
+            const consEl = document.getElementById(consId);
+            const vowEl = document.getElementById(vowId);
+            const cleanSyl = String(sylStr || '').trim().toUpperCase();
+            if (consEl && cleanSyl.length >= 2) {
+                consEl.addEventListener('pointerdown', () => {
+                    if (!blockClicks) playPhonemeAudioFile(cleanSyl.charAt(0), '1', false);
+                });
+            }
+            if (vowEl && cleanSyl.length >= 2) {
+                vowEl.onclick = () => {
+                    if (!blockClicks) playSyllableAudioFile(cleanSyl.slice(1));
+                };
+            }
+        };
+        bindSyllableFusionSlider._v40Hooked = true;
+    }
+})();
+
+/* ----------------------------------------------------------------------------
+   20.2 PRÉ-CARREGADOR OFFLINE NA SPLASH SCREEN + BOTÃO SKIP + ANIMATIONS.JS
+   ---------------------------------------------------------------------------- */
+dismissSplashScreen = function (force = false) {
+    if (isOfflinePrecacheRunning && !force) return;
+    const splash = document.getElementById('splash-screen');
+    if (splash && !splash.classList.contains('fade-out')) {
+        splash.classList.add('fade-out');
+        setTimeout(() => {
+            if (splash && splash.parentNode) splash.remove();
+        }, 450);
+    }
+};
+
+function updatePrecacheProgressUI(percent, statusLabel) {
+    if (window.AlfaAnimations && typeof window.AlfaAnimations.updatePrecacheProgress === 'function') {
+        window.AlfaAnimations.updatePrecacheProgress(percent, statusLabel);
+    } else {
+        const fillEl = document.getElementById('splash-precache-fill');
+        const pctEl = document.getElementById('splash-precache-pct');
+        const lblEl = document.getElementById('splash-precache-label');
+        if (fillEl) fillEl.style.width = `${percent}%`;
+        if (pctEl) pctEl.innerText = `${percent}%`;
+        if (lblEl && statusLabel) lblEl.innerText = statusLabel;
+    }
+}
+
+function skipOfflinePrecache() {
+    precacheAborted = true;
+    isOfflinePrecacheRunning = false;
+    sessionStorage.setItem('alfamts_precache_skipped', '1');
+    const box = document.getElementById('splash-precache-box');
+    if (box) box.style.display = 'none';
+    if (typeof window._v40PendingBootEnter === 'function') {
+        const fn = window._v40PendingBootEnter;
+        window._v40PendingBootEnter = null;
+        fn();
+    } else {
+        dismissSplashScreen(true);
+    }
+}
+
+async function fetchWithTimeout(url, timeoutMs = 5000) {
+    const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const tid = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+        const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+        if (tid) clearTimeout(tid);
+        return res;
+    } catch (e) {
+        if (tid) clearTimeout(tid);
+        return null;
+    }
+}
+
+async function runFullOfflinePrecache(onCompleteCallback) {
+    const hasOAuthCode = new URLSearchParams(window.location.search).has('code');
+    const alreadyDone = localStorage.getItem('alfamts_precache_done_v') === ALFAMTS_CACHE_VERSION;
+    const wasSkipped = sessionStorage.getItem('alfamts_precache_skipped') === '1';
+
+    if (hasOAuthCode || alreadyDone || wasSkipped || !navigator.onLine || !('caches' in window) || typeof getFullOfflineAssetsManifest !== 'function') {
+        setTimeout(() => {
+            if (typeof onCompleteCallback === 'function') onCompleteCallback();
+        }, hasOAuthCode ? 120 : 600);
+        return;
+    }
+
+    const box = document.getElementById('splash-precache-box');
+    if (box) box.style.display = 'flex';
+
+    isOfflinePrecacheRunning = true;
+    precacheAborted = false;
+    window._v40PendingBootEnter = onCompleteCallback;
+
+    try {
+        const manifest = getFullOfflineAssetsManifest();
+        const seen = new Set();
+        const queue = [];
+        (manifest.groups || []).forEach(grp => {
+            (grp.urls || []).forEach(u => {
+                if (!seen.has(u)) {
+                    seen.add(u);
+                    queue.push({ url: u, label: grp.label });
+                }
+            });
+        });
+
+        const total = Math.max(1, queue.length);
+        const cache = await caches.open(ALFAMTS_CACHE_VERSION);
+        const batchSize = 6;
+        let processed = 0;
+
+        updatePrecacheProgressUI(0, queue[0] ? queue[0].label : 'Preparando recursos offline...');
+
+        for (let i = 0; i < queue.length; i += batchSize) {
+            if (precacheAborted) return;
+            const batch = queue.slice(i, i + batchSize);
+            const curLabel = batch[0] ? batch[0].label : 'Preparando recursos offline...';
+
+            await Promise.allSettled(batch.map(async (item) => {
+                if (precacheAborted) return;
+                try {
+                    const existing = await cache.match(item.url, { ignoreSearch: true });
+                    if (!existing) {
+                        const res = await fetchWithTimeout(item.url, 5000);
+                        if (res && res.ok) {
+                            await cache.put(item.url, res.clone());
+                        }
+                    }
+                } catch (e) {}
+            }));
+
+            if (precacheAborted) return;
+            processed = Math.min(total, i + batch.length);
+            const pct = Math.round((processed / total) * 100);
+            updatePrecacheProgressUI(pct, curLabel);
+        }
+
+        if (precacheAborted) return;
+        localStorage.setItem('alfamts_precache_done_v', ALFAMTS_CACHE_VERSION);
+        isOfflinePrecacheRunning = false;
+        window._v40PendingBootEnter = null;
+
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.completePrecacheSplash === 'function') {
+            window.AlfaAnimations.completePrecacheSplash(onCompleteCallback);
+        } else {
+            updatePrecacheProgressUI(100, 'Recursos offline prontos!');
+            setTimeout(() => {
+                if (typeof onCompleteCallback === 'function') onCompleteCallback();
+            }, 350);
+        }
+    } catch (err) {
+        isOfflinePrecacheRunning = false;
+        window._v40PendingBootEnter = null;
+        if (typeof onCompleteCallback === 'function') onCompleteCallback();
+    }
+}
+
+/* ----------------------------------------------------------------------------
+   20.3 BOTÃO "VERIFICAR ATUALIZAÇÕES" SEM PERDA DE DADOS (RELOAD DIRETO)
+   ---------------------------------------------------------------------------- */
+async function checkAppUpdatesWithoutDataLoss() {
+    playSound('click');
+    const btn = document.getElementById('btn-check-pwa-updates');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${UI_SVGS.replay} Atualizando...`;
+    }
+
+    saveState();
+    localStorage.removeItem('alfamts_precache_done_v');
+    sessionStorage.removeItem('alfamts_precache_skipped');
+
+    try {
+        if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
+        }
+        if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(async (r) => {
+                try { await r.update(); } catch (e) {}
+                try { await r.unregister(); } catch (e) {}
+            }));
+        }
+    } catch (e) {}
+
+    window.location.replace(window.location.pathname + '?v=' + Date.now());
+}
+
+/* ----------------------------------------------------------------------------
+   20.4 PADRÕES CLÍNICOS v4.0.0 (warmupEnabled: false & autoEntryProbe: true)
+   ---------------------------------------------------------------------------- */
+(function patchV40ClinicalDefaults() {
+    if (typeof createFreshStudentState === 'function' && !createFreshStudentState._v40Patched) {
+        const origCreate = createFreshStudentState;
+        createFreshStudentState = function (firstName = 'ALUNO', entryRoute = 'FONICA') {
+            const st = origCreate(firstName, entryRoute);
+            st.birthYear = null;
+            st.lgpdConsent = { accepted: false, timestamp: null, policyVersion: '1.0' };
+            st.v4DefaultsMigrated = true;
+            if (st.settings) {
+                st.settings.warmupEnabled = false;
+                st.settings.autoEntryProbe = true;
+            }
+            if (st.tokens && st.tokens.rules) {
+                st.tokens.rules.schedule = 'BLOCK';
+            }
+            return st;
+        };
+        createFreshStudentState._v40Patched = true;
+    }
+
+    if (typeof normalizeStudentState === 'function' && !normalizeStudentState._v40Patched) {
+        const origNorm = normalizeStudentState;
+        normalizeStudentState = function (st) {
+            origNorm(st);
+            if (!st.lgpdConsent || typeof st.lgpdConsent !== 'object') {
+                st.lgpdConsent = { accepted: false, timestamp: null, policyVersion: '1.0' };
+            }
+            if (!st.v4DefaultsMigrated) {
+                st.v4DefaultsMigrated = true;
+                if (st.settings) {
+                    st.settings.warmupEnabled = false;
+                    st.settings.autoEntryProbe = true;
+                }
+                if (st.tokens && st.tokens.rules && st.tokens.rules.schedule === 'AUTO') {
+                    st.tokens.rules.schedule = 'BLOCK';
+                }
+            }
+        };
+        normalizeStudentState._v40Patched = true;
+    }
+
+    if (state) {
+        normalizeStudentState(state);
+        saveState();
+    }
+})();
+
+/* ----------------------------------------------------------------------------
+   20.5 TELA DE ACESSO (2 OPÇÕES LIMPAS), PINS PBKDF2 E LGPD MULTI-CONTA
+   ---------------------------------------------------------------------------- */
+function openCloudAccessScreen() {
+    stopAllActiveAudios();
+    clearAllTrialTimers();
+    hideAllScreens();
+    const scr = document.getElementById('screen-cloud-access');
+    if (scr) scr.classList.add('active');
+    else openGatekeeper();
+}
+window.openCloudAccessScreen = openCloudAccessScreen;
+
+async function handleCloudGoogleSignInClick() {
+    playSound('click');
+    if (!window.AlfaAuth) return;
+    if (!window.AlfaAuth.isCloudConfigured()) {
+        customAlert('Configuração Pendente', 'Informe a URL e a chave do Supabase nas Configurações antes de conectar com o Google.');
+        return;
+    }
+    const res = await window.AlfaAuth.signInWithGooglePKCE();
+    if (res && !res.ok) {
+        customAlert('Login Google', 'Não foi possível iniciar a autenticação com o Google.');
+    }
+}
+
+function enterLocalOfflineMode() {
+    playSound('click');
+    if (window.AlfaAuth) window.AlfaAuth.setLocalModeChosen(true);
+    openGatekeeper();
+}
+
+/* Override assíncrono de PIN (PBKDF2/SHA-256) e Sessão Delegada */
+getEffectiveMasterPin = function () {
+    if (tenantsIndex && window.AlfaAuth && window.AlfaAuth.isPinConfigured(tenantsIndex.analystPin)) {
+        return tenantsIndex.analystPin;
+    }
+    if (state.settings && state.settings.security) {
+        const s = state.settings.security;
+        if (window.AlfaAuth && window.AlfaAuth.isPinConfigured(s.analystPin)) return s.analystPin;
+        if (window.AlfaAuth && window.AlfaAuth.isPinConfigured(s.pin)) return s.pin;
+    }
+    return null;
+};
+
+requireAuth = function (callback) {
+    const masterPin = getEffectiveMasterPin();
+    if (!masterPin || !(window.AlfaAuth && window.AlfaAuth.isPinConfigured(masterPin))) {
+        callback();
+    } else {
+        promptPinWithExpected(masterPin, callback);
+    }
+};
+
+selectRoleProfile = function (role) {
+    playSound('click');
+    const analystPin = getEffectiveMasterPin();
+    const applicatorPin = (tenantsIndex && window.AlfaAuth && window.AlfaAuth.isPinConfigured(tenantsIndex.applicatorPin))
+        ? tenantsIndex.applicatorPin
+        : null;
+
+    if (role === 'ANALYST') {
+        const proceedAnalyst = () => {
+            activeRole = 'ANALYST';
+            syncRoleUIElements();
+            goSplash();
+        };
+        if (analystPin) promptPinWithExpected(analystPin, proceedAnalyst);
+        else proceedAnalyst();
+    } else {
+        const proceedApplicator = () => {
+            activeRole = 'APPLICATOR';
+            isConfigMode = false;
+            isReviewMode = false;
+            syncRoleUIElements();
+            openGrid();
+        };
+        if (applicatorPin) promptPinWithExpected(applicatorPin, proceedApplicator);
+        else proceedApplicator();
+    }
+};
+
+confirmAuth = async function () {
+    const input = document.getElementById('auth-pin-input');
+    const pinToMatch = expectedAuthPin || getEffectiveMasterPin();
+    const ok = (window.AlfaAuth && typeof window.AlfaAuth.verifyPin === 'function')
+        ? await window.AlfaAuth.verifyPin(input.value, pinToMatch)
+        : (input.value === pinToMatch);
+
+    if (ok) {
+        playSound('win');
+        const fn = authCallback;
+        closeAuth();
+        if (typeof fn === 'function') fn();
+    } else {
+        document.getElementById('auth-error').innerText = 'PIN Incorreto.';
+        input.value = '';
+        playSound('click');
+        const box = document.getElementById('auth-content');
+        box.classList.add('shake');
+        setTimeout(() => box.classList.remove('shake'), 400);
+    }
+};
+
+requestAbortGame = function () {
+    const lockExit = (tenantsIndex && tenantsIndex.lockExit) || (state.settings.security.enabled && state.settings.security.lockExit);
+    const activePin = getEffectiveMasterPin() || (tenantsIndex && tenantsIndex.applicatorPin) || null;
+    if (lockExit && activePin && window.AlfaAuth && window.AlfaAuth.isPinConfigured(activePin)) {
+        promptPinWithExpected(activePin, abortGame);
+    } else {
+        abortGame();
+    }
+};
+
+/* Pílula de Nuvem: informativa no Aplicador, abre #modal-cloud-account no Analista */
+(function patchRoleSyncForCloudPill() {
+    if (typeof syncRoleUIElements === 'function' && !syncRoleUIElements._v40Patched) {
+        const origSyncRole = syncRoleUIElements;
+        syncRoleUIElements = function () {
+            origSyncRole();
+            const isApp = (activeRole === 'APPLICATOR');
+            document.querySelectorAll('.cloud-sync-pill').forEach(p => {
+                p.classList.toggle('readonly-pill', isApp);
+            });
+        };
+        syncRoleUIElements._v40Patched = true;
+    }
+})();
+
+/* Isolamento Multi-Conta + Validação LGPD no Switcher de Alunos */
+function getVisibleStudentsForActiveAccount() {
+    if (!tenantsIndex || !Array.isArray(tenantsIndex.students)) return [];
+    const user = (window.AlfaAuth && window.AlfaAuth.getCurrentCloudUser) ? window.AlfaAuth.getCurrentCloudUser() : null;
+    if (!user) return tenantsIndex.students;
+    return tenantsIndex.students.filter(stu => !stu.cloudOwnerId || stu.cloudOwnerId === user.id);
+}
+
+renderStudentSwitcherModalList = function () {
+    const listEl = document.getElementById('tenant-students-list');
+    if (!listEl || !tenantsIndex) return;
+    listEl.innerHTML = '';
+
+    const visibleStudents = getVisibleStudentsForActiveAccount();
+    visibleStudents.forEach(stu => {
+        const isCurrent = (stu.id === tenantsIndex.activeStudentId);
+        let stuAvatar = null;
+        if (isCurrent) {
+            stuAvatar = state.avatar;
+        } else {
+            try {
+                const raw = localStorage.getItem('alfamts_student_' + stu.id);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    stuAvatar = parsed && parsed.avatar ? parsed.avatar : null;
+                }
+            } catch (e) {}
+        }
+
+        const row = document.createElement('div');
+        row.className = `tenant-list-item ${isCurrent ? 'active' : ''}`;
+        row.onclick = () => {
+            playSound('click');
+            switchActiveStudent(stu.id);
+            closeModals();
+        };
+
+        const left = document.createElement('div');
+        left.style.cssText = 'display:flex; align-items:center; gap:10px;';
+
+        const avBox = document.createElement('div');
+        avBox.className = 'tenant-avatar-mini';
+        if (window.AlfaAvatar && typeof window.AlfaAvatar.renderBadge === 'function') {
+            window.AlfaAvatar.renderBadge(avBox, stuAvatar || getDefaultAvatarClone(), 'badge');
+        } else {
+            avBox.innerText = (stu.firstName || 'A').charAt(0);
+        }
+
+        const yearTag = stu.birthYear ? ` • ${stu.birthYear}` : '';
+        const labelWrap = document.createElement('div');
+        labelWrap.style.textAlign = 'left';
+        labelWrap.innerHTML = `
+            <strong style="display:block; font-size:0.98rem; color:var(--text);">${stu.firstName}</strong>
+            <span style="font-size:0.74rem; color:var(--text-light); font-weight:600;">Perfil do Aluno${yearTag}</span>
+        `;
+
+        left.appendChild(avBox);
+        left.appendChild(labelWrap);
+
+        const right = document.createElement('div');
+        right.style.cssText = 'display:flex; align-items:center; gap:8px;';
+        if (isCurrent) right.innerHTML += `<span class="meta-chip" style="background:var(--primary); color:#fff;">Ativo</span>`;
+
+        if (activeRole === 'ANALYST' && visibleStudents.length > 1) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'btn-icon-del';
+            delBtn.title = 'Excluir Definitivamente (LGPD)';
+            delBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+            delBtn.onclick = (e) => {
+                e.stopPropagation();
+                playSound('click');
+                if (typeof requestDefinitiveStudentDeletion === 'function') {
+                    requestDefinitiveStudentDeletion(stu.id);
+                } else {
+                    deleteStudentTenant(stu.id);
+                }
+            };
+            right.appendChild(delBtn);
+        }
+
+        row.appendChild(left);
+        row.appendChild(right);
+        listEl.appendChild(row);
+    });
+
+    const birthInp = document.getElementById('new-tenant-birth-year');
+    const consentChk = document.getElementById('new-tenant-lgpd-consent');
+    if (birthInp) birthInp.value = '';
+    if (consentChk) consentChk.checked = false;
+};
+
+handleAddStudentFromModal = function () {
+    const inp = document.getElementById('new-tenant-name-input');
+    const yearInp = document.getElementById('new-tenant-birth-year');
+    const consentChk = document.getElementById('new-tenant-lgpd-consent');
+    const routeInp = document.getElementById('new-tenant-route-input');
+
+    const chosenRoute = routeInp ? routeInp.value : '';
+    if (chosenRoute !== 'EQUIVALENCIA' && chosenRoute !== 'FONICA') {
+        customAlert('Rota Obrigatória', 'Selecione a Rota de Entrada (Equivalência ou Fônica Sistemática) antes de criar o perfil.');
+        return;
+    }
+
+    const isCloud = !!(window.AlfaAuth && window.AlfaAuth.isAuthenticatedCloud());
+    const lgpdRes = (window.AlfaAuth && typeof window.AlfaAuth.validateStudentLGPDInput === 'function')
+        ? window.AlfaAuth.validateStudentLGPDInput({
+            firstName: inp ? inp.value : '',
+            birthYear: yearInp ? yearInp.value : '',
+            lgpdConsentAccepted: !!(consentChk && consentChk.checked),
+            cloudSyncEnabled: isCloud
+        })
+        : { ok: true, firstName: String(inp ? inp.value : '').trim().split(/\s+/)[0].toUpperCase(), birthYear: null, lgpdConsent: { accepted: false, timestamp: null, policyVersion: '1.0' } };
+
+    if (!lgpdRes.ok) {
+        customAlert('Validação LGPD', lgpdRes.error);
+        return;
+    }
+
+    const user = (window.AlfaAuth && window.AlfaAuth.getCurrentCloudUser) ? window.AlfaAuth.getCurrentCloudUser() : null;
+    const newId = 'stu_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const fresh = createFreshStudentState(lgpdRes.firstName, chosenRoute);
+    fresh.birthYear = lgpdRes.birthYear;
+    fresh.lgpdConsent = lgpdRes.lgpdConsent;
+    fresh.settings.themeColor = state.settings.themeColor || '#1CB0F6';
+
+    tenantsIndex.students.push({
+        id: newId,
+        firstName: lgpdRes.firstName,
+        birthYear: lgpdRes.birthYear,
+        entryRoute: chosenRoute,
+        cloudOwnerId: user ? user.id : null,
+        createdAt: new Date().toLocaleDateString('pt-BR')
+    });
+    localStorage.setItem('alfamts_student_' + newId, JSON.stringify(fresh));
+    switchActiveStudent(newId);
+
+    if (window.AlfaSync && typeof window.AlfaSync.enqueueSyncItem === 'function') {
+        window.AlfaSync.enqueueSyncItem('STUDENT', newId, {
+            first_name: fresh.student,
+            birth_year: fresh.birthYear,
+            entry_route: fresh.entryRoute,
+            lgpd_consent: fresh.lgpdConsent,
+            state_snapshot: fresh
+        });
+    }
+
+    playSound('win');
+    if (inp) inp.value = '';
+    if (yearInp) yearInp.value = '';
+    if (consentChk) consentChk.checked = false;
+    closeModals();
+};
+
+/* Patch de openSettings / saveSettings para Nuvem, Auto Pré-Teste e PINs em Hash */
+(function patchSettingsForV40() {
+    if (typeof openSettings === 'function' && !openSettings._v40Patched) {
+        const origOpenSettings = openSettings;
+        openSettings = function () {
+            origOpenSettings();
+            const elAutoProbe = document.getElementById('set-auto-entry-probe');
+            if (elAutoProbe) elAutoProbe.checked = state.settings.autoEntryProbe !== false;
+
+            const cfg = (window.AlfaAuth && window.AlfaAuth.getCloudConfig) ? window.AlfaAuth.getCloudConfig() : { supabaseUrl: '', supabaseAnonKey: '' };
+            const urlInp = document.getElementById('set-cloud-supabase-url');
+            const keyInp = document.getElementById('set-cloud-supabase-key');
+            if (urlInp) urlInp.value = cfg.supabaseUrl || '';
+            if (keyInp) keyInp.value = cfg.supabaseAnonKey || '';
+
+            const user = (window.AlfaAuth && window.AlfaAuth.getCurrentCloudUser) ? window.AlfaAuth.getCurrentCloudUser() : null;
+            const stLbl = document.getElementById('set-cloud-status-label');
+            const emLbl = document.getElementById('set-cloud-email-label');
+            if (stLbl) stLbl.innerText = user ? 'Conectado à Nuvem (OAuth 2.0)' : 'Modo Offline Local';
+            if (emLbl) emLbl.innerText = user ? (user.email || user.id) : 'Nenhuma conta Google conectada';
+
+            // Nunca exibir o objeto/hash de PIN nos campos de senha
+            const elAnalystPin = document.getElementById('set-analyst-pin');
+            const elApplicatorPin = document.getElementById('set-applicator-pin');
+            const elSecEnable = document.getElementById('set-sec-enable');
+            const hasAnalyst = !!(window.AlfaAuth && window.AlfaAuth.isPinConfigured(tenantsIndex && tenantsIndex.analystPin));
+            const hasApplicator = !!(window.AlfaAuth && window.AlfaAuth.isPinConfigured(tenantsIndex && tenantsIndex.applicatorPin));
+            if (elAnalystPin) {
+                elAnalystPin.value = '';
+                elAnalystPin.placeholder = hasAnalyst ? 'Configurado (digite para alterar)' : '****';
+            }
+            if (elApplicatorPin) {
+                elApplicatorPin.value = '';
+                elApplicatorPin.placeholder = hasApplicator ? 'Configurado (digite para alterar)' : 'Opcional';
+            }
+            if (elSecEnable) elSecEnable.checked = (hasAnalyst || hasApplicator);
+            togglePasswordField();
+        };
+        openSettings._v40Patched = true;
+    }
+
+    if (typeof saveSettings === 'function' && !saveSettings._v40Patched) {
+        const origSaveSettings = saveSettings;
+        saveSettings = async function () {
+            const elAnalystPin = document.getElementById('set-analyst-pin');
+            const elApplicatorPin = document.getElementById('set-applicator-pin');
+            const elSecEnable = document.getElementById('set-sec-enable');
+            const isSecChecked = !!(elSecEnable && elSecEnable.checked);
+
+            const prevAnalystHash = (tenantsIndex && window.AlfaAuth && window.AlfaAuth.isPinConfigured(tenantsIndex.analystPin))
+                ? tenantsIndex.analystPin
+                : null;
+            const prevApplicatorHash = (tenantsIndex && window.AlfaAuth && window.AlfaAuth.isPinConfigured(tenantsIndex.applicatorPin))
+                ? tenantsIndex.applicatorPin
+                : null;
+
+            const typedAnalyst = elAnalystPin ? elAnalystPin.value.trim() : '';
+            const typedApplicator = elApplicatorPin ? elApplicatorPin.value.trim() : '';
+
+            let finalAnalystPin = '';
+            let finalApplicatorPin = '';
+
+            if (isSecChecked) {
+                if (!typedAnalyst && !prevAnalystHash && !typedApplicator && !prevApplicatorHash) {
+                    customAlert('PIN Obrigatório', 'Informe o código PIN do Analista para ativar a proteção por senha.');
+                    return;
+                }
+                finalAnalystPin = typedAnalyst ? await window.AlfaAuth.hashPin(typedAnalyst) : (prevAnalystHash || '');
+                finalApplicatorPin = typedApplicator ? await window.AlfaAuth.hashPin(typedApplicator) : (prevApplicatorHash || '');
+            }
+
+            // Salva configuração Supabase e autoEntryProbe antes do fluxo padrão
+            const urlInp = document.getElementById('set-cloud-supabase-url');
+            const keyInp = document.getElementById('set-cloud-supabase-key');
+            if (window.AlfaAuth && urlInp && keyInp) {
+                window.AlfaAuth.saveCloudConfig(urlInp.value, keyInp.value);
+            }
+            const elAutoProbe = document.getElementById('set-auto-entry-probe');
+            if (elAutoProbe) state.settings.autoEntryProbe = !!elAutoProbe.checked;
+
+            // Preenche temporariamente para não falhar na validação síncrona original de PIN vazio
+            if (isSecChecked && !typedAnalyst && elAnalystPin && prevAnalystHash) elAnalystPin.value = '__KEEP__';
+            origSaveSettings();
+            if (elAnalystPin && elAnalystPin.value === '__KEEP__') elAnalystPin.value = '';
+
+            // Grava os hashes PBKDF2 finais (nunca texto puro)
+            const lockExit = document.getElementById('set-kiosk-exit') ? document.getElementById('set-kiosk-exit').checked : false;
+            state.settings.security = {
+                enabled: !!(finalAnalystPin || finalApplicatorPin),
+                pin: finalAnalystPin,
+                analystPin: finalAnalystPin,
+                applicatorPin: finalApplicatorPin,
+                lockExit
+            };
+            if (tenantsIndex) {
+                tenantsIndex.analystPin = finalAnalystPin;
+                tenantsIndex.applicatorPin = finalApplicatorPin;
+                tenantsIndex.lockExit = lockExit;
+            }
+            saveState();
+
+            if (window.AlfaSync && typeof window.AlfaSync.enqueueSyncItem === 'function' && tenantsIndex && tenantsIndex.activeStudentId) {
+                window.AlfaSync.enqueueSyncItem('STUDENT', tenantsIndex.activeStudentId, {
+                    first_name: state.student,
+                    birth_year: state.birthYear || null,
+                    entry_route: state.entryRoute || 'FONICA',
+                    lgpd_consent: state.lgpdConsent || { accepted: false, timestamp: null, policyVersion: '1.0' },
+                    state_snapshot: state
+                });
+            }
+        };
+        saveSettings._v40Patched = true;
+    }
+})();
+
+/* ----------------------------------------------------------------------------
+   20.6 BOOT UNIFICADO v4.0.0 (MIGRAÇÃO PIN -> OAUTH CALLBACK -> PRÉ-CACHE)
+   ---------------------------------------------------------------------------- */
+window.onload = async function () {
     setupBackdropClosing();
     setupDockSafetyLock();
+
+    if (window.AlfaAuth && typeof window.AlfaAuth.migrateLegacyPinsToHash === 'function') {
+        const migrated = await window.AlfaAuth.migrateLegacyPinsToHash(tenantsIndex, state);
+        if (migrated) saveState();
+    }
+
     await loadAllCustomImagesIntoCache();
     await loadRepoWordsCatalog();
     await loadArcadeManifest();
     applyTheme();
+    applyAccessibilityPreferences();
+
     if (state.settings.timer && state.settings.timer.enabled && !state.session.expired && state.session.endTime) {
         if (!timerInterval) timerInterval = setInterval(checkTimer, 1000);
         checkTimer();
     }
     updateLobbyButton();
-    const gk = document.getElementById('screen-gatekeeper');
-    if (gk) {
-        openGatekeeper();
+
+    const oauthRes = (window.AlfaAuth && typeof window.AlfaAuth.handleOAuthCallbackOnBoot === 'function')
+        ? await window.AlfaAuth.handleOAuthCallbackOnBoot()
+        : { handled: false, ok: true };
+
+    const enterAppAfterSplash = async () => {
+        dismissSplashScreen(true);
+
+        if (window.AlfaSync && typeof window.AlfaSync.updateSyncStatusUI === 'function') {
+            await window.AlfaSync.updateSyncStatusUI();
+        }
+
+        const isCloud = !!(window.AlfaAuth && window.AlfaAuth.isAuthenticatedCloud());
+        const isLocal = !!(window.AlfaAuth && window.AlfaAuth.isLocalModeChosen());
+
+        if (isCloud) {
+            openGatekeeper();
+            if (navigator.onLine && window.AlfaSync && typeof window.AlfaSync.flushSyncQueue === 'function') {
+                window.AlfaSync.flushSyncQueue({ silent: true });
+            }
+        } else if (isLocal) {
+            openGatekeeper();
+        } else {
+            openCloudAccessScreen();
+        }
+
+        if (oauthRes && oauthRes.handled && !oauthRes.ok && oauthRes.error) {
+            setTimeout(() => customAlert('Autenticação Google', oauthRes.error), 250);
+        }
+    };
+
+    runFullOfflinePrecache(enterAppAfterSplash);
+};
+
+/* ============================================================================
+   21. SUPER PATCH v4.0.0 — BLOCO B (FINAL)
+   E4_1..E4_6 NO PALAVRARIO_ENGINE • DOMÍNIO PRÉVIO • REPETIR • SYNC HOOKS
+   GESTÃO CONTA GOOGLE (#modal-cloud-account) • GOOGLE SHEETS • DIREITOS LGPD
+   ============================================================================ */
+const ORTHO_PALAVRARIO_IDS = ['E4_1', 'E4_2', 'E4_3', 'E4_4', 'E4_5', 'E4_6'];
+let lastFinishedSessionMeta = null;
+let sheetsImportTargetMode = 'STUDIO'; // 'STUDIO' | 'EDITOR'
+
+function isPalavrarioEngineModule(modId) {
+    const id = String(modId || '');
+    if (id.startsWith('PAL_') || ORTHO_PALAVRARIO_IDS.includes(id)) return true;
+    const eMod = getEffectiveEidosModules().find(m => m.id === id);
+    return !!(eMod && eMod.engine === 'PALAVRARIO_ENGINE');
+}
+
+/* ----------------------------------------------------------------------------
+   21.1 MIGRAÇÃO DE E4_1..E4_6 PARA PALAVRARIO_ENGINE (CICLO COMPLETO)
+   ---------------------------------------------------------------------------- */
+(function patchPalavrarioEngineForOrthoModules() {
+    if (typeof getDefaultStagesForModule === 'function' && !getDefaultStagesForModule._v40Patched) {
+        const origDefStages = getDefaultStagesForModule;
+        getDefaultStagesForModule = function (modId) {
+            if (isPalavrarioEngineModule(modId)) {
+                return { c1: true, c2: true, c3: true, c4: false, c5: false, c6: false };
+            }
+            return origDefStages(modId);
+        };
+        getDefaultStagesForModule._v40Patched = true;
+    }
+
+    if (typeof getTaskCapabilities === 'function' && !getTaskCapabilities._v40OrthoPatched) {
+        const origCap = getTaskCapabilities;
+        getTaskCapabilities = function (modId) {
+            if (ORTHO_PALAVRARIO_IDS.includes(String(modId || ''))) {
+                return {
+                    canEditStimuli: true,
+                    canChangeFont: true,
+                    canColorCV: false,
+                    canSylBox: false,
+                    canChangeOpts: true,
+                    canUseDMTS: false,
+                    canUseProbeMode: true,
+                    cyclesLabels: [
+                        { key: 'c1', label: 'Etapa 1: Pareamento Composto (BC → C)' },
+                        { key: 'c2', label: 'Etapa 2: Construção por Sílabas (CRMTS)' },
+                        { key: 'c3', label: 'Etapa 3: Desmame para Texto Preto (3x3)' },
+                        { key: 'c4', label: 'Opcional 4: Leitura de Palavra Inédita' },
+                        { key: 'c5', label: 'Opcional 5: Leitura de Pseudopalavra' },
+                        { key: 'c6', label: 'Opcional 6: Palavra em Frase Contextualizada' }
+                    ]
+                };
+            }
+            return origCap(modId);
+        };
+        getTaskCapabilities._v40OrthoPatched = true;
+    }
+})();
+
+startPalavrarioDrawer = function (drawerId, forcePreTest = false) {
+    const palDrawer = getEffectivePalavrarioDrawers().find(d => d.id === drawerId);
+    const eidosMod = getEffectiveEidosModules().find(m => m.id === drawerId);
+    const descriptor = palDrawer || eidosMod;
+    if (!descriptor || !ensureSessionTimerStarted()) return;
+
+    const autoPreTest = forcePreTest || shouldAutoStartPreTestChain(drawerId);
+    const inProbe = autoPreTest || isModuleInProbeMode(drawerId);
+    const activeVar = getActiveVariationForModule(drawerId);
+    const activeGearId = getActiveSyllabaryGearId();
+
+    let rawItems = getModuleVariationItems(drawerId, activeVar);
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+        rawItems = getPhasePool(drawerId, activeVar) || [];
+    }
+    const words = shuffleArray(rawItems).slice(0, 6);
+    if (words.length === 0) return;
+
+    const groups3x3 = [words.slice(0, 3), words.slice(3, 6)].filter(g => g.length > 0);
+    const activeCycles = autoPreTest
+        ? [5]
+        : (inProbe ? [3, 4, 5, 6] : filterCyclesByTaskConfig(drawerId, [1, 2, 3, 4, 5, 6]));
+    const firstCycle = activeCycles[0];
+
+    let initialTrials = groups3x3;
+    if (!inProbe && firstCycle === 2) initialTrials = [...words];
+    else if (!inProbe && firstCycle >= 4) initialTrials = buildE31StepTrials(firstCycle, words, activeGearId);
+
+    undoSnapshot = null;
+    session = {
+        phase: drawerId,
+        eidosMod: {
+            id: drawerId,
+            code: descriptor.code || 'PAL',
+            axis: descriptor.axis || 'EIXO_PALAVRAS',
+            title: descriptor.title,
+            desc: descriptor.desc || '',
+            engine: 'PALAVRARIO_ENGINE',
+            subType: inProbe ? 'EQUIV_4STEPS_MM' : 'PALAVRARIO_TRAIN'
+        },
+        activeVar,
+        activeGear: activeGearId,
+        isProbeMode: inProbe,
+        oneShotProbe: false,
+        isFastTrackEntryProbe: autoPreTest,
+        isPreTestChain: autoPreTest,
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: false,
+        isPalavrarioDrawer: true,
+        isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: { 1: { i: 0, t: 0 }, 2: { i: 0, t: 0 }, 3: { i: 0, t: 0 }, 4: { i: 0, t: 0 }, 5: { i: 0, t: 0 }, 6: { i: 0, t: 0 } },
+        sylData: { words, groups: groups3x3 },
+        phonData: null,
+        pool: [...words],
+        trials: initialTrials,
+        activeCycles,
+        currentCycleIdx: 0,
+        currentCycle: firstCycle,
+        isOnlyCycle3: false,
+        isPreReq: false,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
+        currentRenderedOptions: null,
+        isRepeating: false,
+        latencies: [],
+        itemsLog: [],
+        stats: inProbe
+            ? resetSessionStats(activeCycles, initialTrials.length)
+            : {
+                c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+                c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? groups3x3.length : 0 },
+                c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? words.length : 0 },
+                c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(3) ? groups3x3.length : 0 },
+                c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? 5 : 0 },
+                c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(5) ? 5 : 0 },
+                c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(6) ? 5 : 0 }
+            }
+    };
+    openGame();
+    renderTrial();
+};
+
+triggerCardPlay = function (id, isEidos, forceDirectPlay = false) {
+    playSound('click');
+    if (String(id).startsWith('FA_')) {
+        startPhonologicalModelingModule(id);
+    } else if (String(id).startsWith('CUST_')) {
+        startCustomStudioModule(id);
+    } else if (isPalavrarioEngineModule(id)) {
+        startPalavrarioDrawer(id);
+    } else if (isSyllabaryPivotId(id)) {
+        if (typeof startSyllabaryPivot === 'function') startSyllabaryPivot(id);
+    } else if (getEffectiveThematicUnits().some(t => t.id === id)) {
+        if (typeof startThematicUnit === 'function') startThematicUnit(id);
+    } else if (isEidos || getEffectiveEidosModules().some(m => m.id === id)) {
+        startEidosModule(id);
     } else {
-        goSplash();
+        startStructuredSyllabary(id);
     }
 };
+
+/* ----------------------------------------------------------------------------
+   21.2 PRÉ-TESTE AUTOMÁTICO, CARIMBO "DOMÍNIO PRÉVIO" E BOTÃO "REPETIR"
+   ---------------------------------------------------------------------------- */
+const AUTO_PRETEST_ELIGIBLE_EIDOS = new Set([
+    'E1_4', 'E1_5', 'E1_6',
+    'E2_1', 'E2_2', 'E2_3', 'E2_4',
+    'E4_1', 'E4_2', 'E4_3', 'E4_4', 'E4_5', 'E4_6',
+    'E5_1', 'E5_2', 'E5_3', 'E5_4', 'E5_5'
+]);
+
+shouldAutoStartPreTestChain = function (modId) {
+    if (!state || !state.settings || state.settings.autoEntryProbe === false) return false;
+    const id = String(modId || '');
+    const tCfg = getTaskConfig(id);
+    if (tCfg && tCfg.forceProbeMode === 'TRAIN') return false;
+    if (tCfg && tCfg.forceProbeMode === 'PROBE') return true;
+
+    const isEligible = AUTO_PRETEST_ELIGIBLE_EIDOS.has(id)
+        || isPalavrarioEngineModule(id)
+        || (ALL_SYLLABARY_KEYS.includes(id) && !['VOGAIS', 'ENCONTROS'].includes(id) && !isSyllabaryPivotId(id));
+    if (!isEligible) return false;
+
+    const prog = getModuleProgress(id);
+    return !isModuleMasteredStatus(prog.status) && (prog.streak || 0) === 0 && (prog.acquisitionSessions || 0) === 0;
+};
+
+runOneShotProbe = function (modId, isEidos) {
+    closeTaskActionSheet();
+    const tCfg = getTaskConfig(modId);
+    const prevForce = tCfg.forceProbeMode;
+    tCfg.forceProbeMode = 'PROBE';
+
+    if (String(modId).startsWith('FA_')) {
+        startPhonologicalModelingModule(modId, true);
+    } else if (String(modId).startsWith('CUST_')) {
+        startCustomStudioModule(modId);
+    } else if (isPalavrarioEngineModule(modId)) {
+        startPalavrarioDrawer(modId, true);
+    } else if (isSyllabaryPivotId(modId)) {
+        startSyllabaryPivot(modId, true);
+    } else if (isEidos || getEffectiveEidosModules().some(m => m.id === modId)) {
+        startEidosModule(modId, true);
+    } else {
+        startStructuredSyllabary(modId, true);
+    }
+
+    if (session) {
+        session.oneShotProbe = true;
+        session.isPreTestChain = true;
+        session.isFastTrackEntryProbe = true;
+    }
+    tCfg.forceProbeMode = prevForce;
+};
+
+/* Patch em checkBlockMastery para: Domínio Prévio (>= crit), sessionUUID, Sync e Repetir */
+(function patchMasteryAndSyncHooks() {
+    if (typeof checkBlockMastery === 'function' && !checkBlockMastery._v40Patched) {
+        const origCheckMastery = checkBlockMastery;
+        checkBlockMastery = function () {
+            const finishedPhaseId = session ? session.phase : '';
+            const finishedIsEidos = !!(session && session.eidosMod);
+            lastFinishedSessionMeta = { phaseId: finishedPhaseId, isEidos: finishedIsEidos };
+
+            const wasOneShot = !!(session && session.oneShotProbe);
+            const wasPreTest = !!(session && (session.isPreTestChain || session.isFastTrackEntryProbe));
+            const prevLogLen = Array.isArray(state.log) ? state.log.length : 0;
+
+            origCheckMastery();
+
+            const newLogEntry = (Array.isArray(state.log) && state.log.length > prevLogLen)
+                ? state.log[state.log.length - 1]
+                : null;
+
+            // Garante carimbo 'Domínio Prévio' (mastered_pretest) na Sondagem Avulsa e Pré-Teste >= crit
+            if (newLogEntry && (wasOneShot || wasPreTest)) {
+                const crit = newLogEntry.crit || state.settings.crit || 90;
+                const passedGate = !session.probeGateFailed;
+                if (newLogEntry.acc >= crit && passedGate) {
+                    const prog = getModuleProgress(finishedPhaseId);
+                    prog.status = 'mastered_pretest';
+                    prog.masteryOrigin = 'mastered_pretest';
+                    prog.baselineAcc = newLogEntry.acc;
+                    prog.mode = 'PROBE';
+                    prog.maintenanceDue = false;
+                    prog.lastDate = new Date().toLocaleDateString('pt-BR');
+                    if (!state.manualProgressionOverride) unlockNextInSequence(finishedPhaseId);
+
+                    newLogEntry.status = 'Domínio Prévio';
+                    newLogEntry.streak = 'Pré-teste';
+                    saveState();
+
+                    // Atualiza badge no modal de resultado já aberto
+                    const banner = document.getElementById('result-streak-banner');
+                    const desc = document.getElementById('result-desc');
+                    if (desc) desc.innerText = 'Domínio prévio confirmado! Próximo módulo liberado.';
+                    if (banner && !banner.querySelector('.status-badge-pretest')) {
+                        banner.innerHTML = `<span class="status-badge-pretest" style="font-size:0.86rem; padding:6px 14px;">Domínio Prévio (${newLogEntry.acc}% na Sondagem)</span>` + banner.innerHTML;
+                    }
+                }
+            }
+
+            // Anexa sessionUUID append-only e enfileira na sync_queue (IndexedDB)
+            if (newLogEntry && window.AlfaSync) {
+                if (!newLogEntry.sessionUUID) {
+                    newLogEntry.sessionUUID = window.AlfaSync.generateSessionUUID();
+                }
+                saveState();
+
+                const activeStuId = (tenantsIndex && tenantsIndex.activeStudentId) ? tenantsIndex.activeStudentId : null;
+                if (activeStuId) {
+                    window.AlfaSync.enqueueSyncItem('SESSION_LOG', newLogEntry.sessionUUID, {
+                        session_uuid: newLogEntry.sessionUUID,
+                        student_id: activeStuId,
+                        module_id: newLogEntry.modId || finishedPhaseId,
+                        session_date: newLogEntry.d,
+                        payload: newLogEntry
+                    });
+                    window.AlfaSync.enqueueSyncItem('STUDENT', activeStuId, {
+                        first_name: state.student,
+                        birth_year: state.birthYear || null,
+                        entry_route: state.entryRoute || 'FONICA',
+                        lgpd_consent: state.lgpdConsent || { accepted: false, timestamp: null, policyVersion: '1.0' },
+                        state_snapshot: state
+                    });
+                }
+            }
+        };
+        checkBlockMastery._v40Patched = true;
+    }
+
+    // Hook da Fila PEI -> sync_queue
+    if (typeof saveDailyQueueChanges === 'function' && !saveDailyQueueChanges._v40Patched) {
+        const origSaveDQ = saveDailyQueueChanges;
+        saveDailyQueueChanges = function () {
+            origSaveDQ();
+            const activeStuId = (tenantsIndex && tenantsIndex.activeStudentId) ? tenantsIndex.activeStudentId : null;
+            if (activeStuId && window.AlfaSync) {
+                window.AlfaSync.enqueueSyncItem('PEI_QUEUE', activeStuId, {
+                    student_id: activeStuId,
+                    queue_ids: Array.isArray(state.dailyQueue) ? [...state.dailyQueue] : []
+                });
+            }
+        };
+        saveDailyQueueChanges._v40Patched = true;
+    }
+
+    if (typeof toggleModuleInDailyQueue === 'function' && !toggleModuleInDailyQueue._v40Patched) {
+        const origToggleDQ = toggleModuleInDailyQueue;
+        toggleModuleInDailyQueue = function (modId) {
+            const res = origToggleDQ(modId);
+            const activeStuId = (tenantsIndex && tenantsIndex.activeStudentId) ? tenantsIndex.activeStudentId : null;
+            if (activeStuId && window.AlfaSync) {
+                window.AlfaSync.enqueueSyncItem('PEI_QUEUE', activeStuId, {
+                    student_id: activeStuId,
+                    queue_ids: Array.isArray(state.dailyQueue) ? [...state.dailyQueue] : []
+                });
+            }
+            return res;
+        };
+        toggleModuleInDailyQueue._v40Patched = true;
+    }
+
+    // Hook de upload de figuras WebP -> sync_queue
+    if (typeof saveCustomImageToIndexedDB === 'function' && !saveCustomImageToIndexedDB._v40Patched) {
+        const origSaveImg = saveCustomImageToIndexedDB;
+        saveCustomImageToIndexedDB = async function (record) {
+            const saved = await origSaveImg(record);
+            const activeStuId = (tenantsIndex && tenantsIndex.activeStudentId) ? tenantsIndex.activeStudentId : null;
+            if (activeStuId && record && record.id && record.dataUrl && window.AlfaSync) {
+                window.AlfaSync.enqueueSyncItem('MEDIA_WEBP', record.id, {
+                    studentId: activeStuId,
+                    imgId: record.id,
+                    dataUrl: record.dataUrl
+                });
+            }
+            return saved;
+        };
+        saveCustomImageToIndexedDB._v40Patched = true;
+    }
+})();
+
+/* Botão Repetir corrigido para TODOS os tipos de tarefa (Eidos, Silabário, Pivôs, E4_*, Temas, Oficina) */
+repeatLesson = function () {
+    const resModal = document.getElementById('modal-result');
+    if (resModal) resModal.style.display = 'none';
+    const meta = lastFinishedSessionMeta || { phaseId: session.phase, isEidos: !!session.eidosMod };
+    if (!meta || !meta.phaseId) {
+        openGrid();
+        return;
+    }
+    triggerCardPlay(meta.phaseId, meta.isEidos, true);
+};
+
+/* ----------------------------------------------------------------------------
+   21.3 GESTÃO DA CONTA GOOGLE (#modal-cloud-account)
+   ---------------------------------------------------------------------------- */
+function handleCloudSyncPillClick() {
+    if (activeRole === 'APPLICATOR') return; // Apenas informativa no Aplicador
+    playSound('click');
+    openCloudAccountModal();
+}
+
+async function openCloudAccountModal() {
+    const modal = document.getElementById('modal-cloud-account');
+    if (!modal) return;
+
+    const user = (window.AlfaAuth && window.AlfaAuth.getCurrentCloudUser) ? window.AlfaAuth.getCurrentCloudUser() : null;
+    const isAuth = !!user;
+    const pending = (window.AlfaSync && window.AlfaSync.getPendingCount) ? await window.AlfaSync.getPendingCount() : 0;
+
+    const emailEl = document.getElementById('cloud-account-email');
+    const pendEl = document.getElementById('cloud-account-pending-count');
+    const btnSync = document.getElementById('btn-cloud-sync-now');
+    const btnSwitch = document.getElementById('btn-cloud-switch-google');
+    const btnSignout = document.getElementById('btn-cloud-signout');
+
+    if (emailEl) emailEl.innerText = isAuth ? (user.email || user.id) : 'Modo Offline Local (Sem conta conectada)';
+    if (pendEl) pendEl.innerText = String(pending);
+
+    if (btnSync) {
+        btnSync.style.display = isAuth ? 'inline-flex' : 'none';
+        btnSync.disabled = !navigator.onLine;
+    }
+    if (btnSwitch) {
+        btnSwitch.innerHTML = isAuth
+            ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg> Trocar Conta Google`
+            : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> Conectar com Google`;
+    }
+    if (btnSignout) {
+        btnSignout.style.display = isAuth ? 'inline-flex' : 'none';
+    }
+
+    modal.style.display = 'flex';
+}
+
+async function handleManualCloudSync() {
+    playSound('click');
+    if (!window.AlfaSync) return;
+    const btn = document.getElementById('btn-cloud-sync-now');
+    if (btn) btn.disabled = true;
+    const res = await window.AlfaSync.flushSyncQueue({ silent: false });
+    if (btn) btn.disabled = false;
+    await openCloudAccountModal();
+
+    if (res && res.ok) {
+        playSound('win');
+        customAlert('Sincronização Concluída', `${res.syncedCount || 0} registro(s) enviado(s) com segurança para a nuvem.`);
+    } else if (res && res.reason === 'OFFLINE') {
+        customAlert('Sem Conexão', 'Os dados permanecem salvos localmente e serão enviados automaticamente assim que a internet voltar.');
+    }
+}
+
+async function handleSwitchGoogleAccount() {
+    playSound('click');
+    closeModals();
+    if (!window.AlfaAuth) return;
+    if (window.AlfaAuth.isAuthenticatedCloud()) {
+        await window.AlfaAuth.switchGoogleAccount();
+    } else {
+        await handleCloudGoogleSignInClick();
+    }
+}
+
+async function handleSignOutCloud() {
+    playSound('click');
+    closeModals();
+    if (!window.AlfaAuth) return;
+    await window.AlfaAuth.signOutCloud();
+}
+
+/* ----------------------------------------------------------------------------
+   21.4 IMPORTADOR GOOGLE SHEETS (OFICINA & EDITOR DE ESTÍMULOS)
+   ---------------------------------------------------------------------------- */
+function openGoogleSheetsImportModal(mode = 'STUDIO') {
+    playSound('click');
+    sheetsImportTargetMode = mode === 'EDITOR' ? 'EDITOR' : 'STUDIO';
+    const statusEl = document.getElementById('sheets-import-status');
+    if (statusEl) statusEl.innerText = '';
+    const modal = document.getElementById('modal-sheets-import');
+    if (modal) modal.style.display = 'flex';
+}
+
+async function confirmGoogleSheetsImport() {
+    const urlInp = document.getElementById('sheets-url-input');
+    const rangeInp = document.getElementById('sheets-range-input');
+    const statusEl = document.getElementById('sheets-import-status');
+    if (!window.AlfaSync) return;
+
+    if (statusEl) statusEl.innerText = 'Lendo planilha...';
+    const res = await window.AlfaSync.importStimuliFromGoogleSheet(
+        urlInp ? urlInp.value : '',
+        rangeInp ? rangeInp.value : 'A1:B30'
+    );
+
+    if (!res.ok) {
+        if (statusEl) statusEl.innerText = res.error || 'Falha ao importar.';
+        if (res.needsReauth) {
+            customAlert(
+                'Reconectar Google',
+                'Para ler planilhas do Google Sheets, conecte ou renove sua sessão Google. Seus dados locais não serão apagados.',
+                () => handleCloudGoogleSignInClick(),
+                true
+            );
+        }
+        return;
+    }
+
+    if (sheetsImportTargetMode === 'STUDIO') {
+        const tgInp = document.getElementById('studio-targets-input');
+        if (tgInp) {
+            const existing = tgInp.value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+            const merged = [...new Set([...existing, ...res.items])];
+            tgInp.value = merged.join(', ');
+            renderStudioTargetsMediaChips();
+        }
+    } else if (editorSession && editorSession.hasEditableStimuli) {
+        const curList = editorSession.tempMap[editorSession.activeVarKey] || [];
+        const meta = (typeof DEFAULT_MODULE_VARIATIONS !== 'undefined' && DEFAULT_MODULE_VARIATIONS[editorSession.modId])
+            ? DEFAULT_MODULE_VARIATIONS[editorSession.modId]
+            : { min: 3, max: 20 };
+        const merged = [...new Set([...curList, ...res.items])].slice(0, meta.max);
+        editorSession.tempMap[editorSession.activeVarKey] = merged;
+        renderStimuliEditorUI();
+    }
+
+    playSound('win');
+    closeModals();
+    customAlert('Estímulos Importados', `${res.items.length} estímulo(s) carregado(s) do Google Sheets.`);
+}
+
+/* ----------------------------------------------------------------------------
+   21.5 DIREITOS DO TITULAR LGPD (PORTABILIDADE & EXCLUSÃO DEFINITIVA)
+   ---------------------------------------------------------------------------- */
+function handleExportPortabilityClick() {
+    closeModals();
+    playSound('click');
+    if (!window.AlfaSync || typeof window.AlfaSync.exportStudentPortabilityPackage !== 'function') {
+        exportStudentProfileJSON();
+        return;
+    }
+    const activeId = (tenantsIndex && tenantsIndex.activeStudentId) ? tenantsIndex.activeStudentId : null;
+    const res = window.AlfaSync.exportStudentPortabilityPackage(activeId);
+    if (!res || !res.ok) {
+        customAlert('Erro na Portabilidade', (res && res.error) || 'Não foi possível gerar o pacote.');
+        return;
+    }
+    if (res.fallbackModal) {
+        document.getElementById('report-modal-title').innerText = 'Portabilidade LGPD (.json)';
+        document.getElementById('report-modal-desc').innerText = 'Copie o pacote completo abaixo:';
+        document.getElementById('json-output').value = res.jsonStr;
+        document.getElementById('modal-report').style.display = 'flex';
+    } else {
+        playSound('win');
+    }
+}
+
+function requestDefinitiveStudentDeletion(targetStudentId = null) {
+    if (activeRole === 'APPLICATOR') {
+        customAlert('Acesso Restrito', 'Apenas o Analista Titular pode excluir perfis definitivamente.');
+        return;
+    }
+    const stuId = targetStudentId || (tenantsIndex && tenantsIndex.activeStudentId);
+    if (!stuId || !tenantsIndex) return;
+    const meta = tenantsIndex.students.find(s => s.id === stuId);
+    const stuName = meta ? meta.firstName : getActiveFirstName();
+
+    closeModals();
+    customAlert(
+        `Excluir "${stuName}" Definitivamente?`,
+        'Esta ação apaga todo o histórico, imagens associadas e dados sincronizados deste aluno (LGPD Art. 18, VI).',
+        () => {
+            customAlert(
+                'Confirmação Final (Irreversível)',
+                `Confirma a eliminação definitiva e irreversível de todos os dados de "${stuName}" neste dispositivo e na nuvem?`,
+                async () => {
+                    const receipt = (window.AlfaSync && typeof window.AlfaSync.deleteStudentDefinitively === 'function')
+                        ? await window.AlfaSync.deleteStudentDefinitively(stuId)
+                        : { ok: true, firstName: stuName, deletedAt: new Date().toLocaleString('pt-BR'), cloudDeleted: false, receiptCode: 'DEL-LOCAL' };
+
+                    tenantsIndex.students = tenantsIndex.students.filter(s => s.id !== stuId);
+                    if (tenantsIndex.students.length === 0) {
+                        const fallbackId = 'stu_' + Date.now();
+                        const fresh = createFreshStudentState('ALUNO', 'FONICA');
+                        tenantsIndex.students.push({ id: fallbackId, firstName: 'ALUNO', entryRoute: 'FONICA', cloudOwnerId: null, createdAt: new Date().toLocaleDateString('pt-BR') });
+                        localStorage.setItem('alfamts_student_' + fallbackId, JSON.stringify(fresh));
+                        tenantsIndex.activeStudentId = fallbackId;
+                    }
+                    if (tenantsIndex.activeStudentId === stuId || !tenantsIndex.students.some(s => s.id === tenantsIndex.activeStudentId)) {
+                        switchActiveStudent(tenantsIndex.students[0].id);
+                    } else {
+                        localStorage.setItem('alfamts_tenants_index', JSON.stringify(tenantsIndex));
+                    }
+
+                    playSound('win');
+                    customAlert(
+                        'Comprovante de Exclusão (LGPD)',
+                        `Perfil "${receipt.firstName}" excluído definitivamente.\nProtocolo: ${receipt.receiptCode}\nData/Hora: ${receipt.deletedAt}\nEscopo: Armazenamento local${receipt.cloudDeleted ? ' + Nuvem (Supabase DB & Storage)' : ' (Modo Offline)'}.`
+                    );
+                },
+                true
+            );
+        },
+        true
+    );
+}
