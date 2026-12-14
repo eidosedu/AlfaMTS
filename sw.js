@@ -1,8 +1,8 @@
 /* ============================================================================
-   ALFAMTS - SERVICE WORKER 100% OFFLINE (sw.js — alfamts-offline-v15)
-   Cache-First + Stale-While-Revalidate para App Shell, Avatar, Mídias e Arcade
+   ALFAMTS - SERVICE WORKER 100% OFFLINE (sw.js — alfamts-offline-v19)
+   Network-Only para Supabase/Google OAuth • Cache-First para .ogg/.webp
    ============================================================================ */
-const CACHE_NAME = 'alfamts-offline-v15';
+const CACHE_NAME = 'alfamts-offline-v19';
 
 const CORE_ASSETS = [
     './',
@@ -14,6 +14,8 @@ const CORE_ASSETS = [
     './avatar/avatar-studio.css',
     './avatar/avatar-parts.js',
     './avatar/avatar-studio.js',
+    './auth.js',
+    './sync.js',
     './app.js',
     './manifest.json',
     './assets/fontes/MamaeQueNosFaz.ttf',
@@ -47,6 +49,14 @@ const CORE_ASSETS = [
     'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js'
 ];
 
+function isNetworkOnlyEndpoint(urlStr) {
+    return /supabase\.co|googleapis\.com|accounts\.google\.com|oauth2/i.test(urlStr);
+}
+
+function isMediaAsset(urlStr) {
+    return /\.(ogg|webp|png|jpg|jpeg|ttf|woff2)(\?.*)?$/i.test(urlStr);
+}
+
 self.addEventListener('install', (event) => {
     self.skipWaiting();
     event.waitUntil(
@@ -54,9 +64,7 @@ self.addEventListener('install', (event) => {
             for (const assetUrl of CORE_ASSETS) {
                 try {
                     await cache.add(assetUrl);
-                } catch (e) {
-                    // Ignora silenciosamente arquivos opcionais que ainda não existam no repositório
-                }
+                } catch (e) {}
             }
         })
     );
@@ -79,27 +87,47 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
+    const reqUrl = event.request.url;
+
+    // 1. Network-Only estrito para autenticação e APIs de nuvem (Supabase / Google OAuth / Sheets)
+    if (isNetworkOnlyEndpoint(reqUrl)) {
+        event.respondWith(fetch(event.request));
+        return;
+    }
+
+    // 2. Cache-First estrito para áudios .ogg, imagens .webp e fontes
+    if (isMediaAsset(reqUrl)) {
+        event.respondWith(
+            caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+                if (cached) return cached;
+                return fetch(event.request).then((netRes) => {
+                    if (netRes && netRes.status === 200) {
+                        const clone = netRes.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                    }
+                    return netRes;
+                }).catch(() => new Response('', { status: 404, statusText: 'Offline Media' }));
+            })
+        );
+        return;
+    }
+
+    // 3. Cache-First + Stale-While-Revalidate para App Shell e demais assets
     event.respondWith(
         caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
             if (cachedResponse) {
                 fetch(event.request).then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
-                        caches.open(CACHE_NAME).then((cache) => {
-                            cache.put(event.request, networkResponse.clone());
-                        });
+                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse.clone()));
                     }
                 }).catch(() => {});
                 return cachedResponse;
             }
 
             return fetch(event.request).then((networkResponse) => {
-                if (!networkResponse || networkResponse.status !== 200) {
-                    return networkResponse;
-                }
+                if (!networkResponse || networkResponse.status !== 200) return networkResponse;
                 const responseClone = networkResponse.clone();
-                caches.open(CACHE_NAME).then((cache) => {
-                    cache.put(event.request, responseClone);
-                });
+                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
                 return networkResponse;
             }).catch(() => {
                 if (event.request.mode === 'navigate') {
