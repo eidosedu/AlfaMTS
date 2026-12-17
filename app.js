@@ -3501,7 +3501,7 @@ function handleImportStudentProfileFile(fileList) {
 }
 
 /* ============================================================================
-   8. CARROSSEL (FILA PEI + 6 EIXOS FUNCIONAIS), GERENCIADOR PEI E CARDS (v3.5.0)
+   8. CARROSSEL (FILA PEI + 6 EIXOS FUNCIONAIS), GERENCIADOR PEI E CARDS (v4.3.0)
    ============================================================================ */
 const CAROUSEL_LEVELS = [
     { key: 'DAILY_QUEUE',   title: 'Fila do Dia (PEI)' },
@@ -3734,24 +3734,28 @@ function closeDailyQueueModal() {
     if (modal) modal.style.display = 'none';
 }
 
-function getModulesListForAxis(axisId) {
+function getModulesListForAxis(axisId, excludeDigitalOnly = false) {
     const list = [];
+    const allowMod = (m) => !excludeDigitalOnly || m.isDigitalOnly !== true;
+
     if (axisId === 'EIXO_BASE' || axisId === 'EIXO_FRASES') {
-        getEffectiveEidosModules().filter(m => m.axis === axisId).forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
+        getEffectiveEidosModules().filter(m => m.axis === axisId && allowMod(m)).forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
     } else if (axisId === 'EIXO_FONEMAS') {
-        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_FONEMAS').forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
+        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_FONEMAS' && allowMod(m)).forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
         getEffectivePhonologicalModules().forEach(pm => list.push({ id: pm.id, label: `Fonológico: ${pm.title}` }));
     } else if (axisId === 'EIXO_SILABAS') {
-        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_SILABAS').forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
-        const gShort = getActiveSyllabaryGearObj().shortLabel;
+        const activeGear = getActiveSyllabaryGearObj();
+        const gShort = activeGear.shortLabel;
         getEffectiveSyllabaryOrder().forEach(k => {
             const p = getEffectiveSyllabaryPivots()[k];
             list.push({ id: k, label: p ? `Silabário (${gShort}): ${p.title}` : `Silabário (${gShort}): ${k}` });
         });
+        getEffectiveEidosModules()
+            .filter(m => m.axis === 'EIXO_SILABAS' && allowMod(m) && (!m.gear || m.gear === activeGear.id))
+            .forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
         list.push({ id: 'PSEUDOPALAVRAS', label: 'Pseudopalavras (por Gear)' });
     } else if (axisId === 'EIXO_PALAVRAS') {
-        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_PALAVRAS').forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
-        getEffectivePalavrarioDrawers().forEach(d => list.push({ id: d.id, label: `${d.code} — ${d.title}` }));
+        getEffectiveEidosModules().filter(m => m.axis === 'EIXO_PALAVRAS' && allowMod(m)).forEach(m => list.push({ id: m.id, label: `${m.code} — ${m.title}` }));
     } else if (axisId === 'EIXO_OFICINA') {
         (state.customModules || []).forEach(cm => list.push({ id: cm.id, label: `Oficina: ${cm.title}` }));
         list.push({ id: 'PALAVRAS', label: 'Palavras Livres' });
@@ -3845,7 +3849,7 @@ function suggestDailyQueueByRoute() {
     playSound('click');
     const routes = getEffectiveEntryRoutes();
     const r = routes[state.entryRoute || 'FONICA'] || routes.FONICA;
-    dailyQueueDraft = [...(r.defaultQueue || ['FA_A_1', 'E2_2', 'T'])];
+    dailyQueueDraft = [...(r.defaultQueue || ['FA_A_1', 'VOGAIS', 'T'])];
     renderDailyQueueDraftList();
 }
 
@@ -3868,8 +3872,6 @@ function runOneShotProbe(modId, isEidos) {
         startPhonologicalModelingModule(modId, true);
     } else if (String(modId).startsWith('CUST_')) {
         startCustomStudioModule(modId);
-    } else if (String(modId).startsWith('PAL_')) {
-        startPalavrarioDrawer(modId, true);
     } else if (isSyllabaryPivotId(modId)) {
         startSyllabaryPivot(modId, true);
     } else if (isEidos || getEffectiveEidosModules().some(m => m.id === modId)) {
@@ -4077,8 +4079,9 @@ function attachCardBottomSheetPressEvents(cardEl, itemData) {
 }
 
 function getMethodExplanation(engine) {
+    if (engine === 'CAMILA_CYCLE_ENGINE') return 'Ciclo Camila Completo: Pré-teste (C→D + B→C), Pré-treino isolado (A→B + B→B), Treino (BC→C + B→C) e Sonda em 4 ciclos (B→C, C→B, A→C, C→D).';
+    if (engine === 'SIL_WORD_TRAIN') return 'Treino Opcional de Palavras da Gear: Pré-treino de reconhecimento, CRMTS por sílabas, Desmame Cor→Preto e Sonda limpa.';
     if (engine === 'PHON_CHECKPOINT') return 'Check-point de Conjunto: avalia a retenção mista sem dica de todos os fonemas do conjunto.';
-    if (engine === 'PALAVRARIO_ENGINE') return 'Gaveta Lexical do Palavrário: integra Treino (Equivalência BC→C + Montagem Silábica + Desmame) e Sondagem Condicional.';
     if (engine === 'SYL_PIVOT') return 'Pivô de Revisão Cumulativa: mistura palavras do bloco em Desmame (Cor→Preto) e Sondagem limpa.';
     if (engine === 'THEMATIC_UNIT') return 'Unidade Temática Escolar: adaptada automaticamente à Rota de Entrada (Equivalência ou Fônica).';
     if (engine === 'CUSTOM_STUDIO') return 'Tarefa personalizada configurada na Oficina de Tarefas.';
@@ -4086,7 +4089,7 @@ function getMethodExplanation(engine) {
     if (engine === 'SYL_SLIDER') return 'Fusão silábica progressiva (Consoante + Vogal → Sílaba) seguida de seleção auditiva e leitura.';
     if (engine === 'MULTIMTS') return 'Ensino direto em linhas horizontais com transição automática para Sondagem de Equivalência.';
     if (engine === 'CRMTS') return 'Construção ativa de unidades (sílabas, letras ou palavras) a partir do modelo.';
-    if (engine === 'FLUENCY') return 'Leitura ágil sob controle de latência (< 3s).';
+    if (engine === 'FLUENCY') return 'Leitura ágil sob controle de latência e PCPM + Prosódia em 60s.';
     if (engine === 'DTT') return 'Apresentação direta com registro imediato pelo aplicador.';
     return 'Ensino estruturado com suporte a aprendizagem sem erro e sondagem sem dica.';
 }
@@ -4119,7 +4122,6 @@ function buildCleanCardElement(itemData, trailAnimDelta = null) {
     const lockBadgeHTML = !visualUnlocked ? `<span class="card-lock-badge">${UI_SVGS.lock}</span>` : '';
     const artHTML = isSpecial ? getSpecialCardArtHTML(itemData.id, UI_SVGS.starCard, isPivot) : '';
 
-    // Hotfix v3.5.1: removido o chip "Pré-req." da face dos cartões (mantido apenas em Informações no Bottom Sheet)
     let topBadges = '';
     const leftChips = [];
     if (itemData.queueOrder) {
@@ -4157,8 +4159,6 @@ function triggerCardPlay(id, isEidos, forceDirectPlay = false) {
         startPhonologicalModelingModule(id);
     } else if (String(id).startsWith('CUST_')) {
         startCustomStudioModule(id);
-    } else if (String(id).startsWith('PAL_')) {
-        startPalavrarioDrawer(id);
     } else if (isSyllabaryPivotId(id)) {
         if (typeof startSyllabaryPivot === 'function') startSyllabaryPivot(id);
     } else if (getEffectiveThematicUnits().some(t => t.id === id)) {
@@ -4200,7 +4200,7 @@ function buildItemDataFromEidosMod(mod) {
         title: mod.title,
         desc: mod.desc,
         engine: mod.engine,
-        codeBadge: `${mod.code} • ${mod.engine}`,
+        codeBadge: `${mod.code} • ${mod.engine === 'CAMILA_CYCLE_ENGINE' ? 'CICLO CAMILA' : (mod.engine === 'SIL_WORD_TRAIN' ? 'PALAVRAS GEAR' : mod.engine)}`,
         methodText: getMethodExplanation(mod.engine),
         isUnlocked,
         isMastered: isModuleMasteredStatus(prog.status),
@@ -4242,6 +4242,7 @@ function renderGrid() {
     CAROUSEL_LEVELS.forEach(lvl => {
         const page = document.createElement('div');
         page.className = 'carousel-page';
+        page.dataset.axis = lvl.key;
         page.addEventListener('scroll', () => {
             if (pushHoldTimer) { clearTimeout(pushHoldTimer); pushHoldTimer = null; }
         }, { passive: true });
@@ -4285,11 +4286,17 @@ function renderGrid() {
         } else if (lvl.key === 'EIXO_BASE') {
             const mods = allEidos.filter(m => m.axis === 'EIXO_BASE');
             const g1 = mods.filter(m => m.sectionGroup === 'Requisitos Visuais e Espaciais').map(buildItemDataFromEidosMod);
-            const g2 = mods.filter(m => m.sectionGroup !== 'Requisitos Visuais e Espaciais').map(buildItemDataFromEidosMod);
+            const g2 = mods.filter(m => m.sectionGroup === 'Discriminação e Categorias Estruturais').map(buildItemDataFromEidosMod);
+            const g3 = mods.filter(m => m.sectionGroup === 'Habilidades Transversais (PEI)').map(buildItemDataFromEidosMod);
+
             appendSectionHeaderToPage(page, 'Requisitos Visuais e Espaciais');
             appendGroupedItems(page, g1, true);
             appendSectionHeaderToPage(page, 'Discriminação e Categorias Estruturais');
             appendGroupedItems(page, g2, false);
+            if (g3.length > 0) {
+                appendSectionHeaderToPage(page, 'Habilidades Transversais (PEI)');
+                appendGroupedItems(page, g3, false);
+            }
         } else if (lvl.key === 'EIXO_FONEMAS') {
             const fonMods = allEidos.filter(m => m.axis === 'EIXO_FONEMAS');
             const cfMods = fonMods.filter(m => m.sectionGroup === 'Consciência Fonológica').map(buildItemDataFromEidosMod);
@@ -4324,10 +4331,6 @@ function renderGrid() {
             });
             appendGroupedItems(page, phonItems, true);
         } else if (lvl.key === 'EIXO_SILABAS') {
-            const baseSylMods = allEidos.filter(m => m.axis === 'EIXO_SILABAS' && m.id !== 'E3_6').map(buildItemDataFromEidosMod);
-            appendSectionHeaderToPage(page, 'Base e Fusão Silábica');
-            appendGroupedItems(page, baseSylMods, false);
-
             appendSectionHeaderToPage(page, `Silabário Cumulativo • ${activeGear.title}`);
             const gearOrder = getEffectiveSyllabaryOrder();
             const isAdv = (activeGear.id !== 'GEAR_1');
@@ -4353,6 +4356,12 @@ function renderGrid() {
             });
             appendGroupedItems(page, sylItems, true);
 
+            const gearWordMod = allEidos.find(m => m.axis === 'EIXO_SILABAS' && m.engine === 'SIL_WORD_TRAIN' && m.gear === activeGear.id);
+            if (gearWordMod) {
+                appendSectionHeaderToPage(page, 'Treino de Palavras da Gear (Opcional)');
+                appendGroupedItems(page, [buildItemDataFromEidosMod(gearWordMod)], false);
+            }
+
             appendSectionHeaderToPage(page, 'Generalização Recombinativa');
             const recombItems = [];
             const e36 = allEidos.find(m => m.id === 'E3_6');
@@ -4374,37 +4383,21 @@ function renderGrid() {
             appendGroupedItems(page, recombItems, false);
         } else if (lvl.key === 'EIXO_PALAVRAS') {
             const pMods = allEidos.filter(m => m.axis === 'EIXO_PALAVRAS');
-            const gEq = pMods.filter(m => m.sectionGroup === 'Equivalência e Compreensão Inicial').map(buildItemDataFromEidosMod);
-            const gCrm = pMods.filter(m => m.sectionGroup === 'Construção, Desmame e Tipografia').map(buildItemDataFromEidosMod);
-            const gOrt = pMods.filter(m => m.sectionGroup === 'Dificuldades Ortográficas e Contextuais').map(buildItemDataFromEidosMod);
-
-            appendSectionHeaderToPage(page, 'Equivalência e Compreensão Inicial');
-            appendGroupedItems(page, gEq, true);
-
-            appendSectionHeaderToPage(page, 'Construção, Desmame e Tipografia');
-            appendGroupedItems(page, gCrm, false);
-
-            appendSectionHeaderToPage(page, 'Palavrário • 8 Gavetas Lexicais');
-            const palItems = getEffectivePalavrarioDrawers().map(drawer => {
-                const prog = getModuleProgress(drawer.id);
-                return {
-                    id: drawer.id,
-                    title: drawer.title,
-                    desc: drawer.desc,
-                    engine: 'PALAVRARIO_ENGINE',
-                    codeBadge: `${drawer.code} • PALAVRÁRIO`,
-                    methodText: getMethodExplanation('PALAVRARIO_ENGINE'),
-                    isUnlocked: state.unlocked.includes(drawer.id),
-                    isMastered: isModuleMasteredStatus(prog.status),
-                    canConfigure: true,
-                    hasVar: true,
-                    isEidos: false
-                };
+            const groupsOrder = [
+                'Parte 1 • Leitura Rudimentar (Pré-Silabário)',
+                'Parte 2 • Complexidades Ortográficas (Pós-Silabário)',
+                'Parte 3 • Verbos Cotidianos (Ações)',
+                'Parte 4 • Categorias Funcionais e Relações'
+            ];
+            let firstSection = true;
+            groupsOrder.forEach(groupTitle => {
+                const items = pMods.filter(m => m.sectionGroup === groupTitle).map(buildItemDataFromEidosMod);
+                if (items.length > 0) {
+                    appendSectionHeaderToPage(page, groupTitle);
+                    appendGroupedItems(page, items, firstSection);
+                    firstSection = false;
+                }
             });
-            appendGroupedItems(page, palItems, false);
-
-            appendSectionHeaderToPage(page, 'Dificuldades Ortográficas e Contextuais');
-            appendGroupedItems(page, gOrt, false);
         } else if (lvl.key === 'EIXO_FRASES') {
             const fMods = allEidos.filter(m => m.axis === 'EIXO_FRASES').map(buildItemDataFromEidosMod);
             appendSectionHeaderToPage(page, 'Fluência, Sintaxe e Compreensão Leitora');
@@ -4490,6 +4483,7 @@ function renderGrid() {
         }
     }, 35);
 }
+
 
 /* ============================================================================
    9. PAINEL INTELIGENTE DA TAREFA (ESTÍMULOS, CICLOS c1..c6, FIGURAS E PEEK)
@@ -16000,3 +15994,1988 @@ function requestDefinitiveStudentDeletion(targetStudentId = null) {
         true
     );
 }
+
+/* ============================================================================
+   22. PACOTES 1 + 2 CONSOLIDADOS (v4.2.0)
+   CAMILA_CYCLE_ENGINE (6 ITENS EM BLOCOS DE 3) • SIL_W_G1..G4 • VOGAL VERMELHA
+   PLAYER DE TIRAS .WEBP (2-4 QUADROS, QUADRO 1 CONGELADO, PLAY SVG MÁX. 3x)
+   ============================================================================ */
+const REMOVED_LEGACY_IDS_V41 = new Set([
+    'PAL_1', 'PAL_2', 'PAL_3', 'PAL_4', 'PAL_5', 'PAL_6', 'PAL_7', 'PAL_8',
+    'E1_6', 'EX_FIG_WORD', 'E3_1', 'E3_2',
+    'E2_1', 'E2_2', 'E2_3', 'E2_4'
+]);
+
+const LEGACY_TO_V41_MIGRATION_MAP = {
+    'PAL_1': 'CAM_1', 'PAL_2': 'CAM_2', 'PAL_3': 'CAM_3', 'PAL_4': 'CAM_4',
+    'PAL_5': 'CAM_5', 'PAL_6': 'CAM_6', 'PAL_7': 'E4_3',  'PAL_8': 'E4_4',
+    'E1_6': 'CAM_1',  'EX_FIG_WORD': 'CAM_1',
+    'E3_1': 'SIL_W_G1', 'E3_2': 'SIL_W_G1',
+    'E2_1': 'ENCONTROS', 'E2_2': 'T', 'E2_3': 'P', 'E2_4': 'T'
+};
+
+const VERB_PLAY_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+
+function isCamilaCycleModule(modId) {
+    const id = String(modId || '');
+    const mod = getEffectiveEidosModules().find(m => m.id === id);
+    return !!(mod && mod.engine === 'CAMILA_CYCLE_ENGINE');
+}
+
+function isSilWordTrainModule(modId) {
+    const id = String(modId || '');
+    const mod = getEffectiveEidosModules().find(m => m.id === id);
+    return !!(mod && mod.engine === 'SIL_WORD_TRAIN');
+}
+
+/* 22.1 Saneamento de saves legados */
+function sanitizeStateForV41(st) {
+    if (!st || typeof st !== 'object') return;
+
+    if (Array.isArray(st.dailyQueue)) {
+        const migratedQueue = [];
+        st.dailyQueue.forEach(id => {
+            const mapped = REMOVED_LEGACY_IDS_V41.has(id) ? LEGACY_TO_V41_MIGRATION_MAP[id] : id;
+            if (mapped && !migratedQueue.includes(mapped)) migratedQueue.push(mapped);
+        });
+        st.dailyQueue = migratedQueue.slice(0, 5);
+    }
+
+    if (Array.isArray(st.unlocked)) {
+        const nextUnlocked = new Set();
+        st.unlocked.forEach(id => {
+            if (REMOVED_LEGACY_IDS_V41.has(id)) {
+                const mapped = LEGACY_TO_V41_MIGRATION_MAP[id];
+                if (mapped) nextUnlocked.add(mapped);
+            } else {
+                nextUnlocked.add(id);
+            }
+        });
+        nextUnlocked.add('CAM_1');
+        st.unlocked = Array.from(nextUnlocked);
+    }
+
+    if (st.moduleProgress && typeof st.moduleProgress === 'object') {
+        Object.keys(st.moduleProgress).forEach(k => {
+            const p = st.moduleProgress[k];
+            if (p && typeof p.prereqMastered !== 'boolean') {
+                p.prereqMastered = false;
+            }
+        });
+    }
+}
+
+(function installV41StateMigrationHook() {
+    if (typeof normalizeStudentState === 'function' && !normalizeStudentState._v41Patched) {
+        const origNorm = normalizeStudentState;
+        normalizeStudentState = function (st) {
+            origNorm(st);
+            sanitizeStateForV41(st);
+        };
+        normalizeStudentState._v41Patched = true;
+    }
+    if (state) {
+        sanitizeStateForV41(state);
+        saveState();
+    }
+})();
+
+/* 22.2 Player de Tiras .webp (2 a 4 quadros • Quadro 1 congelado • Play SVG máx. 3x) */
+function triggerVerbStripPlay(imgEl) {
+    if (!imgEl) return;
+    imgEl.classList.remove('playing');
+    void imgEl.offsetWidth;
+    imgEl.classList.add('playing');
+}
+
+function attachVerbStripAutoFreeze(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('.verb-strip-img').forEach(img => {
+        if (img._v42FreezeBound) return;
+        img._v42FreezeBound = true;
+        img.addEventListener('animationend', () => {
+            img.classList.remove('playing');
+        });
+    });
+}
+
+function buildVerbStripHTML(word, sizePx = 96, role = 'static') {
+    const cleanKey = String(word || '').replace(/-/g, '').trim().toUpperCase();
+    const meta = (typeof getVerbStripMeta === 'function') ? getVerbStripMeta(cleanKey) : null;
+    if (!meta) return null;
+
+    const isModel = (role === 'model');
+    const frameCount = Math.max(2, Math.min(4, Number(meta.frameCount || 4)));
+    const srcUrl = (meta.dataUrl || (String(meta.stripPath || '').startsWith('data:') ? meta.stripPath : `./${meta.stripPath}`));
+    const fallbackUrl = meta.fallbackStripPath ? `./${meta.fallbackStripPath}` : '';
+    const isNeg = !!meta.isNegative;
+
+    const hintBadge = isModel
+        ? `<span class="verb-strip-model-hint" aria-hidden="true">${VERB_PLAY_SVG}</span>`
+        : '';
+
+    const onErrJS = fallbackUrl
+        ? `if(!this.dataset.fbUsed){this.dataset.fbUsed='1';this.src='${fallbackUrl}';var x=this.parentElement.querySelector('.negation-x-overlay');if(x)x.style.display='flex';}else{this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';}`
+        : `this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';`;
+
+    const negOverlay = isNeg
+        ? `<div class="negation-x-overlay" style="display:${fallbackUrl ? 'none' : 'flex'};">${typeof NEGATION_X_SVG !== 'undefined' ? NEGATION_X_SVG : ''}</div>`
+        : '';
+
+    return `
+        <div class="verb-strip-wrap" data-verb-slug="${meta.slug}" data-verb-role="${role}">
+            <div class="verb-strip-viewport ${isModel ? 'is-model-trigger' : ''}" style="--verb-strip-size:${sizePx}px;">
+                <img
+                    src="${srcUrl}"
+                    alt="${meta.word}"
+                    class="verb-strip-img frames-${frameCount}"
+                    draggable="false"
+                    onerror="${onErrJS}"
+                >
+                <div style="display:none; position:absolute; inset:0; align-items:center; justify-content:center; font-size:0.75rem; font-weight:900; color:var(--text-light); background:#F1F5F9; padding:4px; text-align:center;">${meta.word}</div>
+                ${negOverlay}
+                ${hintBadge}
+            </div>
+        </div>
+    `;
+}
+
+function attachComparisonVerbPlayButton(cardEl, word, maxPlays = 3) {
+    if (!cardEl) return;
+    const cleanKey = String(word || '').replace(/-/g, '').trim().toUpperCase();
+    const meta = (typeof getVerbStripMeta === 'function') ? getVerbStripMeta(cleanKey) : null;
+    if (!meta) return;
+
+    attachVerbStripAutoFreeze(cardEl);
+    cardEl.classList.add('has-verb-play');
+
+    let remaining = maxPlays;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'verb-strip-play-btn';
+    btn.title = 'Ver ação';
+    btn.innerHTML = `${VERB_PLAY_SVG}<span>${remaining}</span>`;
+
+    const stopCardSelection = (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+    };
+
+    btn.addEventListener('pointerdown', stopCardSelection);
+    btn.addEventListener('mousedown', stopCardSelection);
+    btn.addEventListener('touchstart', stopCardSelection, { passive: false });
+    btn.addEventListener('click', (ev) => {
+        stopCardSelection(ev);
+        if (remaining <= 0) return;
+        remaining--;
+        const img = cardEl.querySelector('.verb-strip-img');
+        triggerVerbStripPlay(img);
+        const countEl = btn.querySelector('span');
+        if (countEl) countEl.innerText = String(remaining);
+        if (remaining <= 0) {
+            btn.disabled = true;
+            btn.classList.add('exhausted');
+        }
+    });
+
+    cardEl.appendChild(btn);
+}
+
+(function installVerbVisualHook() {
+    if (typeof getWordVisualRepresentationHTML === 'function' && !getWordVisualRepresentationHTML._v42VerbPatched) {
+        const origVisual = getWordVisualRepresentationHTML;
+        getWordVisualRepresentationHTML = function (word, sizeRem = 3.2) {
+            const meta = (typeof getVerbStripMeta === 'function') ? getVerbStripMeta(word) : null;
+            if (meta) {
+                const px = Math.max(68, Math.min(148, Math.round(Number(sizeRem || 3.2) * 30)));
+                return buildVerbStripHTML(word, px, 'static');
+            }
+            return origVisual(word, sizeRem);
+        };
+        getWordVisualRepresentationHTML._v42VerbPatched = true;
+    }
+})();
+
+/* 22.3 CAMILA_CYCLE_ENGINE (6 itens -> 2 blocos de 3 • Pré-teste, Pré-treino, Treino, Sonda) */
+function getCamilaFixedWords(modId, activeVar = 1) {
+    let items = getModuleVariationItems(modId, activeVar);
+    if (!Array.isArray(items) || items.length === 0) {
+        items = getPhasePool(modId, activeVar) || [];
+    }
+    return items
+        .map(w => String(w || '').replace(/-/g, '').trim().toUpperCase())
+        .filter(Boolean)
+        .slice(0, 6);
+}
+
+function chunkIntoGroupsOfThree(words) {
+    const groups = [];
+    for (let i = 0; i < words.length; i += 3) {
+        groups.push(words.slice(i, i + 3));
+    }
+    return groups;
+}
+
+function getDerangedOrder(items) {
+    const arr = [...items];
+    if (arr.length <= 1) return arr;
+    let out = shuffleArray(arr);
+    let guard = 0;
+    while (out.every((w, i) => w === arr[i]) && guard < 10) {
+        out = shuffleArray(arr);
+        guard++;
+    }
+    if (out.every((w, i) => w === arr[i])) {
+        out.push(out.shift());
+    }
+    return out;
+}
+
+function resolveNextCamilaStage(modId, forcedStage = null) {
+    if (forcedStage) return forcedStage;
+    const prog = getModuleProgress(modId);
+    const tCfg = getTaskConfig(modId);
+
+    if (tCfg && tCfg.forceCamilaPretrain) return 'PRETRAIN';
+    if (tCfg && tCfg.forceProbeMode === 'PROBE') return 'PROBE';
+    if (tCfg && tCfg.forceProbeMode === 'TRAIN') {
+        return prog.prereqMastered ? 'TRAIN' : 'PRETRAIN';
+    }
+
+    if (
+        state && state.settings && state.settings.autoEntryProbe !== false &&
+        !isModuleMasteredStatus(prog.status) &&
+        prog.baselineAcc === null &&
+        (prog.acquisitionSessions || 0) === 0 &&
+        !prog.prereqMastered
+    ) {
+        return 'PRETEST';
+    }
+
+    if (prog.mode === 'PROBE' || isModuleMasteredStatus(prog.status)) {
+        return 'PROBE';
+    }
+
+    if (!prog.prereqMastered) {
+        return 'PRETRAIN';
+    }
+
+    return 'TRAIN';
+}
+
+function getCamilaTrialsForCycle(stage, cycleNum, wordsList) {
+    const words = Array.isArray(wordsList) ? wordsList : [];
+    const groups = chunkIntoGroupsOfThree(words);
+
+    if (stage === 'PRETEST') {
+        return cycleNum === 1 ? groups.map(g => g.join(' • ')) : groups;
+    }
+    if (stage === 'PRETRAIN') {
+        return cycleNum === 1 ? [...words] : groups;
+    }
+    if (stage === 'TRAIN') {
+        return groups;
+    }
+    if (cycleNum === 1 || cycleNum === 2) return groups;
+    if (cycleNum === 3) return [...words];
+    return groups.map(g => g.join(' • '));
+}
+
+function startCamilaCycleModule(modId, forcedStage = null) {
+    const mod = getEffectiveEidosModules().find(m => m.id === modId);
+    if (!mod || !ensureSessionTimerStarted()) return;
+
+    const stage = resolveNextCamilaStage(modId, forcedStage);
+    const activeVar = getActiveVariationForModule(modId);
+    const words = getCamilaFixedWords(modId, activeVar);
+    if (words.length === 0) return;
+
+    const groups = chunkIntoGroupsOfThree(words);
+    const groupByWord = {};
+    groups.forEach(g => g.forEach(w => { groupByWord[w] = g; }));
+
+    const isCaa = (state.expressiveProfile === 'NAO_VOCAL_CAA');
+    let activeCycles = [1, 2];
+    let statsObj = resetSessionStats([1, 2], 1);
+
+    if (stage === 'PRETEST') {
+        activeCycles = isCaa ? [2] : [1, 2];
+        statsObj = {
+            c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? groups.length : 0 },
+            c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? words.length : 0 },
+            c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
+        };
+    } else if (stage === 'PRETRAIN' || stage === 'TRAIN') {
+        activeCycles = [1, 2];
+        statsObj = {
+            c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: words.length },
+            c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: words.length },
+            c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
+        };
+    } else {
+        activeCycles = isCaa ? [1, 2, 3] : [1, 2, 3, 4];
+        statsObj = {
+            c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: words.length },
+            c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: words.length },
+            c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: words.length },
+            c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? groups.length : 0 },
+            c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
+        };
+    }
+
+    const firstTrials = getCamilaTrialsForCycle(stage, activeCycles[0], words);
+
+    undoSnapshot = null;
+    session = {
+        phase: modId,
+        eidosMod: mod,
+        camilaStage: stage,
+        camilaTrio: [...words],
+        camilaGroups: groups,
+        camilaGroupByWord: groupByWord,
+        activeVar,
+        activeGear: null,
+        isProbeMode: (stage === 'PRETEST' || stage === 'PROBE'),
+        oneShotProbe: false,
+        isFastTrackEntryProbe: (stage === 'PRETEST'),
+        isPreTestChain: (stage === 'PRETEST'),
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: false,
+        isPalavrarioDrawer: false,
+        isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: null,
+        sylData: null,
+        phonData: null,
+        pool: [...words],
+        trials: firstTrials,
+        activeCycles,
+        currentCycleIdx: 0,
+        currentCycle: activeCycles[0],
+        isOnlyCycle3: false,
+        isPreReq: false,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
+        currentRenderedOptions: null,
+        isRepeating: false,
+        latencies: [],
+        itemsLog: [],
+        stats: statsObj
+    };
+    openGame();
+    renderTrial();
+}
+
+function renderCamilaMultiMTSBoard(groupWords, mode, modelArea, compArea, badge, badgeText) {
+    badge.innerText = badgeText;
+    modelArea.innerHTML = '';
+    compArea.innerHTML = '';
+
+    const leftOrder = Array.isArray(groupWords) ? [...groupWords] : [];
+    const rightOrder = getDerangedOrder(leftOrder);
+    const topoClass = getTopographicClasses();
+    const isEvalStage = (session.camilaStage === 'PRETEST' || session.camilaStage === 'PROBE');
+    const isColorDesmame = (mode === 'COLOR_BLACK');
+
+    const board = document.createElement('div');
+    board.className = 'multimts-board';
+    board.style.cssText = 'display:grid; grid-template-columns:1fr 1fr; gap:18px; width:100%; max-width:780px; align-items:stretch;';
+
+    const leftCol = document.createElement('div');
+    leftCol.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
+    const rightCol = document.createElement('div');
+    rightCol.style.cssText = 'display:flex; flex-direction:column; gap:12px;';
+
+    let selectedLeft = null;
+    let matchedCount = 0;
+    const pairAttempts = {};
+    leftOrder.forEach(w => { pairAttempts[w] = 0; });
+
+    const renderVisualForRole = (clean, sizePx, role) => {
+        const verbHtml = buildVerbStripHTML(clean, sizePx, role);
+        if (verbHtml) return verbHtml;
+        return getWordVisualRepresentationHTML(clean, sizePx / 30);
+    };
+
+    const renderCellContent = (word, side) => {
+        const clean = String(word).replace(/-/g, '').trim().toUpperCase();
+        if (mode === 'BB') return renderVisualForRole(clean, 86, side === 'LEFT' ? 'model' : 'comparison');
+        if (mode === 'BCC') {
+            if (side === 'LEFT') {
+                return `<div style="display:flex; align-items:center; justify-content:center; gap:12px; width:100%;">${renderVisualForRole(clean, 76, 'model')}<span style="font-size:1.5rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span></div>`;
+            }
+            return `<span style="font-size:1.7rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+        }
+        if (mode === 'BC') {
+            if (side === 'LEFT') return renderVisualForRole(clean, 86, 'model');
+            return `<span style="font-size:1.7rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+        }
+        if (mode === 'CB') {
+            if (side === 'LEFT') return `<span style="font-size:1.7rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+            return renderVisualForRole(clean, 86, 'comparison');
+        }
+        if (isColorDesmame) {
+            if (side === 'LEFT') return `<span style="font-size:1.7rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, true, false)}</span>`;
+            return `<span style="font-size:1.7rem; font-weight:900; color:#0F172A;">${clean}</span>`;
+        }
+        return clean;
+    };
+
+    const leftCards = [];
+    const rightCards = [];
+
+    leftOrder.forEach(w => {
+        const clean = String(w).replace(/-/g, '').trim().toUpperCase();
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `comp-card ${topoClass}`;
+        card.style.cssText = 'width:100%; min-height:92px; padding:10px 14px; display:flex; align-items:center; justify-content:center;';
+        card.dataset.word = clean;
+        card.innerHTML = renderCellContent(clean, 'LEFT');
+        attachVerbStripAutoFreeze(card);
+
+        card.onclick = () => {
+            if (blockClicks || card.dataset.matched === 'true') return;
+            playSound('click');
+            leftCards.forEach(c => c.classList.remove('selected-model'));
+            card.classList.add('selected-model');
+            selectedLeft = card;
+
+            const stripImg = card.querySelector('.verb-strip-img');
+            if (stripImg) triggerVerbStripPlay(stripImg);
+        };
+        leftCards.push(card);
+        leftCol.appendChild(card);
+    });
+
+    rightOrder.forEach(w => {
+        const clean = String(w).replace(/-/g, '').trim().toUpperCase();
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `comp-card ${topoClass}`;
+        card.style.cssText = 'width:100%; min-height:92px; padding:10px 14px; display:flex; align-items:center; justify-content:center;';
+        card.dataset.word = clean;
+        card.innerHTML = renderCellContent(clean, 'RIGHT');
+
+        if ((mode === 'CB' || mode === 'BB') && typeof getVerbStripMeta === 'function' && getVerbStripMeta(clean)) {
+            attachComparisonVerbPlayButton(card, clean, 3);
+        } else {
+            attachVerbStripAutoFreeze(card);
+        }
+
+        card.onclick = () => {
+            if (blockClicks || !selectedLeft || card.dataset.matched === 'true') return;
+            const targetWord = selectedLeft.dataset.word;
+            const cat = getCurrentStatCat();
+            const isMatch = (targetWord === clean);
+
+            if (isMatch) {
+                playSound('win');
+                selectedLeft.dataset.matched = 'true';
+                card.dataset.matched = 'true';
+                selectedLeft.classList.remove('selected-model');
+                selectedLeft.classList.add('feedback-correct');
+                card.classList.add('feedback-correct');
+                selectedLeft.style.opacity = '0.45';
+                card.style.opacity = '0.45';
+
+                const hadErr = (pairAttempts[targetWord] || 0) > 0;
+                const outcome = hadErr ? (isEvalStage ? 'N' : 'D') : 'I';
+                if (session.stats[cat]) {
+                    if (outcome === 'I') session.stats[cat].indep++;
+                    else if (outcome === 'D') session.stats[cat].dica++;
+                    else session.stats[cat].erro++;
+                }
+                logCurrentTrialOutcome(outcome, { itemOverride: targetWord });
+
+                selectedLeft = null;
+                matchedCount++;
+                if (matchedCount >= leftOrder.length) {
+                    blockClicks = true;
+                    setTimeout(() => advanceTrial(), state.settings.itiMs || 520);
+                }
+            } else {
+                playSound('click');
+                pairAttempts[targetWord] = (pairAttempts[targetWord] || 0) + 1;
+                card.classList.add('feedback-error');
+                setTimeout(() => card.classList.remove('feedback-error'), 380);
+
+                if (session.camilaStage === 'PRETEST') {
+                    session.preTestErrorsCount = (session.preTestErrorsCount || 0) + 1;
+                    if (session.stats[cat]) session.stats[cat].erro++;
+                    logCurrentTrialOutcome('N', { itemOverride: targetWord });
+                    if (session.preTestErrorsCount >= 3) {
+                        blockClicks = true;
+                        setTimeout(() => abortCamilaPretestToTraining(), 420);
+                    }
+                } else if (session.camilaStage === 'PROBE') {
+                    selectedLeft.dataset.matched = 'true';
+                    selectedLeft.classList.remove('selected-model');
+                    selectedLeft.style.opacity = '0.35';
+                    const trueRight = rightCards.find(rc => rc.dataset.word === targetWord);
+                    if (trueRight) {
+                        trueRight.dataset.matched = 'true';
+                        trueRight.style.opacity = '0.35';
+                    }
+                    if (session.stats[cat]) session.stats[cat].erro++;
+                    logCurrentTrialOutcome('N', { itemOverride: targetWord });
+                    selectedLeft = null;
+                    matchedCount++;
+                    if (matchedCount >= leftOrder.length) {
+                        blockClicks = true;
+                        setTimeout(() => advanceTrial(), state.settings.itiMs || 520);
+                    }
+                }
+            }
+        };
+        rightCards.push(card);
+        rightCol.appendChild(card);
+    });
+
+    board.appendChild(leftCol);
+    board.appendChild(rightCol);
+    compArea.appendChild(board);
+}
+
+function renderCamilaThreeWordReadingCard(joinedWordsStr, modelArea, compArea, badge, badgeText, abaDock) {
+    badge.innerText = badgeText;
+    const words = String(joinedWordsStr || '').split('•').map(s => s.trim()).filter(Boolean);
+    const topoClass = getTopographicClasses();
+
+    const cardsHTML = words.map(w =>
+        `<div class="model-card ${topoClass}" style="font-size:2.35rem; padding:20px 28px; color:#0F172A; min-width:170px; text-align:center;">${formatStimulusTextHTML(w, session.phase, false, true)}</div>`
+    ).join('');
+
+    modelArea.innerHTML = `<div style="display:flex; flex-wrap:wrap; gap:14px; justify-content:center; align-items:center; width:100%;">${cardsHTML}</div>`;
+    compArea.innerHTML = `<div style="font-size:0.9rem; font-weight:800; color:var(--text-light);">Leia as 3 palavras em voz alta • Valide no painel abaixo</div>`;
+    if (abaDock) abaDock.style.display = 'flex';
+}
+
+function renderCamilaCycleTrial(modelArea, compArea, badge, abaDock) {
+    const stage = session.camilaStage;
+    const cycle = session.currentCycle;
+    const curTrial = session.trials[session.currentTrialIdx];
+    const topoClass = getTopographicClasses();
+
+    if (stage === 'PRETEST') {
+        if (cycle === 1) {
+            renderCamilaThreeWordReadingCard(curTrial, modelArea, compArea, badge, 'Pré-teste • Leitura (C → D)', abaDock);
+            return;
+        }
+        renderCamilaMultiMTSBoard(curTrial, 'BC', modelArea, compArea, badge, 'Pré-teste • Significado (B → C)');
+        return;
+    }
+
+    if (stage === 'PRETRAIN') {
+        if (cycle === 1) {
+            badge.innerText = 'Pré-treino • Auditivo → Figura (A → B)';
+            const target = String(curTrial || '').toUpperCase();
+            const group = (session.camilaGroupByWord && session.camilaGroupByWord[target])
+                ? session.camilaGroupByWord[target]
+                : (session.camilaTrio || []).slice(0, 3);
+
+            modelArea.innerHTML = `<button type="button" class="model-audio-btn" onclick="speakTTS('${target}')">${UI_SVGS.volume}</button>`;
+            setTimeout(() => speakTTS(target), 260);
+
+            const opts = shuffleArray([...group]);
+            opts.forEach(opt => {
+                const btn = document.createElement('div');
+                btn.className = 'comp-card img-only';
+                btn.dataset.correct = (opt === target) ? 'true' : 'false';
+                const verbHtml = buildVerbStripHTML(opt, 112, 'comparison');
+                btn.innerHTML = verbHtml || getWordVisualRepresentationHTML(opt, 3.6);
+                if (verbHtml) attachComparisonVerbPlayButton(btn, opt, 3);
+                bindMTSCardInteraction(btn, opt === target);
+                compArea.appendChild(btn);
+            });
+            return;
+        }
+        renderCamilaMultiMTSBoard(curTrial, 'BB', modelArea, compArea, badge, 'Pré-treino • Identidade (B → B)');
+        return;
+    }
+
+    if (stage === 'TRAIN') {
+        if (cycle === 1) {
+            renderCamilaMultiMTSBoard(curTrial, 'BCC', modelArea, compArea, badge, 'Treino • Composto (BC → C)');
+        } else {
+            renderCamilaMultiMTSBoard(curTrial, 'BC', modelArea, compArea, badge, 'Treino • Significado (B → C)');
+        }
+        return;
+    }
+
+    if (cycle === 1) {
+        renderCamilaMultiMTSBoard(curTrial, 'BC', modelArea, compArea, badge, 'Sonda 1/4 • Compreensão (B → C)');
+    } else if (cycle === 2) {
+        renderCamilaMultiMTSBoard(curTrial, 'CB', modelArea, compArea, badge, 'Sonda 2/4 • Simetria (C → B)');
+    } else if (cycle === 3) {
+        badge.innerText = 'Sonda 3/4 • Transitividade (A → C)';
+        const target = String(curTrial || '').toUpperCase();
+        const group = (session.camilaGroupByWord && session.camilaGroupByWord[target])
+            ? session.camilaGroupByWord[target]
+            : (session.camilaTrio || []).slice(0, 3);
+
+        modelArea.innerHTML = `<button type="button" class="model-audio-btn" onclick="speakTTS('${target}')">${UI_SVGS.volume}</button>`;
+        setTimeout(() => speakTTS(target), 260);
+
+        const opts = shuffleArray([...group]);
+        opts.forEach(opt => {
+            const btn = document.createElement('div');
+            btn.className = `comp-card ${topoClass}`;
+            btn.dataset.correct = (opt === target) ? 'true' : 'false';
+            btn.innerHTML = formatStimulusTextHTML(opt, session.phase, false, true);
+            bindMTSCardInteraction(btn, opt === target);
+            compArea.appendChild(btn);
+        });
+    } else {
+        renderCamilaThreeWordReadingCard(curTrial, modelArea, compArea, badge, 'Sonda 4/4 • Comportamento Textual (C → D)', abaDock);
+    }
+}
+
+function abortCamilaPretestToTraining() {
+    if (!session || !session.eidosMod) return;
+    stopAllActiveAudios();
+    clearAllTrialTimers();
+    const modId = session.phase;
+    const prog = getModuleProgress(modId);
+    prog.baselineAcc = 0;
+    prog.mode = 'TRAIN';
+    saveState();
+
+    const nextStage = prog.prereqMastered ? 'TRAIN' : 'PRETRAIN';
+    customAlert(
+        'Pré-teste Encerrado',
+        nextStage === 'PRETRAIN'
+            ? 'Foram registrados erros no Pré-teste. Vamos iniciar pelo Pré-treino de figuras (A→B / B→B).'
+            : 'Foram registrados erros no Pré-teste. Vamos iniciar o Treino completo (BC→C e B→C).',
+        () => startCamilaCycleModule(modId, nextStage),
+        false
+    );
+}
+
+function finalizeCamilaCycleBlock() {
+    stopAllActiveAudios();
+    clearAllTrialTimers();
+    if (typeof updateGameProgressBar === 'function') updateGameProgressBar(true, 100);
+
+    const modId = session.phase;
+    const stage = session.camilaStage;
+    const prog = getModuleProgress(modId);
+    const tCfg = getTaskConfig(modId);
+    const crit = state.settings.crit || 90;
+    const targetDays = state.settings.consecDays || 2;
+    const todayStr = new Date().toLocaleDateString('pt-BR');
+
+    const s = session.stats;
+    const totalTrials = s.c1.total + s.c2.total + s.c3.total + s.c4.total;
+    const totalIndep = s.c1.indep + s.c2.indep + s.c3.indep + s.c4.indep;
+    const totalDica = s.c1.dica + s.c2.dica + s.c3.dica + s.c4.dica;
+    const totalErro = s.c1.erro + s.c2.erro + s.c3.erro + s.c4.erro;
+    const totalNR = (s.c1.nr || 0) + (s.c2.nr || 0) + (s.c3.nr || 0) + (s.c4.nr || 0);
+    const accuracy = totalTrials > 0 ? Math.round((totalIndep / totalTrials) * 100) : 0;
+    const avgLatency = session.latencies.length > 0
+        ? Number((session.latencies.reduce((a, b) => a + b, 0) / session.latencies.length).toFixed(2))
+        : 0;
+
+    if (stage === 'PRETRAIN') {
+        prog.prereqMastered = true;
+        if (tCfg) tCfg.forceCamilaPretrain = false;
+        saveState();
+
+        const modal = document.getElementById('modal-result');
+        const title = document.getElementById('result-title');
+        const desc = document.getElementById('result-desc');
+        const banner = document.getElementById('result-streak-banner');
+        const actions = document.getElementById('result-actions');
+        if (title) title.innerText = 'Pré-treino Concluído!';
+        if (desc) desc.innerText = 'Reconhecimento de figuras (A→B) e identidade (B→B) verificados. Pronto para iniciar o Treino.';
+        if (banner) banner.innerHTML = `<span class="meta-chip" style="background:var(--primary-light); color:var(--primary-dark);">Pré-treino Concluído • Não altera ofensiva</span>`;
+        if (actions) {
+            actions.innerHTML = `
+                <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeResult(); openGrid()">Voltar</button>
+                <button type="button" class="btn-action" style="flex:1.5;" onclick="closeResult(); startCamilaCycleModule('${modId}', 'TRAIN')">Iniciar Treino</button>
+            `;
+        }
+        if (modal) modal.style.display = 'flex';
+        return;
+    }
+
+    let isSuccess = false;
+    let statusLabel = 'Em Treino';
+    let earnedTokens = 0;
+
+    if (stage === 'PRETEST') {
+        prog.baselineAcc = accuracy;
+        if (accuracy === 100) {
+            isSuccess = true;
+            prog.status = 'mastered_pretest';
+            prog.masteryOrigin = 'mastered_pretest';
+            prog.mode = 'PROBE';
+            prog.bestAcc = 100;
+            prog.lastDate = todayStr;
+            if (!state.manualProgressionOverride) unlockNextInSequence(modId);
+            statusLabel = 'Domínio Prévio';
+        } else {
+            prog.mode = 'TRAIN';
+            prog.streak = 0;
+            statusLabel = 'Encaminhado ao Treino';
+        }
+    } else if (stage === 'TRAIN') {
+        prog.acquisitionSessions = (prog.acquisitionSessions || 0) + 1;
+        if (accuracy > (prog.bestAcc || 0)) prog.bestAcc = accuracy;
+        if (accuracy >= crit) {
+            isSuccess = true;
+            const strictDay = state.settings.strictDay !== false;
+            const alreadyCountedToday = strictDay && prog.lastDate === todayStr && (prog.streak || 0) > 0;
+            if (!alreadyCountedToday) {
+                prog.streak = (prog.streak || 0) + 1;
+                prog.lastDate = todayStr;
+            }
+            const blockTokens = (tCfg && typeof tCfg.rewardTokens === 'number' && tCfg.rewardTokens >= 0)
+                ? tCfg.rewardTokens
+                : ((state.tokens && state.tokens.rules && state.tokens.rules.enabled) ? (state.tokens.rules.pointsPerMasteryBlock ?? 2) : 0);
+            if (blockTokens > 0 && state.tokens) {
+                state.tokens.balance = (state.tokens.balance || 0) + blockTokens;
+                state.tokens.totalEarned = (state.tokens.totalEarned || 0) + blockTokens;
+                earnedTokens = blockTokens;
+                if (Array.isArray(state.tokens.ledger)) {
+                    state.tokens.ledger.unshift({ date: todayStr, delta: blockTokens, reason: `Critério Treino • ${session.eidosMod.title}` });
+                }
+            }
+            if (prog.streak >= targetDays) {
+                prog.mode = 'PROBE';
+                statusLabel = 'Sonda Liberada';
+            } else {
+                statusLabel = 'Meta Atingida';
+            }
+        } else {
+            prog.streak = 0;
+            statusLabel = 'Em Treino';
+        }
+    } else if (stage === 'PROBE') {
+        if (accuracy >= crit) {
+            isSuccess = true;
+            prog.status = 'mastered_trained';
+            prog.masteryOrigin = 'mastered_trained';
+            prog.mode = 'PROBE';
+            prog.bestAcc = Math.max(prog.bestAcc || 0, accuracy);
+            prog.lastDate = todayStr;
+            if (!state.manualProgressionOverride) unlockNextInSequence(modId);
+
+            const masteryTokens = (state.tokens && state.tokens.rules && state.tokens.rules.enabled) ? 7 : 0;
+            if (masteryTokens > 0 && state.tokens) {
+                state.tokens.balance = (state.tokens.balance || 0) + masteryTokens;
+                state.tokens.totalEarned = (state.tokens.totalEarned || 0) + masteryTokens;
+                earnedTokens = masteryTokens;
+                if (Array.isArray(state.tokens.ledger)) {
+                    state.tokens.ledger.unshift({ date: todayStr, delta: masteryTokens, reason: `Maestria (Sonda) • ${session.eidosMod.title}` });
+                }
+            }
+            statusLabel = 'Consolidado';
+        } else {
+            prog.streak = 0;
+            prog.mode = 'TRAIN';
+            prog.revertedToTrain = true;
+            statusLabel = 'Retorno ao Treino';
+        }
+    }
+
+    prog.lastEarnedTokens = earnedTokens;
+    updateTokenBalanceUI();
+
+    const modeTagMap = { PRETEST: ' [PRÉ-TESTE]', TRAIN: ' [TREINO]', PROBE: ' [SONDA]' };
+    const logEntry = {
+        sessionUUID: (window.AlfaSync && window.AlfaSync.generateSessionUUID) ? window.AlfaSync.generateSessionUUID() : undefined,
+        n: state.student || 'ALUNO',
+        d: todayStr,
+        h: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        tipo: 'CAMILA_CYCLE_ENGINE',
+        modId,
+        modLabel: `${session.eidosMod.code} ${session.eidosMod.title}`,
+        eidosCode: session.eidosMod.code,
+        fase: `${session.eidosMod.code} ${session.eidosMod.title}${modeTagMap[stage] || ''}`,
+        isProbe: (stage === 'PRETEST' || stage === 'PROBE'),
+        itemsLog: Array.isArray(session.itemsLog) ? [...session.itemsLog] : [],
+        adaptationsSnapshot: (typeof buildAdaptationsSnapshot === 'function') ? buildAdaptationsSnapshot(modId) : null,
+        sessionNote: '',
+        variacao: session.activeVar || 1,
+        nv: 'EIXO_PALAVRAS',
+        crit,
+        acc: accuracy,
+        lat: avgLatency,
+        streak: prog.status === 'mastered_pretest' ? 'Pré-teste' : `${prog.streak}/${targetDays}`,
+        status: statusLabel,
+        resumoABA: { I: totalIndep, D: totalDica, N: totalErro, NR: totalNR, T: totalTrials },
+        ciclos: session.stats
+    };
+
+    state.log.push(logEntry);
+    saveState();
+
+    if (window.AlfaSync && tenantsIndex && tenantsIndex.activeStudentId) {
+        window.AlfaSync.enqueueSyncItem('SESSION_LOG', logEntry.sessionUUID || ('cam_' + Date.now()), {
+            session_uuid: logEntry.sessionUUID,
+            student_id: tenantsIndex.activeStudentId,
+            module_id: modId,
+            session_date: todayStr,
+            payload: logEntry
+        });
+        window.AlfaSync.enqueueSyncItem('STUDENT', tenantsIndex.activeStudentId, {
+            first_name: state.student,
+            birth_year: state.birthYear || null,
+            entry_route: state.entryRoute || 'FONICA',
+            lgpd_consent: state.lgpdConsent || { accepted: false, timestamp: null, policyVersion: '1.0' },
+            state_snapshot: state
+        });
+    }
+
+    showResultModal(isSuccess, accuracy, avgLatency, prog);
+
+    const desc = document.getElementById('result-desc');
+    const actions = document.getElementById('result-actions');
+    if (stage === 'PRETEST' && accuracy < 100) {
+        const nextSt = prog.prereqMastered ? 'TRAIN' : 'PRETRAIN';
+        if (desc) desc.innerText = `Pré-teste com ${accuracy}% — é necessário passar pelo treino completo.`;
+        if (actions) {
+            actions.innerHTML = `
+                <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeResult(); openGrid()">Depois</button>
+                <button type="button" class="btn-action" style="flex:1.5;" onclick="closeResult(); startCamilaCycleModule('${modId}', '${nextSt}')">${nextSt === 'PRETRAIN' ? 'Ir ao Pré-treino' : 'Iniciar Treino'}</button>
+            `;
+        }
+    } else if (stage === 'TRAIN' && prog.mode === 'PROBE') {
+        if (desc) desc.innerText = 'Ofensiva do Treino completa! A Sonda de 4 ciclos está liberada para validar a maestria.';
+        if (actions) {
+            actions.innerHTML = `
+                <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeResult(); openGrid()">Depois</button>
+                <button type="button" class="btn-action" style="flex:1.5; background:var(--success); border-bottom-color:var(--success-dark);" onclick="closeResult(); startCamilaCycleModule('${modId}', 'PROBE')">Iniciar Sonda</button>
+            `;
+        }
+    } else if (stage === 'PROBE' && !isSuccess) {
+        if (desc) desc.innerText = `Sonda em ${accuracy}% (meta ${crit}%). A ofensiva foi zerada para retomar o Treino.`;
+    }
+}
+
+/* 22.4 Motor SIL_WORD_TRAIN (4 ciclos opcionais de palavras por Gear) */
+function startSilWordTrainModule(modId, forceProbe = false) {
+    const mod = getEffectiveEidosModules().find(m => m.id === modId);
+    if (!mod || !ensureSessionTimerStarted()) return;
+
+    const activeVar = getActiveVariationForModule(modId);
+    const rawItems = getModuleVariationItems(modId, activeVar) || [];
+    const fixedItems = rawItems.slice(0, 6);
+    if (fixedItems.length === 0) return;
+
+    const cleanWords = fixedItems.map(w => String(w).replace(/-/g, '').trim().toUpperCase());
+    const groups3x3 = chunkIntoGroupsOfThree(cleanWords);
+    const inProbe = forceProbe || isModuleInProbeMode(modId);
+    const activeCycles = inProbe ? [4] : filterCyclesByTaskConfig(modId, [1, 2, 3, 4]);
+    const firstCycle = activeCycles[0];
+
+    const initialTrials = (firstCycle === 1 || firstCycle === 3)
+        ? [...groups3x3]
+        : (firstCycle === 2 ? [...fixedItems] : [...cleanWords]);
+
+    undoSnapshot = null;
+    session = {
+        phase: modId,
+        eidosMod: mod,
+        activeVar,
+        activeGear: mod.gear || getActiveSyllabaryGearId(),
+        isProbeMode: inProbe,
+        oneShotProbe: false,
+        isFastTrackEntryProbe: false,
+        isPreTestChain: false,
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: false,
+        isPalavrarioDrawer: false,
+        isPhonemeCheckpoint: false,
+        silWordData: { hyphenated: [...fixedItems], clean: [...cleanWords], groups: groups3x3 },
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        crmtsStepStats: null,
+        sylData: null,
+        phonData: null,
+        pool: [...cleanWords],
+        trials: initialTrials,
+        activeCycles,
+        currentCycleIdx: 0,
+        currentCycle: firstCycle,
+        isOnlyCycle3: false,
+        isPreReq: false,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        currentCrmtsOutcome: null,
+        currentRenderedOptions: null,
+        isRepeating: false,
+        latencies: [],
+        itemsLog: [],
+        stats: {
+            c0: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c1: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(1) ? cleanWords.length : 0 },
+            c2: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(2) ? fixedItems.length : 0 },
+            c3: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(3) ? cleanWords.length : 0 },
+            c4: { indep: 0, dica: 0, erro: 0, nr: 0, total: activeCycles.includes(4) ? cleanWords.length : 0 },
+            c5: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 },
+            c6: { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 }
+        }
+    };
+    openGame();
+    renderTrial();
+}
+
+function renderSilWordTrainTrial(modelArea, compArea, badge, abaDock) {
+    const cycle = session.currentCycle;
+    const curTrial = session.trials[session.currentTrialIdx];
+
+    if (cycle === 1) {
+        renderCamilaMultiMTSBoard(curTrial, 'BCC', modelArea, compArea, badge, 'Palavras da Gear • Pré-treino (BC → C)');
+        return;
+    }
+    if (cycle === 2) {
+        renderCrmtsTransferLadderTrial(curTrial, 1, modelArea, compArea, badge, abaDock);
+        badge.innerText = 'Palavras da Gear • Construção CRMTS';
+        return;
+    }
+    if (cycle === 3) {
+        renderCamilaMultiMTSBoard(curTrial, 'COLOR_BLACK', modelArea, compArea, badge, 'Palavras da Gear • Desmame Cor → Preto');
+        return;
+    }
+    if (state.expressiveProfile === 'NAO_VOCAL_CAA') {
+        renderCaaNonVocalAdaptedTrial(curTrial, modelArea, compArea, badge, abaDock);
+        return;
+    }
+    const w = String(curTrial || '').toUpperCase();
+    badge.innerText = 'Palavras da Gear • Sonda de Leitura';
+    modelArea.innerHTML = `<div class="model-card ${getTopographicClasses()}" style="font-size:3.2rem; padding:26px 46px; color:#0F172A;">${formatStimulusTextHTML(w, session.phase, false, true)}</div>`;
+    compArea.innerHTML = `<div style="font-size:0.92rem; font-weight:800; color:var(--text-light);">Leia em voz alta • Registre no painel abaixo</div>`;
+    if (abaDock) abaDock.style.display = 'flex';
+}
+
+/* 22.5 Vogal em vermelho (#EF4444) no Ciclo 5 do Alfabeto Fonológico */
+function highlightRedVowelHTML(syllableText) {
+    return String(syllableText || '').replace(/([AEIOUÁÉÍÓÚÂÊÔÃÕaeiouáéíóúâêôãõ])/g, '<span style="color:#EF4444;">$1</span>');
+}
+
+(function installPhonologicalRedVowelHook() {
+    if (typeof bindSyllableFusionSlider === 'function' && !bindSyllableFusionSlider._v41RedVowelHooked) {
+        const origBind = bindSyllableFusionSlider;
+        bindSyllableFusionSlider = function (trackId, consId, vowId, fillId, resultId, sylStr) {
+            origBind(trackId, consId, vowId, fillId, resultId, sylStr);
+            const vowEl = document.getElementById(vowId);
+            const resEl = document.getElementById(resultId);
+            if (vowEl) {
+                vowEl.style.color = '#EF4444';
+                vowEl.style.borderColor = '#FCA5A5';
+            }
+            if (resEl) {
+                const applyRed = () => {
+                    const txt = resEl.textContent ? resEl.textContent.trim() : '';
+                    if (txt && !resEl.querySelector('span[style*="EF4444"]')) {
+                        const firstSpan = resEl.querySelector('span');
+                        if (firstSpan) firstSpan.innerHTML = highlightRedVowelHTML(firstSpan.textContent);
+                    }
+                };
+                applyRed();
+                if (typeof MutationObserver !== 'undefined') {
+                    const obs = new MutationObserver(() => {
+                        obs.disconnect();
+                        applyRed();
+                        obs.observe(resEl, { childList: true, characterData: true, subtree: true });
+                    });
+                    obs.observe(resEl, { childList: true, characterData: true, subtree: true });
+                }
+            }
+        };
+        bindSyllableFusionSlider._v41RedVowelHooked = true;
+    }
+})();
+
+/* 22.6 Hooks unificados (Play, Sonda, Render, Ciclo, Pré-teste e Toggle Pré-treino) */
+(function installV42EngineHooks() {
+    if (typeof triggerCardPlay === 'function' && !triggerCardPlay._v42Patched) {
+        const origPlay = triggerCardPlay;
+        triggerCardPlay = function (id, isEidos, forceDirectPlay = false) {
+            if (isCamilaCycleModule(id)) {
+                playSound('click');
+                startCamilaCycleModule(id);
+                return;
+            }
+            if (isSilWordTrainModule(id)) {
+                playSound('click');
+                startSilWordTrainModule(id);
+                return;
+            }
+            return origPlay(id, isEidos, forceDirectPlay);
+        };
+        triggerCardPlay._v42Patched = true;
+    }
+
+    if (typeof runOneShotProbe === 'function' && !runOneShotProbe._v42Patched) {
+        const origProbe = runOneShotProbe;
+        runOneShotProbe = function (modId, isEidos) {
+            if (isCamilaCycleModule(modId)) {
+                closeTaskActionSheet();
+                startCamilaCycleModule(modId, 'PROBE');
+                return;
+            }
+            if (isSilWordTrainModule(modId)) {
+                closeTaskActionSheet();
+                startSilWordTrainModule(modId, true);
+                return;
+            }
+            return origProbe(modId, isEidos);
+        };
+        runOneShotProbe._v42Patched = true;
+    }
+
+    if (typeof dispatchPacote4Renderer === 'function' && !dispatchPacote4Renderer._v42Patched) {
+        const origDisp = dispatchPacote4Renderer;
+        dispatchPacote4Renderer = function (modelArea, compArea, badge, abaDock) {
+            const counterPill = document.getElementById('trial-counter-pill');
+            const done = () => {
+                if (counterPill) counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
+                setTimeout(() => { blockClicks = false; }, state.settings.latency || 400);
+                return true;
+            };
+            if (session && session.eidosMod && session.eidosMod.engine === 'CAMILA_CYCLE_ENGINE') {
+                renderCamilaCycleTrial(modelArea, compArea, badge, abaDock);
+                return done();
+            }
+            if (session && session.eidosMod && session.eidosMod.engine === 'SIL_WORD_TRAIN') {
+                renderSilWordTrainTrial(modelArea, compArea, badge, abaDock);
+                return done();
+            }
+            return origDisp(modelArea, compArea, badge, abaDock);
+        };
+        dispatchPacote4Renderer._v42Patched = true;
+    }
+
+    if (typeof finishCycle === 'function' && !finishCycle._v42Patched) {
+        const origFinish = finishCycle;
+        finishCycle = function () {
+            if (session && session.eidosMod && session.eidosMod.engine === 'CAMILA_CYCLE_ENGINE') {
+                session.currentTrialIdx = 0;
+                session.currentCycleIdx++;
+                if (session.currentCycleIdx >= session.activeCycles.length) {
+                    finalizeCamilaCycleBlock();
+                    return;
+                }
+                session.currentCycle = session.activeCycles[session.currentCycleIdx];
+                session.trials = getCamilaTrialsForCycle(session.camilaStage, session.currentCycle, session.camilaTrio);
+                renderTrial();
+                return;
+            }
+            if (session && session.eidosMod && session.eidosMod.engine === 'SIL_WORD_TRAIN' && session.silWordData) {
+                session.currentTrialIdx = 0;
+                session.currentCycleIdx++;
+                if (session.currentCycleIdx >= session.activeCycles.length) {
+                    checkBlockMastery();
+                    return;
+                }
+                session.currentCycle = session.activeCycles[session.currentCycleIdx];
+                const c = session.currentCycle;
+                if (c === 1 || c === 3) session.trials = [...session.silWordData.groups];
+                else if (c === 2) session.trials = [...session.silWordData.hyphenated];
+                else session.trials = [...session.silWordData.clean];
+                renderTrial();
+                return;
+            }
+            return origFinish();
+        };
+        finishCycle._v42Patched = true;
+    }
+
+    if (typeof recordMediatedTrial === 'function' && !recordMediatedTrial._v42Patched) {
+        const origRec = recordMediatedTrial;
+        recordMediatedTrial = function (outcomeCode, promptType = null) {
+            if (session && session.eidosMod && session.eidosMod.engine === 'CAMILA_CYCLE_ENGINE' && session.camilaStage === 'PRETEST') {
+                if (outcomeCode !== 'I') {
+                    session.preTestErrorsCount = (session.preTestErrorsCount || 0) + 1;
+                    if (session.preTestErrorsCount >= 3) {
+                        origRec(outcomeCode, promptType);
+                        setTimeout(() => abortCamilaPretestToTraining(), 350);
+                        return;
+                    }
+                }
+            }
+            return origRec(outcomeCode, promptType);
+        };
+        recordMediatedTrial._v42Patched = true;
+    }
+
+    if (typeof openStimuliEditor === 'function' && !openStimuliEditor._v42Patched) {
+        const origOpenEd = openStimuliEditor;
+        openStimuliEditor = function (modId) {
+            origOpenEd(modId);
+            const row = document.getElementById('task-camila-pretrain-row');
+            const chk = document.getElementById('task-cfg-camila-pretrain');
+            const isCam = isCamilaCycleModule(modId);
+            if (row) row.style.display = isCam ? 'flex' : 'none';
+            if (chk && isCam) {
+                const tCfg = getTaskConfig(modId);
+                const prog = getModuleProgress(modId);
+                chk.checked = !!(tCfg && tCfg.forceCamilaPretrain) || !prog.prereqMastered;
+            }
+        };
+        openStimuliEditor._v42Patched = true;
+    }
+
+    if (typeof saveStimuliEditorChanges === 'function' && !saveStimuliEditorChanges._v42Patched) {
+        const origSaveEd = saveStimuliEditorChanges;
+        saveStimuliEditorChanges = function () {
+            const modId = editorSession ? editorSession.modId : null;
+            origSaveEd();
+            if (modId && isCamilaCycleModule(modId)) {
+                const chk = document.getElementById('task-cfg-camila-pretrain');
+                const tCfg = getTaskConfig(modId);
+                if (chk && tCfg) {
+                    tCfg.forceCamilaPretrain = !!chk.checked;
+                    saveState();
+                }
+            }
+        };
+        saveStimuliEditorChanges._v42Patched = true;
+    }
+})();
+
+/* ============================================================================
+   23. PACOTE 3 CONSOLIDADO (v4.3.0)
+   POSSE (ETAPA 0 + AVATARES + TTS) • ATRIBUTOS • ESPAÇO • NEGAÇÃO • MICROFRASES
+   TRAVA isDigitalOnly NO ESTÚDIO A4 • MULTI-FRAME (2-4) • PONTE FATIADOR IFRAME
+   ============================================================================ */
+const PACKAGE_3_MODULE_IDS = new Set(['E4_P1', 'E4_A1', 'E4_E1', 'E4_N1']);
+let posseSequenceTimers = [];
+
+const APPLICATOR_AVATAR_SVG = {
+    M: `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+            <rect width="64" height="64" rx="32" fill="#DBEAFE"/>
+            <path d="M12 62c2-13 10-19 20-19s18 6 20 19" fill="#2563EB"/>
+            <circle cx="32" cy="27" r="13" fill="#FDE68A"/>
+            <path d="M19 25c1-9 7-14 13-14 7 0 12 4 13 14-4-4-8-5-13-5s-9 1-13 5z" fill="#334155"/>
+            <circle cx="27" cy="27" r="1.8" fill="#0F172A"/>
+            <circle cx="37" cy="27" r="1.8" fill="#0F172A"/>
+            <path d="M28 33c2 2 6 2 8 0" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+        </svg>`,
+    F: `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+            <rect width="64" height="64" rx="32" fill="#FCE7F3"/>
+            <path d="M16 32c0-13 7-21 16-21s16 8 16 21v14H16V32z" fill="#475569"/>
+            <path d="M12 62c2-13 10-19 20-19s18 6 20 19" fill="#DB2777"/>
+            <circle cx="32" cy="28" r="12.5" fill="#FDE68A"/>
+            <path d="M20 25c3-7 8-10 12-10s9 3 12 10c-4-3-8-4-12-4s-8 1-12 4z" fill="#475569"/>
+            <circle cx="27.5" cy="28" r="1.8" fill="#0F172A"/>
+            <circle cx="36.5" cy="28" r="1.8" fill="#0F172A"/>
+            <path d="M28 33.5c2 2 6 2 8 0" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+        </svg>`
+};
+
+const STUDENT_FALLBACK_AVATAR_SVG = `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+    <rect width="64" height="64" rx="32" fill="#DCFCE7"/>
+    <path d="M14 62c2-12 9-18 18-18s16 6 18 18" fill="#10B981"/>
+    <circle cx="32" cy="28" r="12" fill="#FDE68A"/>
+    <circle cx="27.5" cy="27.5" r="1.8" fill="#0F172A"/>
+    <circle cx="36.5" cy="27.5" r="1.8" fill="#0F172A"/>
+    <path d="M28 33c2 2.2 6 2.2 8 0" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+
+const NEGATION_X_SVG = `<svg viewBox="0 0 64 64" fill="none" stroke="#EF4444" stroke-width="7" stroke-linecap="round" aria-hidden="true">
+    <line x1="12" y1="12" x2="52" y2="52"/>
+    <line x1="52" y1="12" x2="12" y2="52"/>
+</svg>`;
+
+function clearPosseSequenceTimers() {
+    posseSequenceTimers.forEach(t => clearTimeout(t));
+    posseSequenceTimers = [];
+}
+
+function getActiveApplicatorGender() {
+    return (state && state.settings && state.settings.applicatorGender === 'F') ? 'F' : 'M';
+}
+
+function getApplicatorAvatarSVG() {
+    return APPLICATOR_AVATAR_SVG[getActiveApplicatorGender()] || APPLICATOR_AVATAR_SVG.M;
+}
+
+function hydrateStudentAvatarIntoElement(el) {
+    if (!el) return;
+    if (window.AlfaAvatar && typeof window.AlfaAvatar.renderBadge === 'function' && state && state.avatar) {
+        window.AlfaAvatar.renderBadge(el, state.avatar, 'badge');
+    } else {
+        el.innerHTML = STUDENT_FALLBACK_AVATAR_SVG;
+    }
+}
+
+function hydrateAllStudentMiniAvatars(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-student-avatar="1"]').forEach(el => hydrateStudentAvatarIntoElement(el));
+}
+
+(function installV43SettingsAndTimerHooks() {
+    if (typeof openSettings === 'function' && !openSettings._v43Patched) {
+        const origOpen = openSettings;
+        openSettings = function () {
+            origOpen();
+            const sel = document.getElementById('set-applicator-gender');
+            if (sel) sel.value = getActiveApplicatorGender();
+        };
+        openSettings._v43Patched = true;
+    }
+
+    if (typeof saveSettings === 'function' && !saveSettings._v43Patched) {
+        const origSave = saveSettings;
+        saveSettings = async function () {
+            const sel = document.getElementById('set-applicator-gender');
+            if (sel && state && state.settings) {
+                state.settings.applicatorGender = sel.value === 'F' ? 'F' : 'M';
+            }
+            return origSave();
+        };
+        saveSettings._v43Patched = true;
+    }
+
+    if (typeof clearAllTrialTimers === 'function' && !clearAllTrialTimers._v43Patched) {
+        const origClear = clearAllTrialTimers;
+        clearAllTrialTimers = function () {
+            clearPosseSequenceTimers();
+            origClear();
+        };
+        clearAllTrialTimers._v43Patched = true;
+    }
+})();
+
+/* 23.1 Visuais de Posse, Atributos, Espaço e Negação */
+function getMasteredNounsByGender(gender = 'M') {
+    const mastered = [];
+    if (state && state.moduleProgress) {
+        Object.keys(state.moduleProgress).forEach(modId => {
+            const p = state.moduleProgress[modId];
+            if (!p || !isModuleMasteredStatus(p.status)) return;
+            const items = getModuleVariationItems(modId, 1) || [];
+            items.forEach(raw => {
+                const w = String(raw || '').replace(/-/g, '').trim().toUpperCase();
+                const entry = WORD_BANK[w];
+                if (entry && ['OBJETO', 'ANIMAL', 'COMIDA'].includes(entry.cat) && getWordGender(w) === gender) {
+                    if (!mastered.includes(w)) mastered.push(w);
+                }
+            });
+        });
+    }
+    const fallbacks = (typeof POSSESSION_FALLBACK_NOUNS !== 'undefined' && POSSESSION_FALLBACK_NOUNS[gender])
+        ? POSSESSION_FALLBACK_NOUNS[gender]
+        : (gender === 'F' ? ['BOLA', 'MEIA', 'CASA'] : ['BOLO', 'CARRO', 'DADO']);
+    return [...new Set([...mastered, ...fallbacks])].slice(0, 3);
+}
+
+function getAllMasteredConcreteWords() {
+    const out = [];
+    if (state && state.moduleProgress) {
+        Object.keys(state.moduleProgress).forEach(modId => {
+            const p = state.moduleProgress[modId];
+            if (!p || !isModuleMasteredStatus(p.status)) return;
+            const items = getModuleVariationItems(modId, 1) || [];
+            items.forEach(raw => {
+                const w = String(raw || '').replace(/-/g, '').trim().toUpperCase();
+                if (WORD_BANK[w] && !out.includes(w)) out.push(w);
+            });
+        });
+    }
+    return out;
+}
+
+function buildPossessionCompositeHTML(pronounWord) {
+    const clean = String(pronounWord || '').replace(/-/g, '').trim().toUpperCase();
+    const map = (session && session.posseSetup && session.posseSetup.map) ? session.posseSetup.map : {};
+    const noun = map[clean] || (clean.endsWith('A') ? 'BOLA' : 'BOLO');
+    const isMe = (clean === 'MEU' || clean === 'MINHA');
+    const isYou = (clean === 'SEU' || clean === 'SUA');
+    const isUs = (clean === 'NOSSO' || clean === 'NOSSA');
+
+    let avatarsHTML = '';
+    if (isMe) {
+        avatarsHTML = `<span class="posse-mini-avatar" data-student-avatar="1">${STUDENT_FALLBACK_AVATAR_SVG}</span>`;
+    } else if (isYou) {
+        avatarsHTML = `<span class="posse-mini-avatar">${getApplicatorAvatarSVG()}</span>`;
+    } else if (isUs) {
+        avatarsHTML = `<span class="posse-mini-avatar" data-student-avatar="1">${STUDENT_FALLBACK_AVATAR_SVG}</span><span class="posse-mini-avatar">${getApplicatorAvatarSVG()}</span>`;
+    }
+
+    const objVisual = getWordVisualRepresentationHTML(noun, 2.2);
+    return `
+        <div class="posse-composite-scene" title="${clean} ${noun}">
+            <div class="posse-composite-avatars">${avatarsHTML}</div>
+            <span class="posse-plus-dot">+</span>
+            <div>${objVisual}</div>
+        </div>
+    `;
+}
+
+function buildAttributeFallbackSVG(itemMeta) {
+    const st = itemMeta ? itemMeta.state : 'BIG';
+    if (st === 'BIG' || st === 'SMALL') {
+        const r = st === 'BIG' ? 24 : 11;
+        return `<svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">
+            <rect x="4" y="4" width="56" height="56" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+            <circle cx="32" cy="34" r="${r}" fill="#38BDF8" stroke="#0284C7" stroke-width="2.5"/>
+        </svg>`;
+    }
+    if (st === 'CLEAN' || st === 'DIRTY') {
+        const spots = st === 'DIRTY'
+            ? `<circle cx="26" cy="34" r="5" fill="#92400E" opacity="0.85"/><circle cx="38" cy="29" r="4" fill="#78350F" opacity="0.8"/><circle cx="35" cy="40" r="3.5" fill="#92400E" opacity="0.8"/>`
+            : `<path d="M46 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FBBF24"/>`;
+        return `<svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">
+            <rect x="4" y="4" width="56" height="56" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+            <circle cx="32" cy="34" r="18" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3"/>
+            <circle cx="32" cy="34" r="12" fill="#F1F5F9"/>
+            ${spots}
+        </svg>`;
+    }
+    const isHot = (st === 'HOT');
+    return `<svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true">
+        <rect x="4" y="4" width="56" height="56" rx="12" fill="${isHot ? '#FEF2F2' : '#EFF6FF'}" stroke="#E2E8F0" stroke-width="2"/>
+        <rect x="20" y="26" width="24" height="26" rx="5" fill="${isHot ? '#FB923C' : '#38BDF8'}" stroke="${isHot ? '#C2410C' : '#0284C7'}" stroke-width="2.2"/>
+        ${isHot
+            ? `<path d="M26 22c0-4 4-4 4-8M34 22c0-4 4-4 4-8" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/>`
+            : `<path d="M32 10v12M26 16h12M28 12l8 8M36 12l-8 8" stroke="#0284C7" stroke-width="2" stroke-linecap="round"/>`}
+    </svg>`;
+}
+
+function buildSpaceFallbackSVG(pos, isCatVariant = false) {
+    const figColor = isCatVariant ? '#F59E0B' : '#EF4444';
+    const boxColor = isCatVariant ? '#D97706' : '#94A3B8';
+    const drawFigure = (cx, cy) => isCatVariant
+        ? `<circle cx="${cx}" cy="${cy}" r="8" fill="${figColor}"/><polygon points="${cx - 7},${cy - 4} ${cx - 4},${cy - 12} ${cx - 1},${cy - 6}" fill="${figColor}"/><polygon points="${cx + 7},${cy - 4} ${cx + 4},${cy - 12} ${cx + 1},${cy - 6}" fill="${figColor}"/>`
+        : `<circle cx="${cx}" cy="${cy}" r="8.5" fill="${figColor}" stroke="#B91C1C" stroke-width="1.5"/>`;
+
+    let bx = 22, by = 24, bw = 24, bh = 22, fx = 34, fy = 35;
+    if (pos === 'IN')    { bx = 20; by = 26; bw = 26; bh = 24; fx = 33; fy = 35; }
+    if (pos === 'OUT')   { bx = 12; by = 28; bw = 24; bh = 22; fx = 48; fy = 40; }
+    if (pos === 'ON')    { bx = 20; by = 32; bw = 24; bh = 22; fx = 32; fy = 22; }
+    if (pos === 'UNDER') { bx = 20; by = 14; bw = 24; bh = 20; fx = 32; fy = 45; }
+    if (pos === 'NEAR')  { bx = 18; by = 28; bw = 22; bh = 22; fx = 46; fy = 39; }
+    if (pos === 'FAR')   { bx = 8;  by = 30; bw = 18; bh = 20; fx = 54; fy = 40; }
+
+    return `<svg viewBox="0 0 64 64" width="84" height="84" aria-hidden="true">
+        <rect x="3" y="3" width="58" height="58" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2"/>
+        ${pos === 'IN' ? drawFigure(fx, fy) : ''}
+        <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="${pos === 'IN' ? 'rgba(148,163,184,0.35)' : boxColor}" stroke="#475569" stroke-width="2"/>
+        ${pos !== 'IN' ? drawFigure(fx, fy) : ''}
+    </svg>`;
+}
+
+function buildPackage3VisualHTML(word, sizePx = 86, role = 'static') {
+    const clean = String(word || '').replace(/-/g, '').trim().toUpperCase();
+    const modId = session ? session.phase : '';
+    const activeVar = (session && session.activeVar) ? Number(session.activeVar) : 1;
+
+    if (modId === 'E4_P1') return buildPossessionCompositeHTML(clean);
+
+    if (modId === 'E4_A1' && typeof ATTRIBUTE_ANCHORS !== 'undefined') {
+        const varMeta = ATTRIBUTE_ANCHORS[activeVar] || ATTRIBUTE_ANCHORS[1];
+        const item = varMeta.items[clean];
+        if (item) {
+            const imgPath = `./assets/img/atributos/${item.slug}.webp`;
+            const fbSvg = buildAttributeFallbackSVG(item);
+            return `<div style="position:relative; width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center;">
+                <img src="${imgPath}" alt="${clean}" style="max-width:100%; max-height:100%; object-fit:contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div style="display:none; align-items:center; justify-content:center;">${fbSvg}</div>
+            </div>`;
+        }
+    }
+
+    if (modId === 'E4_E1' && typeof SPACE_ANCHORS !== 'undefined') {
+        const varMeta = SPACE_ANCHORS[activeVar] || SPACE_ANCHORS[1];
+        const item = varMeta.items[clean];
+        if (item) {
+            const imgPath = `./assets/img/espaco/${item.slug}.webp`;
+            const fbSvg = buildSpaceFallbackSVG(item.pos, activeVar === 2);
+            return `<div style="position:relative; width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center;">
+                <img src="${imgPath}" alt="${clean}" style="max-width:100%; max-height:100%; object-fit:contain;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div style="display:none; align-items:center; justify-content:center;">${fbSvg}</div>
+            </div>`;
+        }
+    }
+
+    if (modId === 'E4_N1' && typeof NEGATION_ITEMS_META !== 'undefined') {
+        const nMeta = NEGATION_ITEMS_META[clean];
+        if (nMeta && nMeta.mode === 'IDENTITY') {
+            const baseVisual = getWordVisualRepresentationHTML(nMeta.noun, sizePx / 30);
+            if (!nMeta.isNegative) return baseVisual;
+            return `<div class="negation-visual-wrap">${baseVisual}<div class="negation-x-overlay">${NEGATION_X_SVG}</div></div>`;
+        }
+    }
+
+    const verbHtml = buildVerbStripHTML(clean, sizePx, role);
+    if (verbHtml) return verbHtml;
+    return getWordVisualRepresentationHTML(clean, sizePx / 30);
+}
+
+/* 23.2 Etapa 0 Observacional de Posse (E4_P1) */
+function renderPosseStage0Observational(modelArea, compArea, badge, abaDock) {
+    clearPosseSequenceTimers();
+    if (abaDock) abaDock.style.display = 'none';
+    badge.innerText = 'Etapa 0 • Pareamento de Posse';
+    modelArea.innerHTML = '';
+    compArea.innerHTML = '';
+
+    const setup = session.posseSetup;
+    const isF = (setup.gender === 'F');
+    const pMe = isF ? 'MINHA' : 'MEU';
+    const pYou = isF ? 'SUA' : 'SEU';
+    const pUs = isF ? 'NOSSA' : 'NOSSO';
+    const nouns = setup.nouns || (isF ? ['BOLA', 'MEIA', 'CASA'] : ['BOLO', 'CARRO', 'DADO']);
+
+    const stageEl = document.createElement('div');
+    stageEl.className = 'posse-stage';
+    stageEl.innerHTML = `
+        <div id="posse-prompt-banner" class="posse-prompt-banner">Qual você quer para você?</div>
+        <div class="posse-zones-grid">
+            <div id="posse-zone-me" class="posse-zone">
+                <span class="posse-zone-label">${pMe}</span>
+                <div class="posse-avatars-row">
+                    <div class="posse-avatar-slot" data-student-avatar="1">${STUDENT_FALLBACK_AVATAR_SVG}</div>
+                </div>
+                <div id="posse-slot-me" class="posse-assigned-slot"></div>
+            </div>
+            <div id="posse-zone-you" class="posse-zone">
+                <span class="posse-zone-label">${pYou}</span>
+                <div class="posse-avatars-row">
+                    <div class="posse-avatar-slot">${getApplicatorAvatarSVG()}</div>
+                </div>
+                <div id="posse-slot-you" class="posse-assigned-slot"></div>
+            </div>
+            <div id="posse-zone-us" class="posse-zone">
+                <span class="posse-zone-label">${pUs}</span>
+                <div class="posse-avatars-row">
+                    <div class="posse-avatar-slot" data-student-avatar="1">${STUDENT_FALLBACK_AVATAR_SVG}</div>
+                    <div class="posse-avatar-slot">${getApplicatorAvatarSVG()}</div>
+                </div>
+                <div id="posse-slot-us" class="posse-assigned-slot"></div>
+            </div>
+        </div>
+        <div id="posse-pick-row" class="posse-pick-row"></div>
+    `;
+
+    compArea.appendChild(stageEl);
+    hydrateAllStudentMiniAvatars(stageEl);
+
+    const pickRow = stageEl.querySelector('#posse-pick-row');
+    const banner = stageEl.querySelector('#posse-prompt-banner');
+    let picked = false;
+
+    const assignToZone = (zoneKey, pronoun, noun) => {
+        const zoneEl = stageEl.querySelector(`#posse-zone-${zoneKey}`);
+        const slotEl = stageEl.querySelector(`#posse-slot-${zoneKey}`);
+        stageEl.querySelectorAll('.posse-zone').forEach(z => z.classList.remove('zone-active'));
+        if (zoneEl) zoneEl.classList.add('zone-active');
+        if (slotEl) {
+            slotEl.innerHTML = `<div class="posse-assigned-slot">${getWordVisualRepresentationHTML(noun, 2.3)}</div>`;
+        }
+        setup.map[pronoun] = noun;
+        const phrase = `${pronoun.toLowerCase()} ${noun.toLowerCase()}`;
+        if (banner) banner.innerText = `${pronoun} ${noun}`;
+        speakTTS(phrase, true);
+    };
+
+    nouns.forEach(noun => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'posse-pick-card';
+        card.dataset.noun = noun;
+        card.innerHTML = `${getWordVisualRepresentationHTML(noun, 2.8)}<span style="font-size:0.86rem; font-weight:900; color:var(--text);">${noun}</span>`;
+        card.onclick = () => {
+            if (picked) return;
+            picked = true;
+            playSound('win');
+            card.classList.add('picked');
+
+            const rest = nouns.filter(n => n !== noun);
+            const secondNoun = rest[0] || nouns[1] || noun;
+            const thirdNoun = rest[1] || nouns[2] || noun;
+
+            assignToZone('me', pMe, noun);
+
+            const t1 = setTimeout(() => {
+                const c2 = pickRow.querySelector(`[data-noun="${secondNoun}"]`);
+                if (c2) c2.classList.add('picked');
+                assignToZone('you', pYou, secondNoun);
+            }, 2000);
+
+            const t2 = setTimeout(() => {
+                const c3 = pickRow.querySelector(`[data-noun="${thirdNoun}"]`);
+                if (c3) c3.classList.add('picked');
+                assignToZone('us', pUs, thirdNoun);
+            }, 4000);
+
+            const t3 = setTimeout(() => {
+                setup.completed = true;
+                renderTrial();
+            }, 6000);
+
+            posseSequenceTimers.push(t1, t2, t3);
+        };
+        pickRow.appendChild(card);
+    });
+
+    const tIntro = setTimeout(() => speakTTS('Qual você quer para você?', true), 300);
+    posseSequenceTimers.push(tIntro);
+}
+
+/* 23.3 Sondagem Final de Microfrases (C -> D Vocal ou CRMTS no perfil NAO_VOCAL_CAA) */
+function renderMicrophraseTrial(curTrial, modelArea, compArea, badge, abaDock) {
+    const isCaa = (state.expressiveProfile === 'NAO_VOCAL_CAA');
+    modelArea.innerHTML = '';
+    compArea.innerHTML = '';
+
+    if (isCaa) {
+        if (abaDock) abaDock.style.display = 'none';
+        badge.innerText = 'Sondagem Final • Microfrase (CAA • Montagem)';
+
+        const phrase = String(curTrial || '').trim().toUpperCase();
+        const targetWords = phrase.split(/\s+/).filter(Boolean);
+        let built = [];
+        let hadErr = false;
+
+        modelArea.innerHTML = `<button type="button" class="model-audio-btn" onclick="speakTTS('${phrase.toLowerCase()}', true)">${UI_SVGS.volume}</button>`;
+        setTimeout(() => speakTTS(phrase.toLowerCase(), true), 260);
+
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:16px; width:100%; max-width:640px;';
+
+        const slotsRow = document.createElement('div');
+        slotsRow.style.cssText = 'display:flex; gap:10px; flex-wrap:wrap; justify-content:center; min-height:58px; width:100%; padding:10px; background:#F8FAFC; border:2px dashed #CBD5E1; border-radius:16px;';
+
+        const renderSlots = () => {
+            slotsRow.innerHTML = '';
+            for (let i = 0; i < targetWords.length; i++) {
+                const slot = document.createElement('div');
+                slot.style.cssText = 'min-width:92px; padding:10px 16px; border-radius:12px; font-size:1.35rem; font-weight:900; text-align:center; '
+                    + (built[i] ? 'background:#EFF6FF; border:2px solid var(--primary); color:#0F172A;' : 'background:#FFFFFF; border:2px solid #E2E8F0; color:#94A3B8;');
+                slot.innerText = built[i] || '___';
+                slotsRow.appendChild(slot);
+            }
+        };
+        renderSlots();
+
+        const bankRow = document.createElement('div');
+        bankRow.style.cssText = 'display:flex; gap:12px; flex-wrap:wrap; justify-content:center;';
+
+        shuffleArray([...targetWords]).forEach(w => {
+            const tile = document.createElement('button');
+            tile.type = 'button';
+            tile.className = 'comp-card';
+            tile.style.cssText = 'min-width:110px; padding:14px 20px; font-size:1.35rem; font-weight:900; color:#0F172A;';
+            tile.innerText = w;
+            tile.onclick = () => {
+                if (blockClicks || tile.disabled) return;
+                if (w === targetWords[built.length]) {
+                    playSound('click');
+                    built.push(w);
+                    tile.disabled = true;
+                    tile.style.opacity = '0.35';
+                    renderSlots();
+                    if (built.length >= targetWords.length) {
+                        playSound('win');
+                        const cat = getCurrentStatCat();
+                        if (session.stats[cat]) {
+                            if (hadErr) session.stats[cat].erro++;
+                            else session.stats[cat].indep++;
+                        }
+                        logCurrentTrialOutcome(hadErr ? 'N' : 'I', { itemOverride: phrase });
+                        blockClicks = true;
+                        setTimeout(() => advanceTrial(), state.settings.itiMs || 520);
+                    }
+                } else {
+                    hadErr = true;
+                    playSound('click');
+                    tile.classList.add('feedback-error');
+                    setTimeout(() => tile.classList.remove('feedback-error'), 360);
+                }
+            };
+            bankRow.appendChild(tile);
+        });
+
+        wrap.appendChild(slotsRow);
+        wrap.appendChild(bankRow);
+        compArea.appendChild(wrap);
+        return;
+    }
+
+    badge.innerText = 'Sondagem Final • Microfrases (C → D)';
+    const phrases = Array.isArray(curTrial) ? curTrial : [String(curTrial || '')];
+    modelArea.innerHTML = `<div class="microphrase-grid">${phrases.map(p => `<div class="microphrase-card">${p}</div>`).join('')}</div>`;
+    compArea.innerHTML = `<div style="font-size:0.9rem; font-weight:800; color:var(--text-light);">Leia as microfrases em voz alta • Valide no painel abaixo</div>`;
+    if (abaDock) abaDock.style.display = 'flex';
+}
+
+/* 23.4 Integração do Pacote 3 no CAMILA_CYCLE_ENGINE */
+(function installPackage3CamilaHooks() {
+    const origStartCamila = startCamilaCycleModule;
+    startCamilaCycleModule = function (modId, forcedStage = null) {
+        origStartCamila(modId, forcedStage);
+        if (!session || session.phase !== modId) return;
+
+        if (modId === 'E4_P1') {
+            const gender = Number(session.activeVar) === 2 ? 'F' : 'M';
+            session.posseSetup = {
+                completed: false,
+                gender,
+                nouns: getMasteredNounsByGender(gender),
+                map: {}
+            };
+            renderTrial();
+        }
+
+        if (PACKAGE_3_MODULE_IDS.has(modId) && session.camilaStage === 'PROBE') {
+            const mastered = getAllMasteredConcreteWords();
+            const phrases = (typeof generateMicrophrasesForPackage3 === 'function')
+                ? generateMicrophrasesForPackage3(modId, mastered, session.activeVar || 1)
+                : [];
+            if (phrases.length > 0) {
+                const isCaa = (state.expressiveProfile === 'NAO_VOCAL_CAA');
+                const microTrials = isCaa ? phrases : chunkIntoGroupsOfThree(phrases);
+                session.microphraseTrials = microTrials;
+                if (!session.activeCycles.includes(5)) {
+                    session.activeCycles.push(5);
+                    if (session.stats && session.stats.c5) session.stats.c5.total = microTrials.length;
+                }
+            }
+        }
+    };
+
+    const origGetTrials = getCamilaTrialsForCycle;
+    getCamilaTrialsForCycle = function (stage, cycleNum, wordsList) {
+        if (stage === 'PROBE' && cycleNum === 5 && session && Array.isArray(session.microphraseTrials)) {
+            return [...session.microphraseTrials];
+        }
+        return origGetTrials(stage, cycleNum, wordsList);
+    };
+
+    const origFinalize = finalizeCamilaCycleBlock;
+    finalizeCamilaCycleBlock = function () {
+        if (session && session.stats && session.stats.c5 && session.stats.c5.total > 0) {
+            session.stats.c4.total += session.stats.c5.total;
+            session.stats.c4.indep += session.stats.c5.indep;
+            session.stats.c4.dica += session.stats.c5.dica;
+            session.stats.c4.erro += session.stats.c5.erro;
+            session.stats.c4.nr = (session.stats.c4.nr || 0) + (session.stats.c5.nr || 0);
+            session.stats.c5 = { indep: 0, dica: 0, erro: 0, nr: 0, total: 0 };
+        }
+        return origFinalize();
+    };
+
+    const origMulti = renderCamilaMultiMTSBoard;
+    renderCamilaMultiMTSBoard = function (groupWords, mode, modelArea, compArea, badge, badgeText) {
+        if (!session || !PACKAGE_3_MODULE_IDS.has(session.phase)) {
+            return origMulti(groupWords, mode, modelArea, compArea, badge, badgeText);
+        }
+        const origBuildVerb = buildVerbStripHTML;
+        buildVerbStripHTML = (word, sizePx, role) => buildPackage3VisualHTML(word, sizePx, role);
+        try {
+            origMulti(groupWords, mode, modelArea, compArea, badge, badgeText);
+        } finally {
+            buildVerbStripHTML = origBuildVerb;
+        }
+        hydrateAllStudentMiniAvatars(compArea);
+    };
+
+    const origRenderCamila = renderCamilaCycleTrial;
+    renderCamilaCycleTrial = function (modelArea, compArea, badge, abaDock) {
+        if (session && session.phase === 'E4_P1' && session.posseSetup && !session.posseSetup.completed) {
+            renderPosseStage0Observational(modelArea, compArea, badge, abaDock);
+            return;
+        }
+        if (session && session.camilaStage === 'PROBE' && session.currentCycle === 5) {
+            renderMicrophraseTrial(session.trials[session.currentTrialIdx], modelArea, compArea, badge, abaDock);
+            return;
+        }
+        if (session && PACKAGE_3_MODULE_IDS.has(session.phase)) {
+            const origBuildVerb = buildVerbStripHTML;
+            buildVerbStripHTML = (word, sizePx, role) => buildPackage3VisualHTML(word, sizePx, role);
+            try {
+                origRenderCamila(modelArea, compArea, badge, abaDock);
+            } finally {
+                buildVerbStripHTML = origBuildVerb;
+            }
+            hydrateAllStudentMiniAvatars(compArea);
+            return;
+        }
+        return origRenderCamila(modelArea, compArea, badge, abaDock);
+    };
+})();
+
+/* 23.5 Trava isDigitalOnly: true no Estúdio A4 (PDF Físico) */
+(function installPrintStudioDigitalGuard() {
+    if (typeof onPrintStudioCategoryChange === 'function' && !onPrintStudioCategoryChange._v43PrintGuarded) {
+        onPrintStudioCategoryChange = function () {
+            const catSel = document.getElementById('pk-cat-select');
+            const modSel = document.getElementById('pk-mod-select');
+            if (!catSel || !modSel) return;
+
+            const axisId = catSel.value;
+            modSel.innerHTML = '';
+            const options = getModulesListForAxis(axisId, true); // excludeDigitalOnly = true
+
+            if (options.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.innerText = 'Nenhuma tarefa imprimível neste eixo';
+                modSel.appendChild(opt);
+            } else {
+                options.forEach(o => {
+                    const opt = document.createElement('option');
+                    opt.value = o.id;
+                    opt.innerText = o.label;
+                    modSel.appendChild(opt);
+                });
+            }
+            onPrintStudioModuleChange();
+        };
+        onPrintStudioCategoryChange._v43PrintGuarded = true;
+    }
+})();
+
+/* 23.6 Oficina: Construtor Multi-Frame (2-4 quadros) & Ponte Fatiador 4x4 (postMessage) */
+let mfDraftState = { dataUrl: null, frameCount: 0, thumbs: [] };
+
+function registerCustomStripInMemory(label, dataUrl, frameCount = 4) {
+    const cleanWord = String(label || '').trim().toUpperCase();
+    const slug = (typeof toCleanWordSlug === 'function') ? toCleanWordSlug(cleanWord) : cleanWord.toLowerCase();
+    if (!cleanWord || !dataUrl) return;
+    VERB_STRIPS_DB[cleanWord] = {
+        word: cleanWord,
+        slug,
+        stripPath: dataUrl,
+        dataUrl,
+        frameCount: Math.max(2, Math.min(4, Number(frameCount || 4))),
+        baseVerb: cleanWord,
+        tense: 'CUSTOM',
+        moduleId: 'CUSTOM_STUDIO'
+    };
+}
+
+function openMultiFrameBuilderModal() {
+    playSound('click');
+    mfDraftState = { dataUrl: null, frameCount: 0, thumbs: [] };
+    const nameInp = document.getElementById('mf-name-input');
+    const host = document.getElementById('mf-player-host');
+    const grid = document.getElementById('mf-thumbs-grid');
+    const msg = document.getElementById('mf-status-msg');
+    const btnTest = document.getElementById('mf-btn-test');
+    const btnSave = document.getElementById('mf-btn-save');
+    const fileInp = document.getElementById('mf-files-input');
+
+    if (nameInp) nameInp.value = '';
+    if (fileInp) fileInp.value = '';
+    if (host) host.innerHTML = `<span style="font-size:0.78rem; font-weight:800; color:var(--text-light); text-align:center;">Selecione 2 a 4 imagens<br>em ordem sequencial</span>`;
+    if (grid) grid.innerHTML = '';
+    if (msg) msg.innerText = '';
+    if (btnTest) btnTest.disabled = true;
+    if (btnSave) btnSave.disabled = true;
+
+    const modal = document.getElementById('modal-multiframe-builder');
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeMultiFrameBuilderModal() {
+    const modal = document.getElementById('modal-multiframe-builder');
+    if (modal) modal.style.display = 'none';
+}
+
+async function handleMultiFrameFilesSelected(fileList) {
+    const files = Array.from(fileList || []).filter(f => f.type && f.type.startsWith('image/')).slice(0, 4);
+    const msg = document.getElementById('mf-status-msg');
+    if (files.length < 2) {
+        if (msg) msg.innerText = 'Selecione entre 2 e 4 imagens para montar a animação.';
+        return;
+    }
+
+    const loadImg = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => resolve({ img, src: ev.target.result });
+            img.onerror = reject;
+            img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+
+    try {
+        const loaded = await Promise.all(files.map(loadImg));
+        const n = loaded.length;
+        const frameSize = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = frameSize * n;
+        canvas.height = frameSize;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        loaded.forEach((item, idx) => {
+            const scale = Math.min(frameSize / item.img.naturalWidth, frameSize / item.img.naturalHeight);
+            const dw = item.img.naturalWidth * scale;
+            const dh = item.img.naturalHeight * scale;
+            const dx = idx * frameSize + (frameSize - dw) / 2;
+            const dy = (frameSize - dh) / 2;
+            ctx.drawImage(item.img, dx, dy, dw, dh);
+        });
+
+        const dataUrl = canvas.toDataURL('image/webp', 0.9);
+        mfDraftState = { dataUrl, frameCount: n, thumbs: loaded.map(l => l.src) };
+
+        const grid = document.getElementById('mf-thumbs-grid');
+        if (grid) {
+            grid.innerHTML = mfDraftState.thumbs.map((src, idx) => `
+                <div class="multiframe-thumb">
+                    <span class="multiframe-thumb-num">Q${idx + 1}</span>
+                    <img src="${src}" alt="Quadro ${idx + 1}">
+                </div>
+            `).join('');
+        }
+
+        const host = document.getElementById('mf-player-host');
+        if (host) {
+            host.innerHTML = `
+                <div class="verb-strip-viewport" style="--verb-strip-size:100px;">
+                    <img id="mf-preview-strip-img" src="${dataUrl}" class="verb-strip-img frames-${n}" alt="Preview">
+                </div>
+            `;
+            attachVerbStripAutoFreeze(host);
+        }
+
+        if (msg) msg.innerText = `Tira montada (${frameSize * n}×${frameSize}px • ${n} quadros .webp).`;
+        const btnTest = document.getElementById('mf-btn-test');
+        const btnSave = document.getElementById('mf-btn-save');
+        if (btnTest) btnTest.disabled = false;
+        if (btnSave) btnSave.disabled = false;
+    } catch (e) {
+        if (msg) msg.innerText = 'Erro ao processar os quadros selecionados.';
+    }
+}
+
+function previewMultiFrameStrip() {
+    const img = document.getElementById('mf-preview-strip-img');
+    if (img) triggerVerbStripPlay(img);
+}
+
+async function saveMultiFrameStripToLibrary() {
+    const nameInp = document.getElementById('mf-name-input');
+    const cleanWord = String(nameInp ? nameInp.value : '').trim().toUpperCase();
+    if (!cleanWord) {
+        customAlert('Nome Obrigatório', 'Informe o nome do estímulo ou ação antes de salvar.');
+        return;
+    }
+    if (!mfDraftState.dataUrl) return;
+
+    const slug = (typeof toCleanWordSlug === 'function') ? toCleanWordSlug(cleanWord) : cleanWord.toLowerCase();
+    const record = {
+        id: `strip_${slug}_${Date.now()}`,
+        name: cleanWord,
+        word: cleanWord,
+        label: cleanWord,
+        dataUrl: mfDraftState.dataUrl,
+        width: 160 * mfDraftState.frameCount,
+        height: 160,
+        isStrip: true,
+        frameCount: mfDraftState.frameCount
+    };
+
+    if (typeof saveCustomImageToIndexedDB === 'function') {
+        await saveCustomImageToIndexedDB(record);
+    }
+    registerCustomStripInMemory(cleanWord, mfDraftState.dataUrl, mfDraftState.frameCount);
+
+    playSound('win');
+    closeMultiFrameBuilderModal();
+    if (typeof renderStudioTargetsMediaChips === 'function') renderStudioTargetsMediaChips();
+    customAlert('Animação Salva', `"${cleanWord}" (${mfDraftState.frameCount} quadros) disponível para uso offline.`);
+}
+
+function openFatiadorIframeModal() {
+    playSound('click');
+    const modal = document.getElementById('modal-fatiador-iframe');
+    const iframe = document.getElementById('fatiador-iframe');
+    if (iframe) iframe.src = './tools/fatiador-4x4.html';
+    if (modal) modal.style.display = 'flex';
+}
+
+function closeFatiadorIframeModal() {
+    const modal = document.getElementById('modal-fatiador-iframe');
+    const iframe = document.getElementById('fatiador-iframe');
+    if (modal) modal.style.display = 'none';
+    if (iframe) iframe.src = 'about:blank';
+}
+
+window.addEventListener('message', async (ev) => {
+    const data = ev && ev.data;
+    if (!data || data.type !== 'ALFAMTS_FATIADOR_IMPORT' || !Array.isArray(data.strips)) return;
+
+    let importedCount = 0;
+    for (const item of data.strips) {
+        if (!item || !item.dataUrl || !item.label) continue;
+        const cleanWord = String(item.label).trim().toUpperCase();
+        const record = {
+            id: `strip_${item.slug || Date.now()}_${importedCount}`,
+            name: cleanWord,
+            word: cleanWord,
+            label: cleanWord,
+            dataUrl: item.dataUrl,
+            width: 640,
+            height: 160,
+            isStrip: true,
+            frameCount: Number(item.frameCount || 4)
+        };
+        if (typeof saveCustomImageToIndexedDB === 'function') {
+            await saveCustomImageToIndexedDB(record);
+        }
+        registerCustomStripInMemory(cleanWord, item.dataUrl, record.frameCount);
+        importedCount++;
+    }
+
+    if (importedCount > 0) {
+        playSound('win');
+        closeFatiadorIframeModal();
+        if (typeof renderStudioTargetsMediaChips === 'function') renderStudioTargetsMediaChips();
+        customAlert('Tiras Importadas', `${importedCount} animação(ões) do Fatiador 4×4 salvas na biblioteca offline.`);
+    }
+});
+
+(function hydrateCustomStripsOnBoot() {
+    if (typeof loadAllCustomImagesIntoCache === 'function' && !loadAllCustomImagesIntoCache._v43Patched) {
+        const origLoad = loadAllCustomImagesIntoCache;
+        loadAllCustomImagesIntoCache = async function () {
+            const res = await origLoad();
+            if (typeof customImagesCache !== 'undefined' && customImagesCache) {
+                Object.values(customImagesCache).forEach(rec => {
+                    if (rec && rec.isStrip && rec.dataUrl && (rec.word || rec.label || rec.name)) {
+                        registerCustomStripInMemory(rec.word || rec.label || rec.name, rec.dataUrl, rec.frameCount || 4);
+                    }
+                });
+            }
+            return res;
+        };
+        loadAllCustomImagesIntoCache._v43Patched = true;
+    }
+})();
