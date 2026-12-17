@@ -1,8 +1,8 @@
 /* ============================================================================
-   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js — v3.7.0)
-   6 EIXOS FUNCIONAIS • DUAS ROTAS • 5 MECÂNICAS FONÊMICAS • ELKONIN & OMISSÃO
-   FLUÊNCIA GRADUADA (PCPM/PROSÓDIA) • COMPREENSÃO ORAL VS. LEITORA • CAA/IOA
-   WORD_BANK MULTIDIMENSIONAL • PSEUDOPALAVRAS • UNIDADES TEMÁTICAS (EIXO 6)
+   ALFAMTS - BANCO DE DADOS CURRICULAR E LEXICAL (database.js — v4.3.0)
+   6 EIXOS FUNCIONAIS • CICLO CAMILA • 4 GEARS • VERBOS (72 FORMAS)
+   CATEGORIAS FUNCIONAIS (POSSE/ATRIBUTOS/ESPAÇO/NEGAÇÃO) • MICROFRASES
+   WORD_BANK COM GÊNERO (M/F) • PSEUDOPALAVRAS • MANIFESTO OFFLINE COMPLETO
    ============================================================================ */
 
 const vowels = ['A', 'E', 'I', 'O', 'U'];
@@ -18,7 +18,7 @@ const FUNCTIONAL_AXES = [
         num: 1,
         shortTitle: 'Base',
         title: 'Base & Requisitos',
-        desc: 'Requisitos visuais, rastreio direcional e discriminação condicional elementar.',
+        desc: 'Requisitos visuais, rastreio direcional, discriminação condicional e habilidades transversais.',
         color: '#0EA5E9'
     },
     {
@@ -34,7 +34,7 @@ const FUNCTIONAL_AXES = [
         num: 3,
         shortTitle: 'Sílabas',
         title: 'Sílabas • 4 Gears',
-        desc: 'Fusão silábica, Silabário Cumulativo em 4 Gears com pivôs e decodificação recombinativa.',
+        desc: 'Silabário Cumulativo em 4 Gears com pivôs, treino opcional de palavras e decodificação recombinativa.',
         color: '#F59E0B'
     },
     {
@@ -42,7 +42,7 @@ const FUNCTIONAL_AXES = [
         num: 4,
         shortTitle: 'Palavras',
         title: 'Palavras & Equivalência',
-        desc: 'Classes de equivalência, Palavrário, escrita construída e ortografia.',
+        desc: 'Palavrário no Ciclo Camila, complexidades ortográficas, verbos cotidianos e categorias funcionais.',
         color: '#10B981'
     },
     {
@@ -68,17 +68,17 @@ const ENTRY_ROUTES = {
         id: 'EQUIVALENCIA',
         title: 'Rota Equivalência',
         shortTitle: 'Equivalência',
-        desc: 'Inicia por Base & Requisitos + Palavras & Equivalência com figuras antes de decodificação abstrata.',
+        desc: 'Inicia por Base & Requisitos + Palavrário Parte 1 (Ciclo Camila) antes da decodificação abstrata.',
         primaryAxes: ['EIXO_BASE', 'EIXO_PALAVRAS'],
-        defaultQueue: ['E1_1', 'E1_5', 'E1_6']
+        defaultQueue: ['E1_1', 'E1_5', 'CAM_1']
     },
     FONICA: {
         id: 'FONICA',
         title: 'Rota Fônica Sistemática',
         shortTitle: 'Fônica',
-        desc: 'Inicia por Sons & Fonemas + Sílabas Gear 1, mantendo Palavras & Equivalência como suporte paralelo.',
+        desc: 'Inicia por Sons & Fonemas + Sílabas Gear 1, mantendo o Palavrário como suporte paralelo.',
         primaryAxes: ['EIXO_FONEMAS', 'EIXO_SILABAS'],
-        defaultQueue: ['FA_A_1', 'E2_2', 'T']
+        defaultQueue: ['FA_A_1', 'VOGAIS', 'T']
     }
 };
 
@@ -120,13 +120,13 @@ function getInitialUnlockedByRoute(entryRoute = 'FONICA') {
     if (entryRoute === 'EQUIVALENCIA') {
         return [...new Set([
             ...baseCommon,
-            'E1_5', 'E1_6', 'EX_FIG_WORD', 'PAL_1'
+            'E1_5', 'CAM_1'
         ])];
     }
     return [...new Set([
         ...baseCommon,
         'FA_A_1', 'FA_I_1', 'FA_O_1', 'FA_E_1', 'FA_U_1', 'FA_CHK_1',
-        'E2_PHON_ID', 'E2_1', 'E2_2', 'T', 'PAL_1'
+        'E2_PHON_ID', 'T', 'CAM_1'
     ])];
 }
 
@@ -321,7 +321,6 @@ function resolveSyllableAudioPath(rawSyllable, timbreHint = '1') {
 
     if (!slug) return null;
 
-    // Converte nasal final em 'm' para 'n' (ex.: tam -> tan), exceto se o slug exato já existir no Set
     if (!SYLLABLES_AUDIO_SET.has(slug) && /[aeiou]m$/.test(slug)) {
         slug = slug.replace(/m$/, 'n');
     }
@@ -369,9 +368,8 @@ const preReqTerms = {
     'PALAVRA': ['PALAVRA', 'PALAVRAS']
 };
 
-
 /* ============================================================================
-   3. CLASSIFICADOR, TRANSCRITOR FONÊMICO E EXTRATOR DE GRAFEMAS (ELKONIN)
+   3. CLASSIFICADOR, TRANSCRITOR FONÊMICO, ELKONIN E GÊNERO GRAMATICAL (M/F)
    ============================================================================ */
 const PHONEME_OVERRIDES_PB = {
     'TÁXI':     { phonemes: ['t', 'a', 'k', 's', 'i'], orthoFeatures: ['CONTEXTUAL_X'], regularity: 'IRREGULAR' },
@@ -504,7 +502,7 @@ function transcribePBWordPhonemes(word) {
             const isGlide = (ch === 'I' || ch === 'U' || ch === 'O') &&
                             isVowel(prev) &&
                             ((ch === 'I' && /[AÁEÉÊOÓÔUÃÕ]/.test(prev)) ||
-                             (ch === 'U' && /[AÁEÉÊOÓÔ]/.test(prev)) ||
+                             (ch === 'U' && /[AÁEÉÊOÓÔUÃÕ]/.test(prev)) ||
                              (ch === 'O' && prev === 'Ã'));
             out.push(isGlide ? (ch === 'I' ? 'j' : 'w') : mapVowel(ch, false));
             continue;
@@ -588,6 +586,67 @@ function analyzeWordOrthoAndRegularity(word, syllables) {
     return { orthoFeatures, regularity };
 }
 
+const FEMININE_NOUN_EXCEPTIONS = new Set([
+    'MÃO', 'FLOR', 'NUVEM', 'CHAVE', 'REDE', 'NOITE', 'TARDE', 'PÁSCOA',
+    'ÁRVORE', 'PONTE', 'FONTE', 'COLHER', 'CARNE', 'TORNEIRA', 'GARAGEM', 'MENSAGEM',
+    'DRENAGEM', 'VAGEM', 'PAZ', 'CRUZ', 'LUZ', 'CLASSE', 'FRENTE', 'GENTE', 'LENTE',
+    'SERPENTE', 'ALFACE', 'COUVE', 'PAREDE', 'SALA', 'MESA', 'BOLA', 'MEIA', 'CASA',
+    'CAIXA', 'BOTA', 'LUVA', 'FITA', 'ROUPA', 'SACOLA', 'CAMISA', 'MOCHILA', 'ESCOLA',
+    'PANELA', 'JANELA', 'BONECA', 'CANECA', 'PERA', 'UVA', 'MAÇÃ', 'BANANA', 'SALADA',
+    'BATATA', 'CEBOLA', 'CENOURA', 'ABÓBORA', 'MANGA', 'TORTA', 'BOLSA', 'PORTA', 'CARTA',
+    'CORDA', 'CALÇA', 'CARTEIRA', 'GARRAFA', 'SERRA', 'JARRA', 'TINTA', 'TAMPA', 'TESTA',
+    'PASTA', 'MANTA', 'MANGUEIRA', 'LENTILHA', 'LESMA', 'LANTERNA', 'LISTA', 'FESTA',
+    'FAZENDA', 'CONCHA', 'COSTELA', 'GENGIVA', 'VASSOURA', 'VESPA', 'VISTA', 'RAMPA',
+    'ROSCA', 'RENDA', 'JANGADA', 'ESCOVA', 'ESCADA', 'PLANTA', 'PLACA', 'PRINCESA',
+    'PRATELEIRA', 'PROVA', 'BRUXA', 'BLUSA', 'FRUTA', 'GRAVATA', 'FLAUTA', 'FRIGIDEIRA',
+    'FLECHA', 'COBRA', 'CRIANÇA', 'CROSTA', 'GRADE', 'GRUTA', 'DROGARIA', 'ZEBRA', 'PEDRA',
+    'ABELHA', 'CHUVA', 'GALINHA', 'FOLHA', 'ILHA', 'GUITARRA', 'VACA', 'FOCA', 'CORUJA',
+    'RAPOSA', 'OVELHA', 'JOANINHA', 'GIRAFA', 'TARTARUGA', 'BORBOLETA', 'FORMIGA',
+    'SARDINHA', 'PANTERA', 'PULGA', 'JIBOIA', 'MULA', 'LATA', 'MALA', 'FACA', 'PIPA',
+    'VELA', 'LUA', 'RUA', 'TEIA', 'LAMA', 'TELA', 'MOLA', 'RODA', 'GOTA', 'NEVE', 'NAVE',
+    'VILA', 'FILA', 'FADA', 'PIA', 'XÍCARA', 'BUZINA', 'ROSA', 'BOCA', 'GEMA', 'PETECA',
+    'MULETA', 'FAMÍLIA', 'MENINA', 'TIA', 'CAMA', 'BORRACHA', 'CANETA', 'RÉGUA', 'COLA',
+    'MOEDA', 'CANOA', 'SEDA', 'SOPA', 'ÁGUA'
+]);
+
+const MASCULINE_NOUN_EXCEPTIONS = new Set([
+    'SOFÁ', 'PIJAMA', 'DIA', 'MAPA', 'PLANETA', 'FANTASMA', 'CLIMA', 'COMETA', 'PROBLEMA',
+    'SISTEMA', 'TEMA', 'PÃO', 'LEÃO', 'LIMÃO', 'MELÃO', 'AVIÃO', 'VIOLÃO', 'BALÃO',
+    'FALCÃO', 'DRAGÃO', 'FURACÃO', 'FURGÃO', 'GALPÃO', 'BALCÃO', 'SALMÃO', 'CÃO',
+    'SAPATO', 'PRATO', 'COPO', 'SUCO', 'BOLO', 'CARRO', 'DADO', 'GATO', 'PATO', 'SAPO',
+    'RATO', 'LOBO', 'TATU', 'GALO', 'CAVALO', 'MACACO', 'TUCANO', 'COELHO', 'CAMELO',
+    'PEIXE', 'LEITE', 'OVO', 'CAJU', 'FIGO', 'TOMATE', 'PEPINO', 'DOCE', 'QUEIJO', 'QUIABO',
+    'MILHO', 'BRÓCOLIS', 'BRIGADEIRO', 'BISCOITO', 'PUDIM', 'MORANGO', 'LANCHE', 'CUSCUZ',
+    'JANTAR', 'SORVETE', 'CREME', 'MEL', 'SAL', 'AZEITE', 'TREM', 'TRATOR', 'BARCO', 'NAVIO',
+    'FOGUETE', 'LIVRO', 'CADERNO', 'LÁPIS', 'ESTOJO', 'PAPEL', 'QUADRO', 'GLOBO', 'BLOCO',
+    'CESTO', 'BALDE', 'MARTELO', 'GARFO', 'FAROL', 'TAMBOR', 'PENTE', 'CINTO', 'TÊNIS',
+    'BANCO', 'TANQUE', 'DISCO', 'PREGO', 'BRINCO', 'BRINQUEDO', 'PRESENTE', 'TROFÉU',
+    'TRAVESSEIRO', 'TRONCO', 'TRICICLO', 'RELÓGIO', 'TELEFONE', 'SABONETE', 'PIRULITO',
+    'TAPETE', 'CABIDE', 'TIJOLO', 'DOMINÓ', 'PIANO', 'VASO', 'BULE', 'POTE', 'SINO', 'FOGO',
+    'MATO', 'LAGO', 'SOL', 'MAR', 'VENTO', 'MUNDO', 'MONTE', 'CAMPO', 'PARQUE', 'CASTELO',
+    'JARDIM', 'NINHO', 'OSSO', 'DEDO', 'PÉ', 'OLHO', 'ROSTO', 'DENTE', 'BICO', 'GELO',
+    'AQUÁRIO', 'LEQUE', 'CAQUI', 'TÁXI', 'LAÇO', 'PALHAÇO', 'EXAME', 'URSO', 'POLVO',
+    'PORCO', 'CORVO', 'CARACOL', 'GOLFINHO', 'PÁSSARO', 'PINGUIM', 'POMBO', 'ELEFANTE',
+    'CANGURU', 'GANSO', 'GAMBÁ', 'ESQUILO', 'CROCODILO', 'GRILO', 'FLAMINGO', 'TIGRE',
+    'CACHORRO', 'JACARÉ', 'MENINO', 'TIO', 'REI', 'BEBÊ', 'PARDAL', 'MORCEGO'
+]);
+
+function inferNounGender(rawWord, cat = 'OBJETO') {
+    const clean = String(rawWord || '').replace(/-/g, '').trim().toUpperCase();
+    if (!clean) return 'M';
+    if (FEMININE_NOUN_EXCEPTIONS.has(clean)) return 'F';
+    if (MASCULINE_NOUN_EXCEPTIONS.has(clean)) return 'M';
+    if (cat === 'AÇÃO') return 'M';
+    if (/(A|Ã|ADE|AGEM|ÇÃO|SÃO)$/.test(clean) && !/(MA|TA|PA)$/.test(clean)) return 'F';
+    return 'M';
+}
+
+function getWordGender(rawWord) {
+    const clean = String(rawWord || '').replace(/-/g, '').trim().toUpperCase();
+    if (WORD_BANK[clean] && WORD_BANK[clean].gender) return WORD_BANK[clean].gender;
+    return inferNounGender(clean);
+}
+
 function buildAuditedWordEntry(rawHyphenated, cat = 'OBJETO', familiarity = 1, subCat = null) {
     const syllables = String(rawHyphenated || '').trim().toUpperCase().split('-').filter(Boolean);
     const word = syllables.join('');
@@ -621,13 +680,14 @@ function buildAuditedWordEntry(rawHyphenated, cat = 'OBJETO', familiarity = 1, s
         familiarity,
         cat,
         subCat: subCat || null,
+        gender: inferNounGender(word, cat),
         img: `assets/img/palavras/${toCleanWordSlug(word)}.webp`,
         struct: compatStruct
     };
 }
 
 /* ============================================================================
-   4. WORD_BANK MULTIDIMENSIONAL (~400 PALAVRAS AUDITADAS + subCat) + queryWordBank()
+   4. WORD_BANK MULTIDIMENSIONAL (~490 ENTRADAS) + VERBOS + CATEGORIAS FUNCIONAIS
    ============================================================================ */
 const WORD_BANK = {};
 
@@ -695,6 +755,302 @@ registerBankWords([
     ['SA-LA', 'LUGAR', 1, 'CASA_LUGAR'], ['PA-PEL', 'OBJETO', 1, 'ESCOLAR'],
     ['MA-PA', 'OBJETO', 1, 'ESCOLAR'], ['CO-LA', 'OBJETO', 1, 'ESCOLAR']
 ], 1, 'OBJETO');
+
+// 4.1b Expansão lexical contextual (v4.1.0 + v4.3.0 — zero repetição entre módulos)
+registerBankWords([
+    ['PE-RA', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['SO-PA', 'COMIDA', 1, 'PRATO_BEBIDA'],
+    ['Á-GUA', 'COMIDA', 1, 'PRATO_BEBIDA'],
+    ['CA-MI-SA', 'OBJETO', 1, 'COTIDIANO'],
+    ['SA-CO-LA', 'OBJETO', 1, 'COTIDIANO'],
+    ['SA-BO-NE-TE', 'OBJETO', 1, 'COTIDIANO'],
+    ['PI-RU-LI-TO', 'COMIDA', 1, 'PRATO_BEBIDA'],
+    ['TE-LE-FO-NE', 'OBJETO', 1, 'COTIDIANO'],
+    ['CO-RU-JA', 'ANIMAL', 1, 'SELVAGEM'],
+    ['RA-PO-SA', 'ANIMAL', 1, 'SELVAGEM'],
+    ['CA-ME-LO', 'ANIMAL', 1, 'SELVAGEM'],
+    ['PE-PI-NO', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['O-VE-LHA', 'ANIMAL', 1, 'DOMESTICO'],
+    ['CO-E-LHO', 'ANIMAL', 1, 'DOMESTICO'],
+    ['JO-A-NI-NHA', 'ANIMAL', 1, 'SELVAGEM'],
+    ['A-BÓ-BO-RA', 'COMIDA', 1, 'FRUTA_VEGETAL'],
+    ['NOI-TE', 'NATUREZA', 1, 'NATUREZA_CLIMA'],
+    ['BA-LÃO', 'OBJETO', 1, 'COTIDIANO'],
+    ['CA-NO-A', 'OBJETO', 1, 'COTIDIANO'],
+    ['MO-E-DA', 'OBJETO', 1, 'COTIDIANO'],
+    ['PI-JA-MA', 'OBJETO', 1, 'COTIDIANO']
+], 1, 'OBJETO');
+
+// 4.1c Banco de Verbos Cotidianos (36 infinitivos + 36 flexões -> 36 tiras .webp)
+const VERB_STRIPS_DB = {};
+
+const VERB_MODULES_MATRIX = [
+    // E4_V1 — Alimentação e Higiene
+    { modId: 'E4_V1', slug: 'comer',   v1: 'CO-MER',   v2: 'CO-ME',      tense: 'PRESENTE' },
+    { modId: 'E4_V1', slug: 'beber',   v1: 'BE-BER',   v2: 'BE-BE',      tense: 'PRESENTE' },
+    { modId: 'E4_V1', slug: 'lavar',   v1: 'LA-VAR',   v2: 'LA-VOU',     tense: 'PASSADO' },
+    { modId: 'E4_V1', slug: 'secar',   v1: 'SE-CAR',   v2: 'SE-COU',     tense: 'PASSADO' },
+    { modId: 'E4_V1', slug: 'dormir',  v1: 'DOR-MIR',  v2: 'DOR-MI-RÁ',  tense: 'FUTURO' },
+    { modId: 'E4_V1', slug: 'limpar',  v1: 'LIM-PAR',  v2: 'LIM-PA-RÁ',  tense: 'FUTURO' },
+    // E4_V2 — Corpo e Deslocamento
+    { modId: 'E4_V2', slug: 'andar',   v1: 'AN-DAR',   v2: 'AN-DA',      tense: 'PRESENTE' },
+    { modId: 'E4_V2', slug: 'correr',  v1: 'COR-RER',  v2: 'COR-RE',     tense: 'PRESENTE' },
+    { modId: 'E4_V2', slug: 'pular',   v1: 'PU-LAR',   v2: 'PU-LOU',     tense: 'PASSADO' },
+    { modId: 'E4_V2', slug: 'cair',    v1: 'CA-IR',    v2: 'CA-IU',      tense: 'PASSADO' },
+    { modId: 'E4_V2', slug: 'subir',   v1: 'SU-BIR',   v2: 'SU-BI-RÁ',   tense: 'FUTURO' },
+    { modId: 'E4_V2', slug: 'descer',  v1: 'DES-CER',  v2: 'DES-CE-RÁ',  tense: 'FUTURO' },
+    // E4_V3 — Ações com Objetos
+    { modId: 'E4_V3', slug: 'abrir',   v1: 'A-BRIR',   v2: 'A-BRE',      tense: 'PRESENTE' },
+    { modId: 'E4_V3', slug: 'fechar',  v1: 'FE-CHAR',  v2: 'FE-CHA',     tense: 'PRESENTE' },
+    { modId: 'E4_V3', slug: 'pegar',   v1: 'PE-GAR',   v2: 'PE-GOU',     tense: 'PASSADO' },
+    { modId: 'E4_V3', slug: 'soltar',  v1: 'SOL-TAR',  v2: 'SOL-TOU',    tense: 'PASSADO' },
+    { modId: 'E4_V3', slug: 'puxar',   v1: 'PU-XAR',   v2: 'PU-XA-RÁ',   tense: 'FUTURO' },
+    { modId: 'E4_V3', slug: 'rolar',   v1: 'RO-LAR',   v2: 'RO-LA-RÁ',   tense: 'FUTURO' },
+    // E4_V4 — Brincadeira e Movimento
+    { modId: 'E4_V4', slug: 'jogar',   v1: 'JO-GAR',   v2: 'JO-GA',      tense: 'PRESENTE' },
+    { modId: 'E4_V4', slug: 'chutar',  v1: 'CHU-TAR',  v2: 'CHU-TA',     tense: 'PRESENTE' },
+    { modId: 'E4_V4', slug: 'dancar',  v1: 'DAN-ÇAR',  v2: 'DAN-ÇOU',    tense: 'PASSADO' },
+    { modId: 'E4_V4', slug: 'cantar',  v1: 'CAN-TAR',  v2: 'CAN-TOU',    tense: 'PASSADO' },
+    { modId: 'E4_V4', slug: 'brincar', v1: 'BRIN-CAR', v2: 'BRIN-CA-RÁ', tense: 'FUTURO' },
+    { modId: 'E4_V4', slug: 'tocar',   v1: 'TO-CAR',   v2: 'TO-CA-RÁ',   tense: 'FUTURO' },
+    // E4_V5 — Rotina Escolar
+    { modId: 'E4_V5', slug: 'ler',     v1: 'LER',      v2: 'LÊ',         tense: 'PRESENTE' },
+    { modId: 'E4_V5', slug: 'pintar',  v1: 'PIN-TAR',  v2: 'PIN-TA',     tense: 'PRESENTE' },
+    { modId: 'E4_V5', slug: 'cortar',  v1: 'COR-TAR',  v2: 'COR-TOU',    tense: 'PASSADO' },
+    { modId: 'E4_V5', slug: 'colar',   v1: 'CO-LAR',   v2: 'CO-LOU',     tense: 'PASSADO' },
+    { modId: 'E4_V5', slug: 'montar',  v1: 'MON-TAR',  v2: 'MON-TA-RÁ',  tense: 'FUTURO' },
+    { modId: 'E4_V5', slug: 'tirar',   v1: 'TI-RAR',   v2: 'TI-RA-RÁ',   tense: 'FUTURO' },
+    // E4_V6 — Interação e Postura
+    { modId: 'E4_V6', slug: 'sentar',  v1: 'SEN-TAR',  v2: 'SEN-TA',     tense: 'PRESENTE' },
+    { modId: 'E4_V6', slug: 'parar',   v1: 'PA-RAR',   v2: 'PA-RA',      tense: 'PRESENTE' },
+    { modId: 'E4_V6', slug: 'olhar',   v1: 'O-LHAR',   v2: 'O-LHOU',     tense: 'PASSADO' },
+    { modId: 'E4_V6', slug: 'beijar',  v1: 'BEI-JAR',  v2: 'BEI-JOU',    tense: 'PASSADO' },
+    { modId: 'E4_V6', slug: 'chorar',  v1: 'CHO-RAR',  v2: 'CHO-RA-RÁ',  tense: 'FUTURO' },
+    { modId: 'E4_V6', slug: 'falar',   v1: 'FA-LAR',   v2: 'FA-LA-RÁ',   tense: 'FUTURO' }
+];
+
+(function registerAllVerbStrips() {
+    VERB_MODULES_MATRIX.forEach(item => {
+        const stripPath = `assets/img/verbos/${item.slug}-strip.webp`;
+        const baseClean = item.v1.replace(/-/g, '').toUpperCase();
+
+        [
+            { raw: item.v1, tense: 'INFINITIVO' },
+            { raw: item.v2, tense: item.tense }
+        ].forEach(form => {
+            const entry = buildAuditedWordEntry(form.raw, 'AÇÃO', 1, 'VERBO_COTIDIANO');
+            if (!entry) return;
+            entry.img = stripPath;
+            entry.isVerbStrip = true;
+            entry.verbSlug = item.slug;
+            entry.baseVerb = baseClean;
+            entry.tense = form.tense;
+            WORD_BANK[entry.word] = entry;
+
+            VERB_STRIPS_DB[entry.word] = {
+                word: entry.word,
+                slug: item.slug,
+                stripPath,
+                frameCount: 4,
+                baseVerb: baseClean,
+                tense: form.tense,
+                moduleId: item.modId
+            };
+        });
+    });
+})();
+
+function getVerbStripMeta(rawWord) {
+    const clean = String(rawWord || '').replace(/-/g, '').trim().toUpperCase();
+    return VERB_STRIPS_DB[clean] || null;
+}
+
+// 4.1d Categorias Funcionais (Pacote 3 — Posse, Atributos, Espaço, Negação e Microfrases)
+const POSSESSION_FALLBACK_NOUNS = {
+    M: ['BOLO', 'CARRO', 'DADO'],
+    F: ['BOLA', 'MEIA', 'CASA']
+};
+
+const ATTRIBUTE_ANCHORS = {
+    1: {
+        gender: 'M',
+        items: {
+            'GRANDE':  { anchor: 'SAPATO', slug: 'grande-sapato',  pairKey: 'SIZE', state: 'BIG' },
+            'PEQUENO': { anchor: 'SAPATO', slug: 'pequeno-sapato', pairKey: 'SIZE', state: 'SMALL' },
+            'LIMPO':   { anchor: 'PRATO',  slug: 'limpo-prato',    pairKey: 'CLEAN', state: 'CLEAN' },
+            'SUJO':    { anchor: 'PRATO',  slug: 'sujo-prato',     pairKey: 'CLEAN', state: 'DIRTY' },
+            'QUENTE':  { anchor: 'SUCO',   slug: 'quente-copo',    pairKey: 'TEMP', state: 'HOT' },
+            'FRIO':    { anchor: 'SUCO',   slug: 'frio-copo',      pairKey: 'TEMP', state: 'COLD' }
+        }
+    },
+    2: {
+        gender: 'F',
+        items: {
+            'GRANDE':  { anchor: 'BOLA', slug: 'grande-bola',  pairKey: 'SIZE', state: 'BIG' },
+            'PEQUENA': { anchor: 'BOLA', slug: 'pequena-bola', pairKey: 'SIZE', state: 'SMALL' },
+            'LIMPA':   { anchor: 'MEIA', slug: 'limpa-meia',   pairKey: 'CLEAN', state: 'CLEAN' },
+            'SUJA':    { anchor: 'MEIA', slug: 'suja-meia',    pairKey: 'CLEAN', state: 'DIRTY' },
+            'QUENTE':  { anchor: 'SOPA', slug: 'quente-sopa',  pairKey: 'TEMP', state: 'HOT' },
+            'FRIA':    { anchor: 'ÁGUA', slug: 'fria-agua',    pairKey: 'TEMP', state: 'COLD' }
+        }
+    }
+};
+
+const SPACE_ANCHORS = {
+    1: {
+        label: 'Bola + Caixa',
+        figure: 'BOLA',
+        container: 'CAIXA',
+        items: {
+            'DENTRO':  { slug: 'dentro-bola-caixa',  pos: 'IN' },
+            'FORA':    { slug: 'fora-bola-caixa',    pos: 'OUT' },
+            'EM CIMA': { slug: 'emcima-bola-caixa',  pos: 'ON' },
+            'EMBAIXO': { slug: 'embaixo-bola-caixa', pos: 'UNDER' },
+            'PERTO':   { slug: 'perto-bola-caixa',   pos: 'NEAR' },
+            'LONGE':   { slug: 'longe-bola-caixa',   pos: 'FAR' }
+        }
+    },
+    2: {
+        label: 'Gato + Cesto',
+        figure: 'GATO',
+        container: 'CESTO',
+        items: {
+            'DENTRO':  { slug: 'dentro-gato-cesto',  pos: 'IN' },
+            'FORA':    { slug: 'fora-gato-cesto',    pos: 'OUT' },
+            'EM CIMA': { slug: 'emcima-gato-cesto',  pos: 'ON' },
+            'EMBAIXO': { slug: 'embaixo-gato-cesto', pos: 'UNDER' },
+            'PERTO':   { slug: 'perto-gato-cesto',   pos: 'NEAR' },
+            'LONGE':   { slug: 'longe-gato-cesto',   pos: 'FAR' }
+        }
+    }
+};
+
+const NEGATION_ITEMS_META = {
+    'COME':        { var: 1, isNegative: false, mode: 'ACTION', stripSlug: 'comer',     stripPath: 'assets/img/verbos/comer-strip.webp' },
+    'NÃO COME':    { var: 1, isNegative: true,  mode: 'ACTION', stripSlug: 'nao-comer', stripPath: 'assets/img/verbos/nao-comer-strip.webp', fallbackSlug: 'comer' },
+    'BEBE':        { var: 1, isNegative: false, mode: 'ACTION', stripSlug: 'beber',     stripPath: 'assets/img/verbos/beber-strip.webp' },
+    'NÃO BEBE':    { var: 1, isNegative: true,  mode: 'ACTION', stripSlug: 'nao-beber', stripPath: 'assets/img/verbos/nao-beber-strip.webp', fallbackSlug: 'beber' },
+    'ABRE':        { var: 1, isNegative: false, mode: 'ACTION', stripSlug: 'abrir',     stripPath: 'assets/img/verbos/abrir-strip.webp' },
+    'NÃO ABRE':    { var: 1, isNegative: true,  mode: 'ACTION', stripSlug: 'nao-abrir', stripPath: 'assets/img/verbos/nao-abrir-strip.webp', fallbackSlug: 'abrir' },
+    'É BOLA':      { var: 2, isNegative: false, mode: 'IDENTITY', noun: 'BOLA' },
+    'NÃO É BOLA':  { var: 2, isNegative: true,  mode: 'IDENTITY', noun: 'BOLA' },
+    'É GATO':      { var: 2, isNegative: false, mode: 'IDENTITY', noun: 'GATO' },
+    'NÃO É GATO':  { var: 2, isNegative: true,  mode: 'IDENTITY', noun: 'GATO' },
+    'É BOLO':      { var: 2, isNegative: false, mode: 'IDENTITY', noun: 'BOLO' },
+    'NÃO É BOLO':  { var: 2, isNegative: true,  mode: 'IDENTITY', noun: 'BOLO' }
+};
+
+(function registerNegationActionStrips() {
+    ['NÃO COME', 'NÃO BEBE', 'NÃO ABRE'].forEach(expr => {
+        const m = NEGATION_ITEMS_META[expr];
+        if (!m) return;
+        VERB_STRIPS_DB[expr] = {
+            word: expr,
+            slug: m.stripSlug,
+            stripPath: m.stripPath,
+            fallbackStripPath: `assets/img/verbos/${m.fallbackSlug}-strip.webp`,
+            frameCount: 4,
+            isNegative: true,
+            baseVerb: m.fallbackSlug.toUpperCase(),
+            tense: 'PRESENTE_NEG',
+            moduleId: 'E4_N1'
+        };
+    });
+})();
+
+function generateMicrophrasesForPackage3(modId, masteredWords = [], activeVar = 1) {
+    const cleanPool = (Array.isArray(masteredWords) ? masteredWords : [])
+        .map(w => String(w || '').replace(/-/g, '').trim().toUpperCase())
+        .filter(w => WORD_BANK[w] && ['OBJETO', 'ANIMAL', 'COMIDA', 'LUGAR', 'NATUREZA'].includes(WORD_BANK[w].cat));
+
+    const pickByGender = (g, fallbacks) => {
+        const filtered = cleanPool.filter(w => getWordGender(w) === g);
+        return [...new Set([...filtered, ...fallbacks])];
+    };
+
+    const mNouns = pickByGender('M', ['BOLO', 'GATO', 'CARRO', 'DADO', 'SAPATO', 'PRATO', 'SUCO']);
+    const fNouns = pickByGender('F', ['BOLA', 'CASA', 'MEIA', 'VACA', 'PANELA', 'BONECA', 'CAIXA']);
+    const art = (w) => (getWordGender(w) === 'F' ? 'A' : 'O');
+    const prepDe = (w) => (getWordGender(w) === 'F' ? 'DA' : 'DO');
+
+    if (modId === 'E4_P1') {
+        const isF = Number(activeVar) === 2;
+        const nouns = isF ? fNouns : mNouns;
+        const p1 = isF ? 'MINHA' : 'MEU';
+        const p2 = isF ? 'SUA' : 'SEU';
+        const p3 = isF ? 'NOSSA' : 'NOSSO';
+        return [
+            `${p1} ${nouns[0]}`,
+            `${p2} ${nouns[1]}`,
+            `${p3} ${nouns[2]}`,
+            `${p1} ${nouns[3]}`,
+            `${p2} ${nouns[4]}`,
+            `${p3} ${nouns[5]}`
+        ];
+    }
+
+    if (modId === 'E4_A1') {
+        const isF = Number(activeVar) === 2;
+        if (!isF) {
+            return [
+                `${art(mNouns[0])} ${mNouns[0]} GRANDE`,
+                `${art(mNouns[1])} ${mNouns[1]} PEQUENO`,
+                `${art(mNouns[2])} ${mNouns[2]} LIMPO`,
+                `${art(mNouns[3])} ${mNouns[3]} SUJO`,
+                'SUCO QUENTE',
+                'SUCO FRIO',
+                'PRATO LIMPO',
+                'SAPATO GRANDE'
+            ];
+        }
+        return [
+            `${art(fNouns[0])} ${fNouns[0]} GRANDE`,
+            `${art(fNouns[1])} ${fNouns[1]} PEQUENA`,
+            `${art(fNouns[2])} ${fNouns[2]} LIMPA`,
+            `${art(fNouns[3])} ${fNouns[3]} SUJA`,
+            'SOPA QUENTE',
+            'ÁGUA FRIA',
+            'MEIA LIMPA',
+            'BOLA GRANDE'
+        ];
+    }
+
+    if (modId === 'E4_E1') {
+        const refA = Number(activeVar) === 2 ? 'CESTO' : 'CAIXA';
+        const refB = Number(activeVar) === 2 ? 'GATO' : 'BOLA';
+        const pdA = prepDe(refA);
+        const pdB = prepDe(mNouns[0]);
+        return [
+            `DENTRO ${pdA} ${refA}`,
+            `FORA ${pdA} ${refA}`,
+            `EM CIMA ${pdA} ${refA}`,
+            `EMBAIXO ${pdA} ${refA}`,
+            `PERTO ${pdA} ${refA}`,
+            `LONGE ${pdA} ${refA}`,
+            `${art(refB)} ${refB} PERTO`,
+            `FORA ${pdB} ${mNouns[0]}`
+        ];
+    }
+
+    if (Number(activeVar) === 2) {
+        return [
+            `É ${fNouns[0]}`,
+            `NÃO É ${fNouns[0]}`,
+            `É ${mNouns[0]}`,
+            `NÃO É ${mNouns[0]}`,
+            `É ${mNouns[1]}`,
+            `NÃO É ${mNouns[1]}`
+        ];
+    }
+    return [
+        'O MENINO COME',
+        'O MENINO NÃO COME',
+        'A MENINA BEBE',
+        'A MENINA NÃO BEBE',
+        'O MENINO ABRE',
+        'O MENINO NÃO ABRE'
+    ];
+}
 
 // 4.2 Gear 2 — Fechadas em R e L (CVC / CVVC)
 registerBankWords([
@@ -1061,7 +1417,7 @@ const PHONOLOGICAL_ALPHABET_MODULES = [
 ];
 
 /* ============================================================================
-   6.1 BANCOS DAS 5 MECÂNICAS FONÊMICAS (PACOTE 4)
+   6.1 BANCOS DAS 5 MECÂNICAS FONÊMICAS
    ============================================================================ */
 const PHONEME_OMISSION_BANK = [
     { baseWord: 'PATO',  removePhoneme: 'p', removeGrapheme: 'P', position: 'INITIAL', result: 'ATO',  distractors: ['PATO', 'TATO', 'MATO'], var: 1 },
@@ -1214,24 +1570,15 @@ const SYLLABARY_GEARS = {
 };
 
 /* ============================================================================
-   8. PALAVRÁRIO (8 GAVETAS LEXICAIS — EIXO 4: PALAVRAS & EQUIVALÊNCIA)
+   8. COMPATIBILIDADE PALAVRÁRIO (LEGADO VAZIO — UNIFICADO EM EIDOS_MODULES)
    ============================================================================ */
-const PALAVRARIO_DRAWERS = [
-    { id: 'PAL_1', code: 'GAVETA 1', axis: 'EIXO_PALAVRAS', prereqs: ['E1_6'], repertoireType: 'COMPREHENSION', title: 'Dissílabas CV • Bloco 1A', desc: 'Palavras dissílabas regulares formadas por T, L, M, F, B, R.', variations: { 1: ['TATU', 'LATA', 'MALA', 'FACA', 'BOLA', 'RATO'], 2: ['TELA', 'MOLA', 'FOCA', 'BOLO', 'BOTA', 'RODA'] } },
-    { id: 'PAL_2', code: 'GAVETA 2', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_1'], repertoireType: 'COMPREHENSION', title: 'Dissílabas CV • Blocos 1B/1C', desc: 'Palavras dissílabas regulares com P, N, V, S, D, J, C, G.', variations: { 1: ['PATO', 'VACA', 'SAPO', 'DADO', 'CAMA', 'GATO'], 2: ['PIPA', 'LUVA', 'SUCO', 'DEDO', 'COPO', 'GALO'] } },
-    { id: 'PAL_3', code: 'GAVETA 3', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_2'], repertoireType: 'COMPREHENSION', title: 'Trissílabas Simples', desc: 'Palavras de 3 sílabas abertas controladas por extensão.', variations: { 1: ['TOMATE', 'PANELA', 'CAVALO', 'MACACO', 'SAPATO', 'BONECA'], 2: ['JANELA', 'TAPETE', 'BATATA', 'SALADA', 'CANECA', 'TUCANO'] } },
-    { id: 'PAL_4', code: 'GAVETA 4', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_3'], repertoireType: 'COMPREHENSION', title: 'Encontros Vocálicos e Nasais', desc: 'Vocábulos com ditongos orais e vogais ou ditongos nasais.', variations: { 1: ['MÃO', 'PÃO', 'LEÃO', 'AVIÃO', 'VIOLÃO', 'LIMÃO'], 2: ['MEIA', 'TEIA', 'LEITE', 'CAIXA', 'PEIXE', 'MELÃO'] } },
-    { id: 'PAL_5', code: 'GAVETA 5', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_3'], repertoireType: 'COMPREHENSION', title: 'Sílabas Travadas CVC', desc: 'Palavras com coda silábica em R, S, L, M, N.', variations: { 1: ['PORTA', 'BARCO', 'GARFO', 'URSO', 'SOL', 'PASTA'], 2: ['ESCOVA', 'FORMIGA', 'TAMBOR', 'PENTE', 'PONTE', 'NUVEM'] } },
-    { id: 'PAL_6', code: 'GAVETA 6', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_5'], repertoireType: 'COMPREHENSION', title: 'Encontros Consonantais CCV', desc: 'Sílabas complexas com grupos consonantais em R e L.', variations: { 1: ['PRATO', 'BRUXA', 'LIVRO', 'PLANTA', 'BLUSA', 'ZEBRA'], 2: ['TREM', 'TRATOR', 'TIGRE', 'COBRA', 'FLOR', 'FLAUTA'] } },
-    { id: 'PAL_7', code: 'GAVETA 7', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_4'], repertoireType: 'COMPREHENSION', title: 'Dígrafos', desc: 'Palavras com CH, LH, NH, RR, SS, QU e GU.', variations: { 1: ['CHAVE', 'ABELHA', 'NINHO', 'CARRO', 'OSSO', 'QUEIJO'], 2: ['CHUVA', 'MILHO', 'GALINHA', 'VASSOURA', 'PÁSSARO', 'FOGUETE'] } },
-    { id: 'PAL_8', code: 'GAVETA 8', axis: 'EIXO_PALAVRAS', prereqs: ['PAL_7'], repertoireType: 'COMPREHENSION', title: 'Irregulares e Contextuais', desc: 'Casos de CE/CI, GE/GI, Ç, S com som de Z e valores do X.', variations: { 1: ['MAÇÃ', 'LAÇO', 'GELO', 'GIRAFA', 'XÍCARA', 'CASA'], 2: ['DOCE', 'CEBOLA', 'RELÓGIO', 'PEIXE', 'TÁXI', 'ROSA'] } }
-];
+const PALAVRARIO_DRAWERS = [];
 
 /* ============================================================================
-   9. MATRIZ COMPLETA DE MÓDULOS POR EIXO FUNCIONAL (INCLUINDO E5_7)
+   9. MATRIZ COMPLETA DE MÓDULOS POR EIXO FUNCIONAL (v4.3.0)
    ============================================================================ */
 const EIDOS_MODULES = [
-    // EIXO 1 — BASE & REQUISITOS
+    // EIXO 1 — BASE & HABILIDADES TRANSVERSAIS
     { id: 'E1_1', code: '1.1', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: [], repertoireType: 'VISUAL_REC', title: 'Rastreio Visual', desc: 'Leitura direcional da esquerda para a direita com ponto verde inicial e quadrado vermelho final.', engine: 'DTT', subType: 'TRACKING' },
     { id: 'E1_2', code: '1.2', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: [], repertoireType: 'VISUAL_REC', title: 'Discriminação de Símbolos', desc: 'Diferenciar letras de números e símbolos gráficos.', engine: 'MTS', subType: 'SYM_DISC' },
     { id: 'E1_3', code: '1.3', axis: 'EIXO_BASE', sectionGroup: 'Requisitos Visuais e Espaciais', prereqs: ['E1_2'], repertoireType: 'VISUAL_REC', title: 'Orientação Espacial', desc: 'Discriminação fina de grafemas espelhados preservando caixa exata.', engine: 'MTS', subType: 'MIRROR_GRAPH' },
@@ -1240,6 +1587,11 @@ const EIDOS_MODULES = [
     { id: 'EX_VC', code: '1.6', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['E1_4'], repertoireType: 'VISUAL_REC', title: 'Vogal vs. Consoante', desc: 'Classificação visual e auditiva entre vogais e consoantes.', engine: 'MTS', subType: 'CLASS_VC' },
     { id: 'EX_CLASS_SP', code: '1.7', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['E1_5'], repertoireType: 'VISUAL_REC', title: 'Sílaba vs. Palavra', desc: 'Classificação estrutural entre sílabas isoladas e palavras inteiras.', engine: 'MTS', subType: 'CLASS_SP' },
     { id: 'EX_TOTAL_MM', code: '1.8', axis: 'EIXO_BASE', sectionGroup: 'Discriminação e Categorias Estruturais', prereqs: ['EX_VC', 'EX_CLASS_SP'], repertoireType: 'VISUAL_REC', title: 'Estrutura Total 4×4', desc: 'Classificação simultânea de Vogal, Consoante, Sílaba e Palavra.', engine: 'MULTIMTS', subType: 'CLASS_TOTAL_MM' },
+    { id: 'E3_3', code: '1.9', axis: 'EIXO_BASE', sectionGroup: 'Habilidades Transversais (PEI)', prereqs: ['E1_5'], repertoireType: 'VISUAL_REC', title: 'MAIÚSCULA ↔ minúscula', desc: 'Generalização de caixa tipográfica em pareamento horizontal.', engine: 'MULTIMTS', subType: 'CASE_GEN_MM' },
+    { id: 'EX_TYPO_GEN', code: '1.10', axis: 'EIXO_BASE', sectionGroup: 'Habilidades Transversais (PEI)', prereqs: ['E3_3'], repertoireType: 'VISUAL_REC', title: 'Generalização Tipográfica', desc: 'Transferência entre Bastão Maiúscula, imprensa minúscula e Cursiva.', engine: 'MULTIMTS', subType: 'TYPO_GEN_MM' },
+    { id: 'E3_4', code: '1.11', axis: 'EIXO_BASE', sectionGroup: 'Habilidades Transversais (PEI)', prereqs: ['E1_5'], repertoireType: 'DECODING', title: 'Transcrição e Cópia', desc: 'Construção letra a letra a partir do modelo visual impresso.', engine: 'CRMTS', subType: 'COPY_CRMTS' },
+    { id: 'E3_5', code: '1.12', axis: 'EIXO_BASE', sectionGroup: 'Habilidades Transversais (PEI)', prereqs: ['E3_4'], repertoireType: 'DECODING', title: 'Escrita sob Ditado', desc: 'Construção letra a letra a partir do estímulo puramente auditivo.', engine: 'CRMTS', subType: 'DICT_CRMTS' },
+    { id: 'EX_SEM_CAT', code: '1.13', axis: 'EIXO_BASE', sectionGroup: 'Habilidades Transversais (PEI)', prereqs: ['CAM_1'], repertoireType: 'VOCAB_SEMANTIC', title: 'Categorização Semântica', desc: 'Agrupar palavras lidas conforme sua categoria semântica.', engine: 'MULTIMTS', subType: 'SEMANTIC_CAT_MM' },
 
     // EIXO 2 — SONS & FONEMAS
     { id: 'EX_SYL_COUNT', code: '2.1', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonológica', prereqs: [], repertoireType: 'PHONEMIC', title: 'Segmentação Silábica', desc: 'Contagem rítmica do número de sílabas em palavras ditadas.', engine: 'DTT', subType: 'SYL_COUNT' },
@@ -1252,32 +1604,45 @@ const EIDOS_MODULES = [
     { id: 'E2_PHON_OMIT', code: '2.8', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonêmica', prereqs: ['E2_ELKONIN'], repertoireType: 'PHONEMIC', title: 'Omissão Fonêmica', desc: 'Excluir o fonema inicial ou final indicado e identificar a nova palavra.', engine: 'MTS', subType: 'PHON_OMISSION' },
     { id: 'E2_WORD_FORMER', code: '2.9', axis: 'EIXO_FONEMAS', sectionGroup: 'Consciência Fonêmica', prereqs: ['E2_PHON_OMIT'], repertoireType: 'PHONEMIC', title: 'Formador de Palavras', desc: 'Trocar um único grafema de uma palavra-base para formar e ler novas palavras.', engine: 'CRMTS', subType: 'WORD_FORMER' },
 
-    // EIXO 3 — SÍLABAS (4 GEARS)
-    { id: 'E2_1', code: '3.1', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E1_4'], repertoireType: 'DECODING', title: 'Encontros Vocálicos', desc: 'Fusão e leitura dos ditongos orais e nasais.', engine: 'MTS', subType: 'VOCAL_ENCOUNTERS' },
-    { id: 'E2_2', code: '3.2', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E1_4', 'FA_CHK_3'], repertoireType: 'DECODING', title: 'Fusão: Contínuas', desc: 'Slide silábico progressivo com consoantes contínuas e vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
-    { id: 'E2_3', code: '3.3', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E2_2'], repertoireType: 'DECODING', title: 'Fusão: Oclusivas', desc: 'Slide silábico progressivo com consoantes oclusivas e vogais.', engine: 'SYL_SLIDER', subType: 'SYL_BUILD_SLIDER' },
-    { id: 'E2_4', code: '3.4', axis: 'EIXO_SILABAS', sectionGroup: 'Base e Fusão Silábica', prereqs: ['E2_2'], repertoireType: 'DECODING', title: 'Reconhecimento CV', desc: 'Identificação visual, discriminação auditiva e leitura de sílabas simples CV.', engine: 'MTS', subType: 'SYL_RECOG_CV' },
+    // EIXO 3 — SÍLABAS (4 GEARS): 4 CICLOS OPCIONAIS DE PALAVRAS POR GEAR + RECOMBINATIVA
+    { id: 'SIL_W_G1', code: '3.G1', axis: 'EIXO_SILABAS', sectionGroup: 'Treino de Palavras da Gear (Opcional)', gear: 'GEAR_1', prereqs: ['SIL_G1_P1'], repertoireType: 'DECODING', title: 'Palavras • Gear 1 (CV/CVV)', desc: 'Pré-treino de reconhecimento, CRMTS por sílabas, desmame de cor e sondas em palavras CV/CVV.', engine: 'SIL_WORD_TRAIN', subType: 'SIL_WORD_TRAIN' },
+    { id: 'SIL_W_G2', code: '3.G2', axis: 'EIXO_SILABAS', sectionGroup: 'Treino de Palavras da Gear (Opcional)', gear: 'GEAR_2', prereqs: ['SIL_G2_PF'], repertoireType: 'DECODING', title: 'Palavras • Gear 2 (CVC R/L)', desc: 'Pré-treino, CRMTS por sílabas, desmame de cor e sondas em palavras travadas em R e L.', engine: 'SIL_WORD_TRAIN', subType: 'SIL_WORD_TRAIN' },
+    { id: 'SIL_W_G3', code: '3.G3', axis: 'EIXO_SILABAS', sectionGroup: 'Treino de Palavras da Gear (Opcional)', gear: 'GEAR_3', prereqs: ['SIL_G3_PF'], repertoireType: 'DECODING', title: 'Palavras • Gear 3 (CVC M/N/S)', desc: 'Pré-treino, CRMTS por sílabas, desmame de cor e sondas em palavras travadas em M, N e S.', engine: 'SIL_WORD_TRAIN', subType: 'SIL_WORD_TRAIN' },
+    { id: 'SIL_W_G4', code: '3.G4', axis: 'EIXO_SILABAS', sectionGroup: 'Treino de Palavras da Gear (Opcional)', gear: 'GEAR_4', prereqs: ['SIL_G4_PF'], repertoireType: 'DECODING', title: 'Palavras • Gear 4 (CCV)', desc: 'Pré-treino, CRMTS por sílabas, desmame de cor e sondas em encontros consonantais.', engine: 'SIL_WORD_TRAIN', subType: 'SIL_WORD_TRAIN' },
     { id: 'E3_6', code: '3.5', axis: 'EIXO_SILABAS', sectionGroup: 'Generalização Recombinativa', prereqs: ['SIL_G1_P1'], repertoireType: 'RECOMBINATIVE', title: 'Leitura Recombinativa', desc: 'Leitura oral de palavras novas recombinadas a partir de sílabas consolidadas.', engine: 'DTT', subType: 'RECOMB_STT' },
 
-    // EIXO 4 — PALAVRAS & EQUIVALÊNCIA
-    { id: 'E1_6', code: '4.1', axis: 'EIXO_PALAVRAS', sectionGroup: 'Equivalência e Compreensão Inicial', prereqs: ['E1_5'], repertoireType: 'COMPREHENSION', title: 'Leitura Rudimentar', desc: 'Treino composto BC→C e sondagem condicional de equivalência em 4 passos.', engine: 'MULTIMTS', subType: 'EQUIV_4STEPS_MM' },
-    { id: 'EX_FIG_WORD', code: '4.2', axis: 'EIXO_PALAVRAS', sectionGroup: 'Equivalência e Compreensão Inicial', prereqs: ['E1_6'], repertoireType: 'COMPREHENSION', title: 'Pareamento Figura-Palavra', desc: 'Pareamento horizontal entre figuras e palavras escritas.', engine: 'MULTIMTS', subType: 'FIG_WORD_MM' },
-    { id: 'EX_SEM_CAT', code: '4.3', axis: 'EIXO_PALAVRAS', sectionGroup: 'Equivalência e Compreensão Inicial', prereqs: ['E1_6'], repertoireType: 'VOCAB_SEMANTIC', title: 'Categorização Semântica', desc: 'Agrupar palavras lidas conforme sua categoria semântica.', engine: 'MULTIMTS', subType: 'SEMANTIC_CAT_MM' },
-    { id: 'E3_1', code: '4.4', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E2_4'], repertoireType: 'DECODING', title: 'Construção por Sílabas', desc: 'Escada CRMTS com construção, leitura limpa, palavra inédita e pseudopalavra.', engine: 'CRMTS', subType: 'SYL_WORD_BUILD' },
-    { id: 'E3_2', code: '4.5', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_1'], repertoireType: 'DECODING', title: 'Desmame de Cor', desc: 'Transferência de controle da palavra colorida para texto preto puro.', engine: 'MULTIMTS', subType: 'FADEOUT_COLOR_MM' },
-    { id: 'E3_3', code: '4.6', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_2'], repertoireType: 'VISUAL_REC', title: 'MAIÚSCULA ↔ minúscula', desc: 'Generalização de caixa tipográfica em pareamento horizontal.', engine: 'MULTIMTS', subType: 'CASE_GEN_MM' },
-    { id: 'EX_TYPO_GEN', code: '4.7', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_3'], repertoireType: 'VISUAL_REC', title: 'Generalização Tipográfica', desc: 'Transferência entre Bastão Maiúscula, imprensa minúscula e Cursiva.', engine: 'MULTIMTS', subType: 'TYPO_GEN_MM' },
-    { id: 'E3_4', code: '4.8', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_1'], repertoireType: 'DECODING', title: 'Transcrição e Cópia', desc: 'Construção letra a letra a partir do modelo visual impresso.', engine: 'CRMTS', subType: 'COPY_CRMTS' },
-    { id: 'E3_5', code: '4.9', axis: 'EIXO_PALAVRAS', sectionGroup: 'Construção, Desmame e Tipografia', prereqs: ['E3_4'], repertoireType: 'DECODING', title: 'Escrita sob Ditado', desc: 'Construção letra a letra a partir do estímulo puramente auditivo.', engine: 'CRMTS', subType: 'DICT_CRMTS' },
-    { id: 'E4_1', code: '4.10', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_2'], repertoireType: 'DECODING', title: 'Regras de C e G', desc: 'Discriminação dos valores sonoros contextuais de C e G.', engine: 'MTS', subType: 'CG_ALL_SOUNDS', queryCriteria: { orthoFeatures: ['CONTEXTUAL_CG'] } },
-    { id: 'E4_2', code: '4.11', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['E4_1'], repertoireType: 'DECODING', title: 'Grupos QU e GU', desc: 'Leitura e discriminação dos dígrafos e encontros com QU e GU.', engine: 'MTS', subType: 'QU_GU_SOUNDS' },
-    { id: 'E4_3', code: '4.12', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_3'], repertoireType: 'DECODING', title: 'Dígrafos', desc: 'Domínio de CH, LH, NH, RR e SS em palavras concretas.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'DIGR', queryCriteria: { orthoFeatures: ['DIGRAFO_INSEP', 'DIGRAFO_SEP'], familiarityMax: 2 } },
-    { id: 'E4_4', code: '4.13', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['E4_1'], repertoireType: 'DECODING', title: 'Irregulares • Ç, S=Z, X', desc: 'Leitura e compreensão de palavras com Ç, S intervocálico e valores do X.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'IRREG', queryCriteria: { orthoFeatures: ['CEDILHA', 'CONTEXTUAL_X', 'S_SONORO'], familiarityMax: 2 } },
-    { id: 'E4_5', code: '4.14', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_5'], repertoireType: 'DECODING', title: 'Sílabas Travadas CVC', desc: 'Ciclos completos de leitura e equivalência em palavras com coda R, L, S, M/N.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CVC', queryCriteria: { syllableStructure: ['CVC', 'CVVC'], familiarityMax: 2 } },
-    { id: 'E4_6', code: '4.15', axis: 'EIXO_PALAVRAS', sectionGroup: 'Dificuldades Ortográficas e Contextuais', prereqs: ['PAL_6'], repertoireType: 'DECODING', title: 'Encontros Consonantais CCV', desc: 'Leitura e compreensão de palavras com grupos consonantais em R e L.', engine: 'MTS', subType: 'WORDS_EQ', filterStruct: 'CCV', queryCriteria: { syllableStructure: ['CCV', 'CCVC'], familiarityMax: 2 } },
+    // EIXO 4 — PALAVRÁRIO PARTE 1 (LEITURA RUDIMENTAR — PRÉ-SILABÁRIO • CICLO CAMILA)
+    { id: 'CAM_1', code: '4.1', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 1 • Leitura Rudimentar (Pré-Silabário)', prereqs: ['E1_5'], repertoireType: 'COMPREHENSION', title: 'Ciclo 1 • Casa e Jogos', desc: 'Substantivos concretos CV do cotidiano infantil no Ciclo Camila completo.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE' },
+    { id: 'CAM_2', code: '4.2', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 1 • Leitura Rudimentar (Pré-Silabário)', prereqs: ['CAM_1'], repertoireType: 'COMPREHENSION', title: 'Ciclo 2 • Animais', desc: 'Animais de alta familiaridade em sílabas CV distintas para leitura com compreensão.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE' },
+    { id: 'CAM_3', code: '4.3', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 1 • Leitura Rudimentar (Pré-Silabário)', prereqs: ['CAM_2'], repertoireType: 'COMPREHENSION', title: 'Ciclo 3 • Cozinha e Mesa', desc: 'Alimentos e bebidas em sílabas CV/CVV no Ciclo Camila completo.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE' },
+    { id: 'CAM_4', code: '4.4', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 1 • Leitura Rudimentar (Pré-Silabário)', prereqs: ['CAM_3'], repertoireType: 'COMPREHENSION', title: 'Ciclo 4 • Vestir e Levar', desc: 'Roupas e pertences pessoais em sílabas CV/CVV recombináveis.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE' },
+    { id: 'CAM_5', code: '4.5', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 1 • Leitura Rudimentar (Pré-Silabário)', prereqs: ['CAM_4'], repertoireType: 'COMPREHENSION', title: 'Ciclo 5 • Natureza e Rua', desc: 'Elementos naturais e ambientais em sílabas CV/CVV.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE' },
+    { id: 'CAM_6', code: '4.6', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 1 • Leitura Rudimentar (Pré-Silabário)', prereqs: ['CAM_5'], repertoireType: 'COMPREHENSION', title: 'Ciclo 6 • Trissílabas Simples', desc: 'Expansão para substantivos trissílabos CV regulares de alto valor contextual.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE' },
+
+    // EIXO 4 — PALAVRÁRIO PARTE 2 (COMPLEXIDADES ORTOGRÁFICAS — PÓS-SILABÁRIO • CICLO CAMILA)
+    { id: 'E4_1', code: '4.7', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 2 • Complexidades Ortográficas (Pós-Silabário)', prereqs: ['SIL_G1_PF'], repertoireType: 'DECODING', title: 'Regras de C e G', desc: 'Valores contextuais de C e G (CE/CI, GE/GI vs. CA/CO/CU, GA/GO/GU) no Ciclo Camila.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE', queryCriteria: { orthoFeatures: ['CONTEXTUAL_CG'] } },
+    { id: 'E4_2', code: '4.8', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 2 • Complexidades Ortográficas (Pós-Silabário)', prereqs: ['E4_1'], repertoireType: 'DECODING', title: 'Grupos QU e GU', desc: 'Palavras concretas com dígrafos e encontros QU e GU no Ciclo Camila.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE' },
+    { id: 'E4_3', code: '4.9', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 2 • Complexidades Ortográficas (Pós-Silabário)', prereqs: ['SIL_G1_PF'], repertoireType: 'DECODING', title: 'Dígrafos (CH, LH, NH, RR, SS)', desc: 'Domínio de dígrafos inseparáveis e separáveis no Ciclo Camila.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE', filterStruct: 'DIGR', queryCriteria: { orthoFeatures: ['DIGRAFO_INSEP', 'DIGRAFO_SEP'], familiarityMax: 2 } },
+    { id: 'E4_4', code: '4.10', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 2 • Complexidades Ortográficas (Pós-Silabário)', prereqs: ['E4_1'], repertoireType: 'DECODING', title: 'Irregulares • Ç, S=Z, X', desc: 'Palavras concretas com Ç, S intervocálico e valores do X no Ciclo Camila.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE', filterStruct: 'IRREG', queryCriteria: { orthoFeatures: ['CEDILHA', 'CONTEXTUAL_X', 'S_SONORO'], familiarityMax: 2 } },
+    { id: 'E4_5', code: '4.11', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 2 • Complexidades Ortográficas (Pós-Silabário)', prereqs: ['SIL_G2_PF'], repertoireType: 'DECODING', title: 'Sílabas Travadas CVC', desc: 'Palavras com coda em R, L, S e M/N no Ciclo Camila.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE', filterStruct: 'CVC', queryCriteria: { syllableStructure: ['CVC', 'CVVC'], familiarityMax: 2 } },
+    { id: 'E4_6', code: '4.12', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 2 • Complexidades Ortográficas (Pós-Silabário)', prereqs: ['SIL_G4_PF'], repertoireType: 'DECODING', title: 'Encontros Consonantais CCV', desc: 'Palavras com grupos consonantais em R e L no Ciclo Camila.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_CYCLE', filterStruct: 'CCV', queryCriteria: { syllableStructure: ['CCV', 'CCVC'], familiarityMax: 2 } },
+
+    // EIXO 4 — PALAVRÁRIO PARTE 3 (VERBOS COTIDIANOS • TIRAS 4 QUADROS • CICLO CAMILA)
+    { id: 'E4_V1', code: '4.13', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 3 • Verbos Cotidianos (Ações)', prereqs: ['CAM_6'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Gaveta V1 • Alimentação e Higiene', desc: 'Ações cotidianas de alimentação e higiene com generalização morfológica (Var 1 Infinitivo → Var 2 Presente/Passado/Futuro).', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_VERBS' },
+    { id: 'E4_V2', code: '4.14', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 3 • Verbos Cotidianos (Ações)', prereqs: ['E4_V1'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Gaveta V2 • Corpo e Deslocamento', desc: 'Ações motoras e de deslocamento com tiras sequenciais de 4 quadros e flexão verbal na Var 2.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_VERBS' },
+    { id: 'E4_V3', code: '4.15', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 3 • Verbos Cotidianos (Ações)', prereqs: ['E4_V2'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Gaveta V3 • Ações com Objetos', desc: 'Manipulação funcional de objetos do dia a dia no Ciclo Camila com flexão verbal na Var 2.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_VERBS' },
+    { id: 'E4_V4', code: '4.16', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 3 • Verbos Cotidianos (Ações)', prereqs: ['E4_V3'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Gaveta V4 • Brincadeira e Movimento', desc: 'Ações lúdicas e musicais em tiras sequenciais de 4 quadros com flexão verbal na Var 2.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_VERBS' },
+    { id: 'E4_V5', code: '4.17', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 3 • Verbos Cotidianos (Ações)', prereqs: ['E4_V4'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Gaveta V5 • Rotina Escolar', desc: 'Verbos essenciais de sala de aula no Ciclo Camila com generalização de tempo verbal na Var 2.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_VERBS' },
+    { id: 'E4_V6', code: '4.18', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 3 • Verbos Cotidianos (Ações)', prereqs: ['E4_V5'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Gaveta V6 • Interação e Postura', desc: 'Verbos de interação social e postura corporal em tiras sequenciais no Ciclo Camila.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_VERBS' },
+
+    // EIXO 4 — PALAVRÁRIO PARTE 4 (CATEGORIAS FUNCIONAIS, RELAÇÕES E MICROFRASES)
+    { id: 'E4_P1', code: '4.19', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 4 • Categorias Funcionais e Relações', prereqs: ['CAM_6'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Posse • Meu, Seu e Nosso', desc: 'Etapa 0 observacional com avatares (Aluno, Aplicador e Compartilhado) + aquisição M/F e microfrases.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_POSSESSION' },
+    { id: 'E4_A1', code: '4.20', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 4 • Categorias Funcionais e Relações', prereqs: ['CAM_6'], repertoireType: 'COMPREHENSION', title: 'Atributos e Estados', desc: 'Contrastes visuais em objeto-âncora único (Grande/Pequeno, Limpo/Sujo, Quente/Frio) com flexão M/F e microfrases.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_ATTRIBUTES' },
+    { id: 'E4_E1', code: '4.21', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 4 • Categorias Funcionais e Relações', prereqs: ['CAM_6'], repertoireType: 'COMPREHENSION', title: 'Espaço Concreto', desc: 'Relações espaciais 2D (Dentro, Fora, Em cima, Embaixo, Perto, Longe) com troca de referente na Var 2 e microfrases.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_SPACE' },
+    { id: 'E4_N1', code: '4.22', axis: 'EIXO_PALAVRAS', sectionGroup: 'Parte 4 • Categorias Funcionais e Relações', prereqs: ['E4_V1'], repertoireType: 'COMPREHENSION', isDigitalOnly: true, title: 'Negação Contrastiva', desc: 'Competição afirmação vs. negação na mesma tríade (Var 1 Ações com recusa + X; Var 2 Identidade com verbo É) e microfrases.', engine: 'CAMILA_CYCLE_ENGINE', subType: 'CAMILA_NEGATION' },
 
     // EIXO 5 — FRASES, FLUÊNCIA & SENTIDO
-    { id: 'E5_1', code: '5.1', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E3_2'], repertoireType: 'FLUENCY', title: 'Fluência • PCPM & Prosódia', desc: 'Camada A de automaticidade lexical comparativa e Camada B de leitura conectada em 60s com PCPM e prosódia.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
+    { id: 'E5_1', code: '5.1', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['SIL_G1_PF'], repertoireType: 'FLUENCY', title: 'Fluência • PCPM & Prosódia', desc: 'Camada A de automaticidade lexical comparativa e Camada B de leitura conectada em 60s com PCPM e prosódia.', engine: 'FLUENCY', subType: 'SPRINT_3S' },
     { id: 'E5_2', code: '5.2', axis: 'EIXO_FRASES', sectionGroup: 'Sintaxe e Segmentação', prereqs: ['E3_4'], repertoireType: 'COMPREHENSION', title: 'Segmentação Lexical', desc: 'Ciclo 1 com apoio visual e Ciclo 2 em frase aglutinada sem dica.', engine: 'CRMTS', subType: 'WORD_SPACE' },
     { id: 'E5_3', code: '5.3', axis: 'EIXO_FRASES', sectionGroup: 'Fluência e Prosódia', prereqs: ['E5_1'], repertoireType: 'FLUENCY', title: 'Agrupamento Sintático', desc: 'Leitura prosódica de frases curtas com pausas naturais.', engine: 'DTT', subType: 'SYNTACTIC_GROUP' },
     { id: 'E5_4', code: '5.4', axis: 'EIXO_FRASES', sectionGroup: 'Sintaxe e Segmentação', prereqs: ['E5_2'], repertoireType: 'COMPREHENSION', title: 'Composição de Frases', desc: 'Montagem ordenada de frases ditadas com marcação de espaço.', engine: 'CRMTS', subType: 'SENTENCE_BUILD' },
@@ -1346,7 +1711,6 @@ const THEMATIC_UNITS = [
 
 /* ============================================================================
    10.1 BIBLIOTECA GRADUADA DE FLUÊNCIA EM TEXTO CONECTADO (E5_1 — CAMADA B)
-   30 a 120 palavras, alinhadas às Gears 1 a 4
    ============================================================================ */
 const FLUENCY_PASSAGES_DB = [
     {
@@ -1411,48 +1775,18 @@ const COMPREHENSION_PASSAGES_DB = [
             title: 'O Pato no Lago',
             text: 'O pato nadou no lago azul pela manha. Ele viu um sapo verde em cima da folha. O sapo pulou na agua fria e espirrou gotas no pato. Depois, os dois descansaram na pedra quente sob o sol.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'Onde o pato nadou pela manha?',
-                    correct: 'NO LAGO AZUL',
-                    distractors: ['NA SALA', 'NA CAMA', 'NO PARQUE']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'Por que o pato ficou molhado de gotas?',
-                    correct: 'PORQUE O SAPO PULOU NA AGUA',
-                    distractors: ['PORQUE CHOVEU FORTE', 'PORQUE ELE BEBEU SUCO', 'PORQUE CAIU NO MATO']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'O que aconteceu por ultimo na historia?',
-                    correct: 'ELES DESCANSARAM NA PEDRA',
-                    distractors: ['O PATO VIU O SAPO', 'O SAPO SUBIU NA FOLHA', 'O PATO FOI PARA CASA']
-                }
+                { type: 'LITERAL', question: 'Onde o pato nadou pela manha?', correct: 'NO LAGO AZUL', distractors: ['NA SALA', 'NA CAMA', 'NO PARQUE'] },
+                { type: 'INFERENTIAL', question: 'Por que o pato ficou molhado de gotas?', correct: 'PORQUE O SAPO PULOU NA AGUA', distractors: ['PORQUE CHOVEU FORTE', 'PORQUE ELE BEBEU SUCO', 'PORQUE CAIU NO MATO'] },
+                { type: 'SEQUENCE', question: 'O que aconteceu por ultimo na historia?', correct: 'ELES DESCANSARAM NA PEDRA', distractors: ['O PATO VIU O SAPO', 'O SAPO SUBIU NA FOLHA', 'O PATO FOI PARA CASA'] }
             ]
         },
         reading: {
             title: 'O Gato na Sala',
             text: 'O gato subiu no sofa macio da sala. Ele viu uma bola rolar perto da mesa. O gato desceu rapido, chutou a bola com a pata e correu ate a janela. Depois, ele bebeu leite na tigela e dormiu.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'Onde o gato subiu no inicio da historia?',
-                    correct: 'NO SOFA DA SALA',
-                    distractors: ['NA ARVORE', 'NO TELHADO', 'NO BARCO']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'Por que o gato desceu rapido do sofa?',
-                    correct: 'PARA BRINCAR COM A BOLA',
-                    distractors: ['PORQUE OUVIU CHUVA', 'PORQUE ESTAVA COM FRIO', 'PORQUE A PORTA FECHOU']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'O que o gato fez por ultimo?',
-                    correct: 'BEBEU LEITE E DORMIU',
-                    distractors: ['SUBIU NO SOFA', 'CHUTOU A BOLA', 'OLHOU A JANELA']
-                }
+                { type: 'LITERAL', question: 'Onde o gato subiu no inicio da historia?', correct: 'NO SOFA DA SALA', distractors: ['NA ARVORE', 'NO TELHADO', 'NO BARCO'] },
+                { type: 'INFERENTIAL', question: 'Por que o gato desceu rapido do sofa?', correct: 'PARA BRINCAR COM A BOLA', distractors: ['PORQUE OUVIU CHUVA', 'PORQUE ESTAVA COM FRIO', 'PORQUE A PORTA FECHOU'] },
+                { type: 'SEQUENCE', question: 'O que o gato fez por ultimo?', correct: 'BEBEU LEITE E DORMIU', distractors: ['SUBIU NO SOFA', 'CHUTOU A BOLA', 'OLHOU A JANELA'] }
             ]
         }
     },
@@ -1464,48 +1798,18 @@ const COMPREHENSION_PASSAGES_DB = [
             title: 'A Carta do Avo',
             text: 'Pedro encontrou uma carta azul perto da porta da cozinha. Ele abriu o papel com calma e leu o recado do avo. O avo avisou que traria um barco de madeira e mel fresco no sabado. Pedro guardou a carta na carteira e correu para contar a novidade a mae.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'O que Pedro encontrou perto da porta?',
-                    correct: 'UMA CARTA AZUL',
-                    distractors: ['UM MARTELO NOVO', 'UMA BOLSA VERDE', 'UM BALDE CHEIO']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'Como Pedro provavelmente se sentiu ao ler o recado?',
-                    correct: 'ANIMADO COM A VISITA DO AVO',
-                    distractors: ['TRISTE POR PERDER O BARCO', 'ASSUSTADO COM O BARULHO', 'CANSADO DE ARRUMAR A SALA']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'O que Pedro fez logo depois de guardar a carta?',
-                    correct: 'CONTOU A NOVIDADE A MAE',
-                    distractors: ['ABRIU O PAPEL COM CALMA', 'COMEU MEL NO QUINTAL', 'MONTOU O BARCO DE MADEIRA']
-                }
+                { type: 'LITERAL', question: 'O que Pedro encontrou perto da porta?', correct: 'UMA CARTA AZUL', distractors: ['UM MARTELO NOVO', 'UMA BOLSA VERDE', 'UM BALDE CHEIO'] },
+                { type: 'INFERENTIAL', question: 'Como Pedro provavelmente se sentiu ao ler o recado?', correct: 'ANIMADO COM A VISITA DO AVO', distractors: ['TRISTE POR PERDER O BARCO', 'ASSUSTADO COM O BARULHO', 'CANSADO DE ARRUMAR A SALA'] },
+                { type: 'SEQUENCE', question: 'O que Pedro fez logo depois de guardar a carta?', correct: 'CONTOU A NOVIDADE A MAE', distractors: ['ABRIU O PAPEL COM CALMA', 'COMEU MEL NO QUINTAL', 'MONTOU O BARCO DE MADEIRA'] }
             ]
         },
         reading: {
             title: 'A Bolsa no Parque',
             text: 'Carla levou sua bolsa vermelha para o parque perto de casa. Ela tirou uma torta de banana e uma garrafa de agua para o lanche. De repente, um pardal pousou perto do banco olhando para as migalhas. Carla colocou um pedacinho de pao no chao e observou o passaro comer antes de voltar.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'O que Carla tirou da bolsa vermelha?',
-                    correct: 'TORTA DE BANANA E AGUA',
-                    distractors: ['CADERNO E LAPIS', 'SORVETE E MEL', 'JARRA E COLHER']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'Por que o pardal pousou perto do banco de Carla?',
-                    correct: 'PORQUE QUERIA COMER AS MIGALHAS',
-                    distractors: ['PORQUE ESTAVA PROCURANDO UM NINHO', 'PORQUE A CHUVA COMECOU', 'PORQUE O PARQUE FECHOU']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'O que Carla fez antes de voltar para casa?',
-                    correct: 'OBSERVOU O PASSARO COMER',
-                    distractors: ['GUARDAR A BOLSA NO ARMÁRIO', 'COMPROU OUTRA TORTA', 'CORREU PARA A ESCOLA']
-                }
+                { type: 'LITERAL', question: 'O que Carla tirou da bolsa vermelha?', correct: 'TORTA DE BANANA E AGUA', distractors: ['CADERNO E LAPIS', 'SORVETE E MEL', 'JARRA E COLHER'] },
+                { type: 'INFERENTIAL', question: 'Por que o pardal pousou perto do banco de Carla?', correct: 'PORQUE QUERIA COMER AS MIGALHAS', distractors: ['PORQUE ESTAVA PROCURANDO UM NINHO', 'PORQUE A CHUVA COMECOU', 'PORQUE O PARQUE FECHOU'] },
+                { type: 'SEQUENCE', question: 'O que Carla fez antes de voltar para casa?', correct: 'OBSERVOU O PASSARO COMER', distractors: ['GUARDAR A BOLSA NO ARMÁRIO', 'COMPROU OUTRA TORTA', 'CORREU PARA A ESCOLA'] }
             ]
         }
     },
@@ -1517,48 +1821,18 @@ const COMPREHENSION_PASSAGES_DB = [
             title: 'O Acampamento no Jardim',
             text: 'No fim da tarde, Tiago montou uma barraca simples no jardim com ajuda do pai. Eles levaram duas mantas macias, uma lanterna e um cesto com biscoitos. Quando escureceu, o vento balancou as arvores e as estrelas apareceram no ceu limpo. Tiago acendeu a lanterna, leu uma historia curta e dormiu tranquilo.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'Quem ajudou Tiago a montar a barraca?',
-                    correct: 'O PAI DE TIAGO',
-                    distractors: ['O IRMAO MAIS NOVO', 'A PROFESSORA DA ESCOLA', 'O VIZINHO DA RUA']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'Por que Tiago precisou acender a lanterna?',
-                    correct: 'PORQUE JA TINHA ESCURECIDO',
-                    distractors: ['PORQUE A CHUVA APAGOU A FOGUEIRA', 'PORQUE ELE PERDEU O TENIS', 'PORQUE O CESTO QUEBROU']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'Qual foi a ordem correta dos acontecimentos?',
-                    correct: 'MONTOU A BARRACA, LEU E DORMIU',
-                    distractors: ['DORMIU, MONTOU A BARRACA E LEU', 'LEU NA SALA E FOI AO PARQUE', 'COMEU BISCOITO E DESMONTOU TUDO']
-                }
+                { type: 'LITERAL', question: 'Quem ajudou Tiago a montar a barraca?', correct: 'O PAI DE TIAGO', distractors: ['O IRMAO MAIS NOVO', 'A PROFESSORA DA ESCOLA', 'O VIZINHO DA RUA'] },
+                { type: 'INFERENTIAL', question: 'Por que Tiago precisou acender a lanterna?', correct: 'PORQUE JA TINHA ESCURECIDO', distractors: ['PORQUE A CHUVA APAGOU A FOGUEIRA', 'PORQUE ELE PERDEU O TENIS', 'PORQUE O CESTO QUEBROU'] },
+                { type: 'SEQUENCE', question: 'Qual foi a ordem correta dos acontecimentos?', correct: 'MONTOU A BARRACA, LEU E DORMIU', distractors: ['DORMIU, MONTOU A BARRACA E LEU', 'LEU NA SALA E FOI AO PARQUE', 'COMEU BISCOITO E DESMONTOU TUDO'] }
             ]
         },
         reading: {
             title: 'A Ponte da Fazenda',
             text: 'Na manha de sabado, Bianca caminhou com a tia ate a ponte de madeira da fazenda. Ela carregava uma pasta com folhas brancas e um estojo cheio de lapis coloridos. Ao olhar para o rio calmo, Bianca viu tres peixes prateados e um ganso branco nadando perto da margem. Ela sentou na grama seca, desenhou toda a paisagem e mostrou o desenho na volta.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'O que Bianca carregava dentro do estojo?',
-                    correct: 'LAPIS COLORIDOS',
-                    distractors: ['BISCOITOS E MANGA', 'UMA LANTERNA PEQUENA', 'PEDRAS DO RIO']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'Por que Bianca levou folhas brancas e lapis para a ponte?',
-                    correct: 'PORQUE PLANEJAVA DESENHAR A PAISAGEM',
-                    distractors: ['PORQUE IA FAZER UMA PROVA', 'PORQUE QUERIA PESCAR PEIXES', 'PORQUE ESQUECEU A MOCHILA']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'O que Bianca fez logo depois de ver os peixes e o ganso?',
-                    correct: 'SENTOU NA GRAMA E DESENHOU',
-                    distractors: ['ATRAVESSOU A PONTE CORRENDO', 'ENTROU NO RIO PARA NADAR', 'VOLTOU SEM DESENHAR NADA']
-                }
+                { type: 'LITERAL', question: 'O que Bianca carregava dentro do estojo?', correct: 'LAPIS COLORIDOS', distractors: ['BISCOITOS E MANGA', 'UMA LANTERNA PEQUENA', 'PEDRAS DO RIO'] },
+                { type: 'INFERENTIAL', question: 'Por que Bianca levou folhas brancas e lapis para a ponte?', correct: 'PORQUE PLANEJAVA DESENHAR A PAISAGEM', distractors: ['PORQUE IA FAZER UMA PROVA', 'PORQUE QUERIA PESCAR PEIXES', 'PORQUE ESQUECEU A MOCHILA'] },
+                { type: 'SEQUENCE', question: 'O que Bianca fez logo depois de ver os peixes e o ganso?', correct: 'SENTOU NA GRAMA E DESENHOU', distractors: ['ATRAVESSOU A PONTE CORRENDO', 'ENTROU NO RIO PARA NADAR', 'VOLTOU SEM DESENHAR NADA'] }
             ]
         }
     },
@@ -1570,48 +1844,18 @@ const COMPREHENSION_PASSAGES_DB = [
             title: 'O Clube de Ciencias',
             text: 'Na sexta-feira, o grupo de Bruno apresentou um globo terrestre no clube de ciencias da escola. Primeiro, eles marcaram os oceanos com fita azul e os continentes com placas de papel verde. Durante a apresentacao, uma rajada de vento derrubou duas placas da mesa. Sem perder a calma, Bruno colou as pecas novamente e concluiu a explicacao sob aplausos da classe.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'Com que material o grupo marcou os continentes?',
-                    correct: 'PLACAS DE PAPEL VERDE',
-                    distractors: ['TINTA AMARELA', 'BLOCOS DE PLASTICO', 'FOLHAS SECAS']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'O que a atitude de Bruno mostrou quando as placas cairam?',
-                    correct: 'QUE ELE MANTEVE A CALMA E RESOLVEU O PROBLEMA',
-                    distractors: ['QUE ELE DESISTIU DA APRESENTACAO', 'QUE ELE ESQUECEU O TRABALHO EM CASA', 'QUE ELE CULPOU OS COLEGAS']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'O que aconteceu imediatamente depois que o vento derrubou as placas?',
-                    correct: 'BRUNO COLOU AS PECAS NOVAMENTE',
-                    distractors: ['A CLASSE SAIU PARA O RECREIO', 'O GRUPO COMECOU A PINTAR O GLOBO', 'A PROFESSORA CANCELOU A AULA']
-                }
+                { type: 'LITERAL', question: 'Com que material o grupo marcou os continentes?', correct: 'PLACAS DE PAPEL VERDE', distractors: ['TINTA AMARELA', 'BLOCOS DE PLASTICO', 'FOLHAS SECAS'] },
+                { type: 'INFERENTIAL', question: 'O que a atitude de Bruno mostrou quando as placas cairam?', correct: 'QUE ELE MANTEVE A CALMA E RESOLVEU O PROBLEMA', distractors: ['QUE ELE DESISTIU DA APRESENTACAO', 'QUE ELE ESQUECEU O TRABALHO EM CASA', 'QUE ELE CULPOU OS COLEGAS'] },
+                { type: 'SEQUENCE', question: 'O que aconteceu imediatamente depois que o vento derrubou as placas?', correct: 'BRUNO COLOU AS PECAS NOVAMENTE', distractors: ['A CLASSE SAIU PARA O RECREIO', 'O GRUPO COMECOU A PINTAR O GLOBO', 'A PROFESSORA CANCELOU A AULA'] }
             ]
         },
         reading: {
             title: 'A Biblioteca do Bairro',
             text: 'Todo mes, Marina visita a biblioteca do bairro para escolher um livro novo de aventuras. Primeiro, ela consulta o caderno de registros na entrada e caminha devagar entre as prateleiras altas. Na ultima visita, o livro que ela procurava sobre dragoes e planetas estava emprestado para outra crianca. A bibliotecaria sugeriu uma historia sobre uma princesa inventora; Marina leu o primeiro capitulo ali mesmo e levou o livro encantada.',
             questions: [
-                {
-                    type: 'LITERAL',
-                    question: 'Sobre que assunto era o livro que Marina procurava inicialmente?',
-                    correct: 'DRAGOES E PLANETAS',
-                    distractors: ['FLAUTAS E MUSICA', 'ANIMAIS DA FAZENDA', 'RECEITAS DE TORTA']
-                },
-                {
-                    type: 'INFERENTIAL',
-                    question: 'Como sabemos que Marina gostou da sugestao da bibliotecaria?',
-                    correct: 'ELA LEU O PRIMEIRO CAPITULO E LEVOU O LIVRO ENCANTADA',
-                    distractors: ['ELA DEVOLVEU O LIVRO NO MESMO MINUTO', 'ELA SAIU DA BIBLIOTECA SEM NADA', 'ELA COMPROU OUTRO CADERNO']
-                },
-                {
-                    type: 'SEQUENCE',
-                    question: 'O que Marina faz primeiro quando chega a biblioteca?',
-                    correct: 'CONSULTA O CADERNO DE REGISTROS',
-                    distractors: ['LE O PRIMEIRO CAPITULO', 'CONVERSA COM A BIBLIOTECARIA', 'PEGA O LIVRO DA PRATELEIRA']
-                }
+                { type: 'LITERAL', question: 'Sobre que assunto era o livro que Marina procurava inicialmente?', correct: 'DRAGOES E PLANETAS', distractors: ['FLAUTAS E MUSICA', 'ANIMAIS DA FAZENDA', 'RECEITAS DE TORTA'] },
+                { type: 'INFERENTIAL', question: 'Como sabemos que Marina gostou da sugestao da bibliotecaria?', correct: 'ELA LEU O PRIMEIRO CAPITULO E LEVOU O LIVRO ENCANTADA', distractors: ['ELA DEVOLVEU O LIVRO NO MESMO MINUTO', 'ELA SAIU DA BIBLIOTECA SEM NADA', 'ELA COMPROU OUTRO CADERNO'] },
+                { type: 'SEQUENCE', question: 'O que Marina faz primeiro quando chega a biblioteca?', correct: 'CONSULTA O CADERNO DE REGISTROS', distractors: ['LE O PRIMEIRO CAPITULO', 'CONVERSA COM A BIBLIOTECARIA', 'PEGA O LIVRO DA PRATELEIRA'] }
             ]
         }
     }
@@ -1685,19 +1929,61 @@ const MODULE_PROTOCOLS_DB = {
         verbalSd: 'Modo A (Oral): "Ouça a história com atenção e responda". Modo B (Leitora): "Leia a história sozinho e escolha a resposta".',
         allowedPrompts: 'PROIBIDO ler o texto em voz alta no Modo B (Leitura). Em Modo A, permite-se repetir o áudio 1 vez marcando Repetiu Instrução.',
         invalidCriteria: 'Invalide (INV) se alguém ler o texto em voz alta durante o Modo B ou se houver distração durante o áudio do Modo A.'
+    },
+    CAMILA_CYCLE: {
+        verbalSd: 'Pré-treino: "Mostre [figura]" / "Ligue as iguais". Treino: "Ligue a palavra igual" (BC→C) e "Qual palavra combina com a figura?" (B→C). Sonda: 4 ciclos completos sem dica.',
+        allowedPrompts: 'No Pré-treino e Treino, usar ajuda imediata/atrasada (PG/PV). No Pré-teste e na Sonda, zero dicas; qualquer erro no Pré-teste exige treino completo.',
+        invalidCriteria: 'Invalide (INV) se houver interrupção externa, toque acidental ou falha de áudio em A→B / A→C.'
+    },
+    CAMILA_VERBS: {
+        verbalSd: 'As tiras abrem congeladas no Quadro 1. No modelo (B→C), toque na tira para exibir 2 ciclos da ação. Nas comparações (C→B / A→B), use o botão Play no canto do cartão (máx. 3 vezes por tentativa).',
+        allowedPrompts: 'No Pré-treino e Treino, aplicar ajuda gestual/verbal (PG/PV). No Pré-teste e Sonda, zero dicas; Var 1 avalia Infinitivo e Var 2 avalia Presente, Passado e Futuro.',
+        invalidCriteria: 'Invalide (INV) se houver interrupção externa ou se o aluno não observou a animação da ação antes de responder.'
+    },
+    CAMILA_POSSESSION: {
+        verbalSd: 'Na Etapa 0, pergunte: "Qual você quer para você?". Aguarde o aluno escolher e observe o pareamento automático do 2º (Aplicador) e 3º (Nosso) com áudio antes de iniciar a tríade.',
+        allowedPrompts: 'Cena composta [Avatar + Objeto] sem sobrecarga de memória. Var 1 trabalha MEU/SEU/NOSSO; Var 2 realiza aquisição completa de MINHA/SUA/NOSSA.',
+        invalidCriteria: 'Invalide (INV) se o aluno não acompanhou a Etapa 0 observacional ou se o gênero do aplicador não corresponder ao terapeuta.'
+    },
+    CAMILA_ATTRIBUTES: {
+        verbalSd: 'Apresente o par de contraste no mesmo objeto-âncora e pergunte pela característica ("Qual é grande?", "Qual está limpo?").',
+        allowedPrompts: 'Em treino, destaque o contraste visual (PG/PV). Na Sonda e Microfrases finais, zero dicas.',
+        invalidCriteria: 'Invalide (INV) se houver distração externa ou confusão por falha visual na tela.'
+    },
+    CAMILA_SPACE: {
+        verbalSd: 'Peça que o aluno observe a posição entre os dois elementos (Bola+Caixa na Var 1; Gato+Cesto na Var 2) e selecione a relação espacial correspondente.',
+        allowedPrompts: 'Em treino, dica gestual apontando a posição relativa (PG). Na Sonda e Microfrases finais, zero dicas.',
+        invalidCriteria: 'Invalide (INV) se houver interrupção externa ou toque acidental.'
+    },
+    CAMILA_NEGATION: {
+        verbalSd: 'Atenção: afirmação e negação competem na mesma tríade! Na Var 1, deixe o aluno observar a ação/recusa; na Var 2, valide o tato negativo ("É BOLA" vs. "NÃO É BOLA").',
+        allowedPrompts: 'Em treino, enfatizar o "NÃO" na instrução vocal apenas quando necessário (PV). Na Sonda e Microfrases, zero dicas.',
+        invalidCriteria: 'Invalide (INV) se o aluno responder sem assistir à tira de ação na Var 1.'
+    },
+    SIL_WORD_TRAIN: {
+        verbalSd: 'Etapa 1: reconhecimento. Etapa 2: "Monte a palavra com as sílabas". Etapa 3: "Ligue a palavra colorida à preta". Etapa 4: leitura e compreensão sem dica.',
+        allowedPrompts: 'Apoio visual de sílabas coloridas nas etapas de ensino; zero dicas na sondagem final.',
+        invalidCriteria: 'Invalide (INV) se houver distração externa ou esbarrão involuntário na montagem das sílabas.'
     }
 };
 
 function getModuleProtocol(modId, subType = null) {
     if (modId && MODULE_PROTOCOLS_DB[modId]) return MODULE_PROTOCOLS_DB[modId];
     if (subType && MODULE_PROTOCOLS_DB[subType]) return MODULE_PROTOCOLS_DB[subType];
-    if (String(modId || '').startsWith('FA_')) return MODULE_PROTOCOLS_DB.PHON_MODEL;
-    if (String(modId || '').startsWith('PAL_')) return MODULE_PROTOCOLS_DB.MULTIMTS;
+    const idStr = String(modId || '');
+    if (idStr.startsWith('FA_')) return MODULE_PROTOCOLS_DB.PHON_MODEL;
+    if (idStr.startsWith('E4_V')) return MODULE_PROTOCOLS_DB.CAMILA_VERBS;
+    if (idStr === 'E4_P1') return MODULE_PROTOCOLS_DB.CAMILA_POSSESSION;
+    if (idStr === 'E4_A1') return MODULE_PROTOCOLS_DB.CAMILA_ATTRIBUTES;
+    if (idStr === 'E4_E1') return MODULE_PROTOCOLS_DB.CAMILA_SPACE;
+    if (idStr === 'E4_N1') return MODULE_PROTOCOLS_DB.CAMILA_NEGATION;
+    if (idStr.startsWith('CAM_') || idStr.startsWith('E4_')) return MODULE_PROTOCOLS_DB.CAMILA_CYCLE;
+    if (idStr.startsWith('SIL_W_')) return MODULE_PROTOCOLS_DB.SIL_WORD_TRAIN;
     return MODULE_PROTOCOLS_DB.DEFAULT;
 }
 
 /* ============================================================================
-   11. VARIAÇÕES PADRÃO DOS MÓDULOS EDITÁVEIS (VAR 1 E VAR 2)
+   11. VARIAÇÕES PRÉ-DEFINIDAS (6 ITENS EM GRUPOS DE 3 + REPERTÓRIO DIVERSO)
    ============================================================================ */
 const DEFAULT_MODULE_VARIATIONS = {
     'E1_1': {
@@ -1719,34 +2005,84 @@ const DEFAULT_MODULE_VARIATIONS = {
             ]
         }
     },
-    'E1_5': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'MALA', 'PATO', 'SAPO', 'FACA'], 2: ['SAPATO', 'CAVALO', 'PANELA', 'TOMATE', 'BONECA', 'JANELA'] } },
-    'E1_6': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'PATO', 'SAPO', 'FACA', 'VACA'], 2: ['SAPATO', 'CAVALO', 'PANELA', 'TOMATE', 'BONECA', 'BATATA'] } },
-    'E2_1': { editable: true, min: 3, max: 10, variations: { 1: ['AI', 'EI', 'OI', 'UI', 'AU'], 2: ['EU', 'OU', 'ÃO', 'AI', 'OI'] } },
-    'E2_2': { editable: true, min: 3, max: 12, variations: { 1: ['FA', 'MA', 'LA', 'SA', 'VA', 'NA'], 2: ['FE', 'MO', 'LU', 'SI', 'VO', 'NE'] } },
-    'E2_3': { editable: true, min: 3, max: 12, variations: { 1: ['PA', 'BA', 'TA', 'DA', 'CA', 'GA'], 2: ['PO', 'BU', 'TE', 'DI', 'CO', 'GU'] } },
-    'E2_4': { editable: true, min: 3, max: 12, variations: { 1: ['BA', 'LA', 'MA', 'PA', 'SA', 'TA'], 2: ['BO', 'LE', 'MI', 'PO', 'SU', 'TU'] } },
-    'E2_PHON_SYNTH': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'FACA', 'SAPO', 'MALA', 'PATO'], 2: ['VELA', 'DADO', 'RATO', 'VACA', 'BOLO', 'CAMA'] } },
-    'E2_ELKONIN': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'SAPO', 'MALA', 'PATO', 'FACA'], 2: ['CHAVE', 'NINHO', 'CARRO', 'OSSO', 'MILHO', 'FOLHA'] } },
-    'E3_1': { editable: true, min: 3, max: 12, variations: { 1: ['BO-LA', 'MA-LA', 'GA-TO', 'SA-PO', 'PA-TO', 'FA-CA'], 2: ['CA-MA', 'BO-LO', 'VE-LA', 'DA-DO', 'RA-TO', 'VA-CA'] } },
-    'E3_2': { editable: true, min: 3, max: 12, variations: { 1: ['BO-LA', 'MA-LA', 'SA-PO', 'GA-TO', 'FA-CA', 'PA-TO'], 2: ['CA-MA', 'BO-LO', 'DA-DO', 'RA-TO', 'VE-LA', 'VA-CA'] } },
-    'E3_3': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'SAPO', 'MALA', 'FACA', 'PATO'], 2: ['CAMA', 'BOLO', 'DADO', 'RATO', 'VELA', 'VACA'] } },
-    'E3_4': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'MALA', 'PATO', 'SAPO'], 2: ['CAMA', 'BOLO', 'FACA', 'VACA', 'DADO'] } },
-    'E3_5': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'MALA', 'SAPO', 'PATO', 'GATO'], 2: ['CAMA', 'DADO', 'FACA', 'BOLO', 'VELA'] } },
+    'E1_5': { editable: true, min: 3, max: 12, variations: { 1: ['CORUJA', 'SACOLA', 'PEPINO', 'CAMISA', 'MOEDA', 'CANOA'], 2: ['RAPOSA', 'PIJAMA', 'CAMELO', 'PETECA', 'BUZINA', 'CABIDE'] } },
+    'E2_PHON_SYNTH': { editable: true, min: 3, max: 12, variations: { 1: ['LATA', 'BULE', 'FITA', 'DEDO', 'GALO', 'VELA'], 2: ['MOLA', 'TELA', 'RODA', 'POTE', 'LAMA', 'VILA'] } },
+    'E2_ELKONIN': { editable: true, min: 3, max: 12, variations: { 1: ['PATO', 'FOCA', 'RATO', 'SINO', 'NUVEM', 'BALDE'], 2: ['CHAVE', 'NINHO', 'CARRO', 'OSSO', 'MILHO', 'FOLHA'] } },
+
+    // Transversais da Base
+    'E3_3': { editable: true, min: 3, max: 12, variations: { 1: ['SAPATO', 'CANECA', 'TUCANO', 'MACACO', 'TAPETE', 'SALADA'], 2: ['MENINO', 'MENINA', 'TIJOLO', 'JACARÉ', 'BATATA', 'DOMINÓ'] } },
+    'EX_TYPO_GEN': { editable: true, min: 3, max: 12, variations: { 1: ['COELHO', 'OVELHA', 'SABONETE', 'TELEFONE', 'PIRULITO', 'ABÓBORA'], 2: ['JOANINHA', 'CADERNO', 'MOCHILA', 'CANETA', 'BORRACHA', 'ESCOLA'] } },
+    'E3_4': { editable: true, min: 3, max: 12, variations: { 1: ['FADA', 'BICO', 'FILA', 'NAVE', 'VASO', 'PIANO'], 2: ['LOTE', 'BOTE', 'NEVE', 'FIGO', 'SALA', 'MAPA'] } },
+    'E3_5': { editable: true, min: 3, max: 12, variations: { 1: ['TETO', 'DADO', 'FOGO', 'MOLA', 'RODA', 'BULE'], 2: ['LATA', 'POTE', 'TELA', 'LAMA', 'VELA', 'SINO'] } },
+    'EX_SEM_CAT': { editable: true, min: 3, max: 12, variations: { 1: ['CORUJA', 'PEPINO', 'SACOLA', 'RAPOSA', 'PIRULITO', 'TELEFONE'], 2: ['CAMELO', 'ABÓBORA', 'CAMISA', 'OVELHA', 'BATATA', 'MOCHILA'] } },
+
+    // Eixo 3 — 4 Ciclos Opcionais de Treino de Palavras por Gear
+    'SIL_W_G1': {
+        editable: true, min: 3, max: 12,
+        variations: {
+            1: ['TA-PE-TE', 'LA-TA', 'MO-LA', 'FA-CA', 'BU-LE', 'RO-DA'],
+            2: ['PE-TE-CA', 'NA-VI-O', 'VI-LA', 'SA-PA-TO', 'DE-DO', 'CA-BI-DE']
+        }
+    },
+    'SIL_W_G2': {
+        editable: true, min: 3, max: 12,
+        variations: {
+            1: ['MAR-TE-LO', 'BAL-DE', 'GAR-FO', 'CAR-TA', 'FA-ROL', 'UR-SO'],
+            2: ['TOR-TA', 'BOL-SA', 'POR-CO', 'CO-LHER', 'JOR-NAL', 'POL-VO']
+        }
+    },
+    'SIL_W_G3': {
+        editable: true, min: 3, max: 12,
+        variations: {
+            1: ['BAN-CO', 'PEN-TE', 'PON-TE', 'MAN-GA', 'CIN-TO', 'ES-CA-DA'],
+            2: ['TIN-TA', 'LAN-CHE', 'FES-TA', 'NU-VEM', 'ES-CO-VA', 'VES-TI-DO']
+        }
+    },
+    'SIL_W_G4': {
+        editable: true, min: 3, max: 12,
+        variations: {
+            1: ['TRA-TOR', 'PRE-GO', 'BRU-XA', 'CO-BRA', 'FLA-MIN-GO', 'GLO-BO'],
+            2: ['PLA-CA', 'BRIN-CO', 'FRU-TA', 'ZE-BRA', 'TI-GRE', 'FLAU-TA']
+        }
+    },
     'E3_6': { editable: true, min: 3, max: 12, variations: { 1: ['BOLO', 'LATA', 'MOLA', 'TELA', 'FITA', 'BULE'], 2: ['POTE', 'FALA', 'LOTE', 'MATO', 'BOTA', 'RODA'] } },
-    'E4_1': { editable: true, min: 3, max: 12, variations: { 1: ['CAMA', 'CEBOLA', 'GATO', 'GELO', 'COPO', 'GIRAFA'], 2: ['CAVALO', 'DOCE', 'GALO', 'GEMA', 'BICO', 'RELÓGIO'] } },
-    'E4_2': { editable: true, min: 3, max: 12, variations: { 1: ['QUEIJO', 'QUIABO', 'QUATRO', 'FOGUETE', 'GUITARRA', 'LEQUE'], 2: ['AQUÁRIO', 'CAQUI', 'PARQUE', 'TANQUE', 'MANGUEIRA', 'GUARDA'] } },
-    'E4_3': { editable: true, min: 3, max: 12, variations: { 1: ['CHAVE', 'ABELHA', 'NINHO', 'CARRO', 'OSSO', 'CHUVA'], 2: ['MILHO', 'GALINHA', 'VASSOURA', 'PÁSSARO', 'CACHORRO', 'FOLHA'] } },
-    'E4_4': { editable: true, min: 3, max: 12, variations: { 1: ['MAÇÃ', 'LAÇO', 'ROSA', 'MESA', 'XÍCARA', 'TÁXI'], 2: ['PALHAÇO', 'CALÇA', 'CASA', 'PEIXE', 'CAIXA', 'EXAME'] } },
-    'E4_5': { editable: true, min: 3, max: 12, variations: { 1: ['BARCO', 'PORTA', 'SOL', 'PASTA', 'DENTE', 'TAMBOR'], 2: ['GARFO', 'BALDE', 'ESCOVA', 'PENTE', 'PONTE', 'NUVEM'] } },
-    'E4_6': { editable: true, min: 3, max: 12, variations: { 1: ['PRATO', 'BRUXA', 'LIVRO', 'PLANTA', 'BLUSA', 'TREM'], 2: ['TRATOR', 'COBRA', 'FLOR', 'FLAUTA', 'ZEBRA', 'TIGRE'] } },
-    'E5_1': { editable: true, min: 4, max: 16, variations: { 1: ['BOLA', 'GATO', 'SAPO', 'MALA', 'PATO', 'CAMA', 'BOLO', 'FACA'], 2: ['PORTA', 'BARCO', 'PRATO', 'LIVRO', 'CHAVE', 'CARRO', 'DENTE', 'PASTA'] } },
+
+    // Eixo 4 — Parte 1: Leitura Rudimentar (6 palavras fixas -> 2 blocos de 3 • Ciclo Camila)
+    'CAM_1': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'MESA', 'DADO', 'CAMA', 'COPO', 'REDE'], 2: ['PIPA', 'VELA', 'SOFÁ', 'POTE', 'FACA', 'BULE'] } },
+    'CAM_2': { editable: true, min: 3, max: 12, variations: { 1: ['GATO', 'SAPO', 'LOBO', 'PATO', 'RATO', 'GALO'], 2: ['VACA', 'TATU', 'FOCA', 'PEIXE', 'LEÃO', 'CORUJA'] } },
+    'CAM_3': { editable: true, min: 3, max: 12, variations: { 1: ['BOLO', 'SUCO', 'PERA', 'PÃO', 'UVA', 'DOCE'], 2: ['CAJU', 'LEITE', 'OVO', 'FIGO', 'LIMÃO', 'MELÃO'] } },
+    'CAM_4': { editable: true, min: 3, max: 12, variations: { 1: ['BOTA', 'LUVA', 'MEIA', 'LAÇO', 'CAMISA', 'SACOLA'], 2: ['MALA', 'FITA', 'ROUPA', 'SAPATO', 'PIJAMA', 'MOEDA'] } },
+    'CAM_5': { editable: true, min: 3, max: 12, variations: { 1: ['LUA', 'FOGO', 'MATO', 'NEVE', 'TEIA', 'NOITE'], 2: ['LAGO', 'GOTA', 'RUA', 'LAMA', 'VILA', 'CANOA'] } },
+    'CAM_6': { editable: true, min: 3, max: 12, variations: { 1: ['BANANA', 'PANELA', 'CAVALO', 'MACACO', 'CANECA', 'TAPETE'], 2: ['TOMATE', 'BONECA', 'JANELA', 'BATATA', 'SALADA', 'TUCANO'] } },
+
+    // Eixo 4 — Parte 2: Complexidades Ortográficas (6 palavras fixas -> 2 blocos de 3 • Ciclo Camila)
+    'E4_1': { editable: true, min: 3, max: 12, variations: { 1: ['CEBOLA', 'GIRAFA', 'COPO', 'CAMA', 'GATO', 'GEMA'], 2: ['CENOURA', 'GELO', 'GALO', 'DOCE', 'RELÓGIO', 'BICO'] } },
+    'E4_2': { editable: true, min: 3, max: 12, variations: { 1: ['QUEIJO', 'FOGUETE', 'LEQUE', 'QUATRO', 'CAQUI', 'PARQUE'], 2: ['QUIABO', 'GUITARRA', 'AQUÁRIO', 'TANQUE', 'MANGUEIRA', 'GUARDA'] } },
+    'E4_3': { editable: true, min: 3, max: 12, variations: { 1: ['CHAVE', 'ABELHA', 'CARRO', 'MILHO', 'GALINHA', 'FOLHA'], 2: ['CHUVA', 'NINHO', 'OSSO', 'VASSOURA', 'PÁSSARO', 'CACHORRO'] } },
+    'E4_4': { editable: true, min: 3, max: 12, variations: { 1: ['MAÇÃ', 'ROSA', 'XÍCARA', 'PEIXE', 'CAIXA', 'MESA'], 2: ['LAÇO', 'CASA', 'TÁXI', 'PALHAÇO', 'CALÇA', 'EXAME'] } },
+    'E4_5': { editable: true, min: 3, max: 12, variations: { 1: ['BARCO', 'SOL', 'DENTE', 'GARFO', 'URSO', 'PONTE'], 2: ['PORTA', 'PASTA', 'TAMBOR', 'BALDE', 'ESCOVA', 'NUVEM'] } },
+    'E4_6': { editable: true, min: 3, max: 12, variations: { 1: ['PRATO', 'BLUSA', 'TREM', 'BRUXA', 'COBRA', 'TIGRE'], 2: ['FLOR', 'LIVRO', 'PLANTA', 'TRATOR', 'FLAUTA', 'ZEBRA'] } },
+
+    // Eixo 4 — Parte 3: Verbos Cotidianos (Var 1 Infinitivo • Var 2 Presente/Passado/Futuro)
+    'E4_V1': { editable: true, min: 3, max: 12, variations: { 1: ['CO-MER', 'BE-BER', 'LA-VAR', 'SE-CAR', 'DOR-MIR', 'LIM-PAR'], 2: ['CO-ME', 'BE-BE', 'LA-VOU', 'SE-COU', 'DOR-MI-RÁ', 'LIM-PA-RÁ'] } },
+    'E4_V2': { editable: true, min: 3, max: 12, variations: { 1: ['AN-DAR', 'COR-RER', 'PU-LAR', 'CA-IR', 'SU-BIR', 'DES-CER'], 2: ['AN-DA', 'COR-RE', 'PU-LOU', 'CA-IU', 'SU-BI-RÁ', 'DES-CE-RÁ'] } },
+    'E4_V3': { editable: true, min: 3, max: 12, variations: { 1: ['A-BRIR', 'FE-CHAR', 'PE-GAR', 'SOL-TAR', 'PU-XAR', 'RO-LAR'], 2: ['A-BRE', 'FE-CHA', 'PE-GOU', 'SOL-TOU', 'PU-XA-RÁ', 'RO-LA-RÁ'] } },
+    'E4_V4': { editable: true, min: 3, max: 12, variations: { 1: ['JO-GAR', 'CHU-TAR', 'DAN-ÇAR', 'CAN-TAR', 'BRIN-CAR', 'TO-CAR'], 2: ['JO-GA', 'CHU-TA', 'DAN-ÇOU', 'CAN-TOU', 'BRIN-CA-RÁ', 'TO-CA-RÁ'] } },
+    'E4_V5': { editable: true, min: 3, max: 12, variations: { 1: ['LER', 'PIN-TAR', 'COR-TAR', 'CO-LAR', 'MON-TAR', 'TI-RAR'], 2: ['LÊ', 'PIN-TA', 'COR-TOU', 'CO-LOU', 'MON-TA-RÁ', 'TI-RA-RÁ'] } },
+    'E4_V6': { editable: true, min: 3, max: 12, variations: { 1: ['SEN-TAR', 'PA-RAR', 'O-LHAR', 'BEI-JAR', 'CHO-RAR', 'FA-LAR'], 2: ['SEN-TA', 'PA-RA', 'O-LHOU', 'BEI-JOU', 'CHO-RA-RÁ', 'FA-LA-RÁ'] } },
+
+    // Eixo 4 — Parte 4: Categorias Funcionais e Relações (Pacote 3)
+    'E4_P1': { editable: true, min: 3, max: 6, variations: { 1: ['MEU', 'SEU', 'NOS-SO'], 2: ['MI-NHA', 'SU-A', 'NOS-SA'] } },
+    'E4_A1': { editable: true, min: 3, max: 12, variations: { 1: ['GRAN-DE', 'PE-QUE-NO', 'LIM-PO', 'SU-JO', 'QUEN-TE', 'FRI-O'], 2: ['GRAN-DE', 'PE-QUE-NA', 'LIM-PA', 'SU-JA', 'QUEN-TE', 'FRI-A'] } },
+    'E4_E1': { editable: true, min: 3, max: 12, variations: { 1: ['DEN-TRO', 'FO-RA', 'EM CI-MA', 'EM-BAI-XO', 'PER-TO', 'LON-GE'], 2: ['DEN-TRO', 'FO-RA', 'EM CI-MA', 'EM-BAI-XO', 'PER-TO', 'LON-GE'] } },
+    'E4_N1': { editable: true, min: 3, max: 12, variations: { 1: ['CO-ME', 'NÃO CO-ME', 'BE-BE', 'NÃO BE-BE', 'A-BRE', 'NÃO A-BRE'], 2: ['É BO-LA', 'NÃO É BO-LA', 'É GA-TO', 'NÃO É GA-TO', 'É BO-LO', 'NÃO É BO-LO'] } },
+
+    // Eixo 5 — Frases, Fluência e Sentido
+    'E5_1': { editable: true, min: 4, max: 16, variations: { 1: ['CORUJA', 'SAPATO', 'BONECA', 'CAVALO', 'TOMATE', 'CANECA', 'TUCANO', 'MACACO'], 2: ['PORTA', 'BARCO', 'PRATO', 'LIVRO', 'CHAVE', 'CARRO', 'DENTE', 'PASTA'] } },
     'E5_2': { editable: true, min: 2, max: 10, variations: { 1: ['O GATO PULOU', 'A BOLA ROLOU', 'O SAPO PULOU', 'A VACA COMEU'], 2: ['O PATO NADOU', 'O MENINO LEU', 'A MENINA RIU', 'O BOLO ASSOU'] } },
     'E5_3': { editable: true, min: 2, max: 10, variations: { 1: ['O gato bebeu o leite.', 'A menina chutou a bola.', 'O menino comeu o bolo.', 'O sapo pulou no lago.'], 2: ['O pato nadou no rio.', 'A vaca comeu o mato.', 'O rato fugiu do gato.', 'O lobo uivou na lua.'] } },
     'E5_4': { editable: true, min: 2, max: 10, variations: { 1: ['O GATO BEBEU LEITE', 'A MENINA CHUTOU A BOLA', 'O MENINO COMEU BOLO', 'O SAPO PULOU NO LAGO', 'O PATO NADOU NO RIO'], 2: ['A VACA COMEU MATO', 'O RATO FUGIU DO GATO', 'A BONECA CAIU DA CAMA', 'O BOLO ESTA NA MESA', 'A MALA ESTA NA SALA'] } },
-    'EX_SYL_COUNT': { editable: true, min: 3, max: 12, variations: { 1: ['PÉ', 'BOLA', 'TOMATE', 'PANELA', 'SAPATO', 'ABACAXI'], 2: ['SOL', 'GATO', 'CAVALO', 'MACACO', 'BONECA', 'BORBOLETA'] } },
-    'EX_FIG_WORD': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'BOLO', 'SAPO', 'MALA', 'PATO'], 2: ['CAMA', 'VACA', 'DADO', 'RATO', 'VELA', 'FACA'] } },
-    'EX_SEM_CAT': { editable: true, min: 3, max: 12, variations: { 1: ['GATO', 'BOLO', 'BOLA', 'PATO', 'SUCO', 'MALA'], 2: ['VACA', 'TOMATE', 'COPO', 'SAPO', 'SALADA', 'FACA'] } },
-    'EX_TYPO_GEN': { editable: true, min: 3, max: 12, variations: { 1: ['BOLA', 'GATO', 'MALA', 'SAPO', 'FACA', 'BOLO'], 2: ['CAMA', 'PATO', 'VACA', 'DADO', 'RATO', 'VELA'] } }
+    'EX_SYL_COUNT': { editable: true, min: 3, max: 12, variations: { 1: ['PÉ', 'SOFÁ', 'TOMATE', 'PANELA', 'SAPATO', 'ABACAXI'], 2: ['SOL', 'LOBO', 'CAVALO', 'MACACO', 'BONECA', 'BORBOLETA'] } }
 };
 
 /* ============================================================================
@@ -2044,6 +2380,7 @@ function getFullOfflineAssetsManifest() {
         './sync.js',
         './app.js',
         './manifest.json',
+        './tools/fatiador-4x4.html',
         './assets/fontes/MamaeQueNosFaz.ttf'
     ];
 
@@ -2092,12 +2429,23 @@ function getFullOfflineAssetsManifest() {
 
     const palavrasSet = new Set();
     Object.values(WORD_BANK).forEach(e => {
-        if (e && e.img) palavrasSet.add(e.img.startsWith('./') ? e.img : `./${e.img}`);
+        if (e && e.img && !e.isVerbStrip) {
+            palavrasSet.add(e.img.startsWith('./') ? e.img : `./${e.img}`);
+        }
     });
     if (typeof DEFAULT_REPO_WORDS_CATALOG !== 'undefined' && Array.isArray(DEFAULT_REPO_WORDS_CATALOG)) {
         DEFAULT_REPO_WORDS_CATALOG.forEach(slug => palavrasSet.add(`./assets/img/palavras/${slug}.webp`));
     }
     const palavras = Array.from(palavrasSet);
+
+    const verbos = (typeof VERB_MODULES_MATRIX !== 'undefined')
+        ? [
+            ...VERB_MODULES_MATRIX.map(v => `./assets/img/verbos/${v.slug}-strip.webp`),
+            './assets/img/verbos/nao-comer-strip.webp',
+            './assets/img/verbos/nao-beber-strip.webp',
+            './assets/img/verbos/nao-abrir-strip.webp'
+        ]
+        : [];
 
     return {
         groups: [
@@ -2106,8 +2454,9 @@ function getFullOfflineAssetsManifest() {
             { label: 'Preparando áudios das sílabas...', urls: silabas },
             { label: 'Salvando bocas articulatórias...', urls: bocas },
             { label: 'Salvando ícones e cenários...', urls: uiAssets },
-            { label: 'Guardando figuras offline...', urls: palavras }
+            { label: 'Guardando figuras offline...', urls: palavras },
+            { label: 'Guardando ações de verbos...', urls: verbos }
         ],
-        all: [...new Set([...core, ...fonemas, ...silabas, ...bocas, ...uiAssets, ...palavras])]
+        all: [...new Set([...core, ...fonemas, ...silabas, ...bocas, ...uiAssets, ...palavras, ...verbos])]
     };
 }
