@@ -17169,53 +17169,62 @@ function highlightRedVowelHTML(syllableText) {
 const PACKAGE_3_MODULE_IDS = new Set(['E4_P1', 'E4_A1', 'E4_E1', 'E4_N1']);
 let posseSequenceTimers = [];
 
-const APPLICATOR_AVATAR_SVG = {
-    M: `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-            <rect width="64" height="64" rx="32" fill="#DBEAFE"/>
-            <path d="M12 62c2-13 10-19 20-19s18 6 20 19" fill="#2563EB"/>
-            <circle cx="32" cy="27" r="13" fill="#FDE68A"/>
-            <path d="M19 25c1-9 7-14 13-14 7 0 12 4 13 14-4-4-8-5-13-5s-9 1-13 5z" fill="#334155"/>
-            <circle cx="27" cy="27" r="1.8" fill="#0F172A"/>
-            <circle cx="37" cy="27" r="1.8" fill="#0F172A"/>
-            <path d="M28 33c2 2 6 2 8 0" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
-        </svg>`,
-    F: `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-            <rect width="64" height="64" rx="32" fill="#FCE7F3"/>
-            <path d="M16 32c0-13 7-21 16-21s16 8 16 21v14H16V32z" fill="#475569"/>
-            <path d="M12 62c2-13 10-19 20-19s18 6 20 19" fill="#DB2777"/>
-            <circle cx="32" cy="28" r="12.5" fill="#FDE68A"/>
-            <path d="M20 25c3-7 8-10 12-10s9 3 12 10c-4-3-8-4-12-4s-8 1-12 4z" fill="#475569"/>
-            <circle cx="27.5" cy="28" r="1.8" fill="#0F172A"/>
-            <circle cx="36.5" cy="28" r="1.8" fill="#0F172A"/>
-            <path d="M28 33.5c2 2 6 2 8 0" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
-        </svg>`
+const APPLICATOR_AVATAR_PRESETS = {
+    M: {
+        skin: '#eab890',
+        hairColor: '#3b2f2f',
+        hatColor: '#4a6fa5',
+        shirtColor: '#f8f9fa',
+        jacketColor: '#3b5b8c',
+        pantsColor: '#2f4160',
+        shoesColor: '#343a40',
+        bg: '#b6e3f4',
+        eyes: 'open',
+        eyebrows: 'flat',
+        mouth: 'smile',
+        cheeks: 'none',
+        nose: 'small',
+        glasses: 'round',
+        outfit: 'suit',
+        hair: 'short',
+        headgear: 'none'
+    },
+    F: {
+        skin: '#f5d0b0',
+        hairColor: '#533629',
+        hatColor: '#4a6fa5',
+        shirtColor: '#f8f9fa',
+        jacketColor: '#5ba8a0',
+        pantsColor: '#495057',
+        shoesColor: '#343a40',
+        bg: '#ffd5dc',
+        eyes: 'open',
+        eyebrows: 'soft',
+        mouth: 'smile',
+        cheeks: 'blush',
+        nose: 'small',
+        glasses: 'none',
+        outfit: 'coat',
+        hair: 'longWavy',
+        headgear: 'none'
+    }
 };
-
-const STUDENT_FALLBACK_AVATAR_SVG = `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-    <rect width="64" height="64" rx="32" fill="#DCFCE7"/>
-    <path d="M14 62c2-12 9-18 18-18s16 6 18 18" fill="#10B981"/>
-    <circle cx="32" cy="28" r="12" fill="#FDE68A"/>
-    <circle cx="27.5" cy="27.5" r="1.8" fill="#0F172A"/>
-    <circle cx="36.5" cy="27.5" r="1.8" fill="#0F172A"/>
-    <path d="M28 33c2 2.2 6 2.2 8 0" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/>
-</svg>`;
-
-const NEGATION_X_SVG = `<svg viewBox="0 0 64 64" fill="none" stroke="#EF4444" stroke-width="7" stroke-linecap="round" aria-hidden="true">
-    <line x1="12" y1="12" x2="52" y2="52"/>
-    <line x1="52" y1="12" x2="12" y2="52"/>
-</svg>`;
-
-function clearPosseSequenceTimers() {
-    posseSequenceTimers.forEach(t => clearTimeout(t));
-    posseSequenceTimers = [];
-}
 
 function getActiveApplicatorGender() {
     return (state && state.settings && state.settings.applicatorGender === 'F') ? 'F' : 'M';
 }
 
-function getApplicatorAvatarSVG() {
-    return APPLICATOR_AVATAR_SVG[getActiveApplicatorGender()] || APPLICATOR_AVATAR_SVG.M;
+function getActiveApplicatorAvatarConfig() {
+    return APPLICATOR_AVATAR_PRESETS[getActiveApplicatorGender()] || APPLICATOR_AVATAR_PRESETS.M;
+}
+
+function hydrateApplicatorAvatarIntoElement(el) {
+    if (!el) return;
+    if (window.AlfaAvatar && typeof window.AlfaAvatar.renderBadge === 'function') {
+        window.AlfaAvatar.renderBadge(el, getActiveApplicatorAvatarConfig(), 'badge');
+    } else {
+        el.innerHTML = STUDENT_FALLBACK_AVATAR_SVG;
+    }
 }
 
 function hydrateStudentAvatarIntoElement(el) {
@@ -17230,7 +17239,9 @@ function hydrateStudentAvatarIntoElement(el) {
 function hydrateAllStudentMiniAvatars(rootEl) {
     if (!rootEl) return;
     rootEl.querySelectorAll('[data-student-avatar="1"]').forEach(el => hydrateStudentAvatarIntoElement(el));
+    rootEl.querySelectorAll('[data-applicator-avatar="1"]').forEach(el => hydrateApplicatorAvatarIntoElement(el));
 }
+
 
 (function installV43SettingsAndTimerHooks() {
     if (typeof openSettings === 'function' && !openSettings._v43Patched) {
