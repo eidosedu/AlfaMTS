@@ -5260,6 +5260,106 @@ body.high-contrast-mode .model-card.feedback-error {
     border: 2px solid rgba(255, 255, 255, 0.65);
     border-bottom: 4px solid rgba(15, 23, 42, 0.28);
 }
+/* ============================================================================
+   15. PACOTE 2 (v4.2.0) — TIRAS DE VERBOS (.WEBP 640x160 • 4 QUADROS)
+   ============================================================================ */
+.verb-strip-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.verb-strip-viewport {
+    width: var(--verb-strip-size, 96px) !important;
+    height: var(--verb-strip-size, 96px) !important;
+    border-radius: 12px;
+    overflow: hidden !important;
+    position: relative;
+    background: #FFFFFF;
+    flex-shrink: 0;
+    display: block;
+}
+
+.verb-strip-viewport.is-model-trigger {
+    cursor: pointer;
+}
+
+.verb-strip-img {
+    width: 400% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: fill !important;
+    display: block !important;
+    transform: translateX(0%);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    will-change: transform;
+}
+
+.verb-strip-img.playing {
+    animation: verbStripPlay2Cycles 1.25s steps(4, end) 2 forwards;
+}
+
+@keyframes verbStripPlay2Cycles {
+    from { transform: translateX(0%); }
+    to   { transform: translateX(-100%); }
+}
+
+.verb-strip-model-hint {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.comp-card.has-verb-play {
+    position: relative !important;
+}
+
+.verb-strip-play-btn {
+    position: absolute !important;
+    top: 8px !important;
+    right: 8px !important;
+    z-index: 6;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px !important;
+    border-radius: 999px !important;
+    border: 1.5px solid #BAE6FD !important;
+    background: #FFFFFF !important;
+    color: var(--primary-dark, #0284C7) !important;
+    font-size: 0.76rem !important;
+    font-weight: 900 !important;
+    line-height: 1 !important;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+}
+
+.verb-strip-play-btn:active {
+    transform: scale(0.94);
+}
+
+.verb-strip-play-btn:disabled,
+.verb-strip-play-btn.exhausted {
+    opacity: 0.38;
+    cursor: not-allowed;
+    border-color: var(--border, #E2E8F0) !important;
+    color: var(--text-light, #64748B) !important;
+    box-shadow: none;
+}
 
 /* ============================================================================
    16. PACOTE 3 (v4.3.0) — POSSE, MULTI-FRAME 2–4, NEGAÇÃO X, MICROFRASES E IFRAME
