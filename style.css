@@ -5261,7 +5261,7 @@ body.high-contrast-mode .model-card.feedback-error {
     border-bottom: 4px solid rgba(15, 23, 42, 0.28);
 }
 /* ============================================================================
-   15. PACOTE 2 (v4.2.0) — TIRAS DE VERBOS (.WEBP 640x160 • 4 QUADROS)
+   15. PACOTE 2/4 (v4.4.0) — TIRAS DE VERBOS (.WEBP 640x160) + BOTÃO RETANGULAR
    ============================================================================ */
 .verb-strip-wrap {
     position: relative;
@@ -5300,7 +5300,23 @@ body.high-contrast-mode .model-card.feedback-error {
     will-change: transform;
 }
 
+.verb-strip-img.frames-2 { width: 200% !important; }
+.verb-strip-img.frames-3 { width: 300% !important; }
+.verb-strip-img.frames-4 { width: 400% !important; }
+
 .verb-strip-img.playing {
+    animation: verbStripPlay2Cycles 1.25s steps(4, end) 2 forwards;
+}
+
+.verb-strip-img.frames-2.playing {
+    animation: verbStripPlay2Cycles 0.9s steps(2, end) 2 forwards;
+}
+
+.verb-strip-img.frames-3.playing {
+    animation: verbStripPlay2Cycles 1.1s steps(3, end) 2 forwards;
+}
+
+.verb-strip-img.frames-4.playing {
     animation: verbStripPlay2Cycles 1.25s steps(4, end) 2 forwards;
 }
 
@@ -5310,55 +5326,81 @@ body.high-contrast-mode .model-card.feedback-error {
 }
 
 .verb-strip-model-hint {
-    position: absolute;
-    bottom: 4px;
-    right: 4px;
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.72);
-    color: #FFFFFF;
+    display: none;
+}
+
+/* Stack vertical: Cartão em cima + Botão Retangular de Animação embaixo */
+.verb-card-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    flex: 1;
+    min-width: 130px;
+    max-width: 270px;
+}
+
+.verb-card-stack > .comp-card,
+.verb-card-stack > .mm-card {
+    width: 100%;
+    max-width: none;
+    flex: 1;
+}
+
+.verb-play-rect-btn {
+    width: 100%;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 2px solid #7DD3FC;
+    border-bottom: 4px solid var(--primary-dark, #0284C7);
+    background: #FFFFFF;
+    color: var(--primary-dark, #0284C7);
+    font-size: 0.84rem;
+    font-weight: 900;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    pointer-events: none;
-}
-
-.comp-card.has-verb-play {
-    position: relative !important;
-}
-
-.verb-strip-play-btn {
-    position: absolute !important;
-    top: 8px !important;
-    right: 8px !important;
-    z-index: 6;
-    display: inline-flex !important;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 9px !important;
-    border-radius: 999px !important;
-    border: 1.5px solid #BAE6FD !important;
-    background: #FFFFFF !important;
-    color: var(--primary-dark, #0284C7) !important;
-    font-size: 0.76rem !important;
-    font-weight: 900 !important;
-    line-height: 1 !important;
+    gap: 7px;
     cursor: pointer;
-    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+    transition: transform 0.1s ease, background 0.14s ease, border-bottom-width 0.1s ease;
+    flex-shrink: 0;
 }
 
-.verb-strip-play-btn:active {
-    transform: scale(0.94);
+.verb-play-rect-btn:hover {
+    background: #F0F9FF;
 }
 
-.verb-strip-play-btn:disabled,
-.verb-strip-play-btn.exhausted {
-    opacity: 0.38;
+.verb-play-rect-btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+}
+
+.verb-play-rect-btn:disabled,
+.verb-play-rect-btn.exhausted {
+    opacity: 0.42;
     cursor: not-allowed;
-    border-color: var(--border, #E2E8F0) !important;
-    color: var(--text-light, #64748B) !important;
+    border-color: var(--border, #CBD5E1);
+    border-bottom-color: var(--border, #CBD5E1);
+    color: var(--text-light, #64748B);
+    background: #F1F5F9;
     box-shadow: none;
+    transform: none;
+}
+
+.verb-play-count-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--primary-light, #E0F2FE);
+    color: var(--primary-dark, #0284C7);
+    font-size: 0.74rem;
+    font-weight: 900;
 }
 
 /* ============================================================================
@@ -5667,3 +5709,174 @@ body.high-contrast-mode .model-card.feedback-error {
     background: #F8FAFC;
 }
 
+/* ============================================================================
+   17. PATCH v4.4.0 — E5_3 SINTÁTICO, PEI MULTI-METAS E ÍCONES RODAPÉ .WEBP
+   ============================================================================ */
+
+/* 17.1 Ícones .webp na barra inferior da Trilha */
+.bottom-nav-icon-img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+/* 17.2 Agrupamento Sintático (E5_3) — Blocos prosódicos clicáveis */
+.syntactic-phrase-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 860px;
+    padding: 12px 16px;
+}
+
+.syntactic-chunk-card {
+    background: #FFFFFF;
+    border: 2.5px solid var(--border, #CBD5E1);
+    border-bottom: 5px solid #94A3B8;
+    border-radius: 18px;
+    padding: 16px 24px;
+    font-size: 1.75rem;
+    font-weight: 900;
+    color: var(--text, #0F172A);
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.syntactic-chunk-card:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+}
+
+.syntactic-chunk-card.active-chunk {
+    border-color: var(--primary, #1CB0F6);
+    border-bottom-color: var(--primary-dark, #1899D6);
+    background: #EFF6FF;
+    color: var(--primary-dark, #1899D6);
+    transform: translateY(-2px);
+}
+
+.syntactic-chunk-card.done-chunk {
+    border-color: var(--success, #58CC02);
+    border-bottom-color: var(--success-dark, #46A302);
+    background: var(--success-light, #DCFCE7);
+    color: #065F46;
+}
+
+.syntactic-pause-bar {
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: var(--primary, #1CB0F6);
+    opacity: 0.65;
+    user-select: none;
+}
+
+/* 17.3 PEI Multi-Metas (#modal-daily-queue) */
+.pei-goals-tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    border-bottom: 1.5px solid var(--border-soft, #E2E8F0);
+}
+
+.pei-goal-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border, #CBD5E1);
+    border-bottom: 3px solid var(--border, #CBD5E1);
+    background: #F8FAFC;
+    color: var(--text-light, #64748B);
+    font-size: 0.82rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pei-goal-tab-btn.active {
+    background: var(--primary-light, #E0F2FE);
+    border-color: var(--primary, #1CB0F6);
+    border-bottom-color: var(--primary-dark, #1899D6);
+    color: var(--primary-dark, #1899D6);
+}
+
+.pei-goal-tab-btn.goal-done {
+    background: var(--success-light, #DCFCE7);
+    border-color: var(--success, #58CC02);
+    border-bottom-color: var(--success-dark, #46A302);
+    color: #065F46;
+}
+
+.pei-goal-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    border: 1.5px dashed var(--primary, #1CB0F6);
+    background: #FFFFFF;
+    color: var(--primary-dark, #1899D6);
+    font-size: 0.8rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pei-goal-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.pei-goal-title-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1.5px solid var(--border, #CBD5E1);
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--text, #0F172A);
+    background: #F8FAFC;
+    outline: none;
+}
+
+.pei-goal-title-input:focus {
+    border-color: var(--primary, #1CB0F6);
+    background: #FFFFFF;
+}
+
+/* 17.4 Banner de Celebração de Meta do PEI no Modal de Vitória */
+.pei-celebration-banner {
+    background: linear-gradient(135deg, #FEF9C3 0%, #DCFCE7 100%);
+    border: 2px solid var(--success, #58CC02);
+    border-radius: 16px;
+    padding: 10px 14px;
+    margin: 0 auto 12px auto;
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: #065F46;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+@media (max-width: 720px) {
+    .syntactic-chunk-card {
+        font-size: 1.35rem;
+        padding: 12px 16px;
+    }
+}
