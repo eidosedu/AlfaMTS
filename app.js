@@ -18952,3 +18952,869 @@ renderOralVsReadingCompTrial = function (trialObj, modelArea, compArea, badge) {
         dispatchPacote4Renderer._v44Axis5Patched = true;
     }
 })();
+
+/* ============================================================================
+   25. PATCH v4.5.0 — SLIDE SILENCIOSO • OPÇÃO A (VER AÇÃO + TRAVA 3x)
+       MODO "TREINAR MECÂNICA" (isMechanicsSandbox = true)
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   25.1 SLIDE DE FUSÃO SILÁBICA 100% SILENCIOSO (SEM FONEMA NEM TTS DA SÍLABA)
+   ---------------------------------------------------------------------------- */
+bindSyllableFusionSlider = function (trackId, consId, vowId, fillId, resultId, sylStr) {
+    const trackEl = document.getElementById(trackId);
+    const consEl = document.getElementById(consId);
+    const vowEl = document.getElementById(vowId);
+    const fillEl = document.getElementById(fillId);
+    const resultEl = document.getElementById(resultId);
+    const replayBtn = document.getElementById('btn-syl-fusion-replay');
+    if (!trackEl || !consEl || !vowEl || !fillEl || !resultEl) return;
+
+    vowEl.style.color = '#EF4444';
+    vowEl.style.borderColor = '#FCA5A5';
+    const firstSpan = resultEl.querySelector('span');
+    if (firstSpan && typeof highlightRedVowelHTML === 'function') {
+        firstSpan.innerHTML = highlightRedVowelHTML(firstSpan.textContent);
+    }
+
+    let isDragging = false, startX = 0, currentX = 0, fused = false;
+    let heldKey = null;
+
+    const getMaxSlide = () => {
+        const vowWidth = vowEl.offsetWidth || 96;
+        return Math.max(80, trackEl.clientWidth - consEl.offsetWidth - vowWidth - 12);
+    };
+
+    const applyX = (x) => {
+        const m = getMaxSlide();
+        currentX = Math.max(0, Math.min(m, x));
+        consEl.style.transform = `translateX(${currentX}px)`;
+        fillEl.style.width = `${currentX > 0 ? currentX + (consEl.offsetWidth / 2) : 0}px`;
+    };
+
+    const resetFusion = () => {
+        fused = false;
+        isDragging = false;
+        heldKey = null;
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.stopHoldSlide === 'function') {
+            window.AlfaAnimations.stopHoldSlide();
+        }
+        currentX = 0;
+        consEl.style.display = 'flex';
+        vowEl.style.display = 'flex';
+        resultEl.style.display = 'none';
+        trackEl.classList.remove('fused-state');
+        consEl.style.transition = 'transform 0.24s ease';
+        fillEl.style.transition = 'width 0.24s ease';
+        consEl.style.transform = 'translateX(0px)';
+        fillEl.style.width = '0px';
+    };
+
+    const completeFusion = () => {
+        if (fused) return;
+        fused = true;
+        isDragging = false;
+        heldKey = null;
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.stopHoldSlide === 'function') {
+            window.AlfaAnimations.stopHoldSlide();
+        }
+        fillEl.style.transition = 'width 0.18s ease';
+        fillEl.style.width = '100%';
+        consEl.style.display = 'none';
+        vowEl.style.display = 'none';
+        resultEl.style.display = 'flex';
+        trackEl.classList.add('fused-state');
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.pulseTarget === 'function') {
+            window.AlfaAnimations.pulseTarget(resultEl);
+        }
+        playSound('win');
+
+        if (session && session.isMechanicsSandbox) {
+            setTimeout(() => advanceSandboxMechanic(), 650);
+        }
+    };
+
+    if (replayBtn) {
+        replayBtn.onclick = (e) => {
+            e.stopPropagation();
+            playSound('click');
+            resetFusion();
+        };
+    }
+
+    consEl.onpointerdown = (e) => {
+        if (blockClicks || fused) return;
+        isDragging = true;
+        heldKey = null;
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.stopHoldSlide === 'function') {
+            window.AlfaAnimations.stopHoldSlide();
+        }
+        consEl.style.transition = 'none';
+        fillEl.style.transition = 'none';
+        startX = e.clientX - currentX;
+        if (consEl.setPointerCapture) { try { consEl.setPointerCapture(e.pointerId); } catch (err) {} }
+    };
+
+    consEl.onpointermove = (e) => {
+        if (!isDragging || fused) return;
+        const maxSlide = getMaxSlide();
+        applyX(e.clientX - startX);
+        if (currentX >= maxSlide * 0.88) completeFusion();
+    };
+
+    const endPointer = () => {
+        if (!isDragging || fused) return;
+        isDragging = false;
+        currentX = 0;
+        consEl.style.transition = 'transform 0.24s ease';
+        fillEl.style.transition = 'width 0.24s ease';
+        consEl.style.transform = 'translateX(0px)';
+        fillEl.style.width = '0px';
+    };
+
+    consEl.onpointerup = endPointer;
+    consEl.onpointercancel = endPointer;
+
+    const onKeyUpHold = (ev) => {
+        if (!document.body.contains(trackEl)) {
+            window.removeEventListener('keyup', onKeyUpHold);
+            return;
+        }
+        if (ev.key === heldKey) {
+            heldKey = null;
+            if (window.AlfaAnimations && typeof window.AlfaAnimations.stopHoldSlide === 'function') {
+                window.AlfaAnimations.stopHoldSlide();
+            }
+        }
+    };
+
+    if (window._alfaSliderKeyUpFn) window.removeEventListener('keyup', window._alfaSliderKeyUpFn);
+    window._alfaSliderKeyUpFn = onKeyUpHold;
+    window.addEventListener('keyup', onKeyUpHold);
+
+    activeSliderKeyHandler = (key) => {
+        if (blockClicks) return;
+        if (fused) {
+            if (key === 'ArrowLeft') resetFusion();
+            return;
+        }
+        if (heldKey === key) return;
+        heldKey = key;
+        consEl.style.transition = 'none';
+        fillEl.style.transition = 'none';
+        const dir = key === 'ArrowRight' ? 1 : -1;
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.startHoldSlide === 'function') {
+            window.AlfaAnimations.startHoldSlide(
+                dir,
+                () => ({ currentX, maxSlide: getMaxSlide(), durationMs: 900, threshold: 0.88 }),
+                (nextX) => applyX(nextX),
+                () => completeFusion()
+            );
+        }
+    };
+};
+
+/* ----------------------------------------------------------------------------
+   25.2 CONTROLADOR DE REPRODUÇÃO (TRAVA 3x UNIFICADA) + OPÇÃO A ("VER AÇÃO")
+   ---------------------------------------------------------------------------- */
+function playVerbStripWithLimit(cardEl, maxPlays = 3) {
+    if (!cardEl) return false;
+    const imgNow = cardEl.querySelector('.verb-strip-img');
+    if (!imgNow) return false;
+
+    attachVerbStripAutoFreeze(cardEl);
+
+    if (cardEl.dataset.verbPlaysLeft === undefined) {
+        cardEl.dataset.verbPlaysLeft = String(maxPlays);
+    }
+    let left = parseInt(cardEl.dataset.verbPlaysLeft, 10);
+    if (isNaN(left)) left = maxPlays;
+    if (left <= 0) return false;
+
+    left--;
+    cardEl.dataset.verbPlaysLeft = String(left);
+    triggerVerbStripPlay(imgNow);
+
+    const stack = cardEl.parentNode && cardEl.parentNode.classList && cardEl.parentNode.classList.contains('verb-card-stack')
+        ? cardEl.parentNode
+        : null;
+    const btn = stack ? stack.querySelector('.verb-play-rect-btn') : null;
+    if (btn) {
+        const pill = btn.querySelector('.verb-play-count-pill');
+        if (pill) pill.innerText = String(left);
+        if (left <= 0) {
+            btn.disabled = true;
+            btn.classList.add('exhausted');
+        }
+    }
+    if (left <= 0) {
+        cardEl.classList.add('verb-plays-exhausted');
+    }
+    return true;
+}
+
+wrapCardWithRectangularVerbPlayButton = function (cardEl, maxPlays = 3) {
+    if (!cardEl || !cardEl.parentNode) return cardEl;
+    if (!cardEl.querySelector('.verb-strip-img')) return cardEl;
+
+    attachVerbStripAutoFreeze(cardEl);
+    if (cardEl.parentNode.classList && cardEl.parentNode.classList.contains('verb-card-stack')) {
+        return cardEl.parentNode;
+    }
+
+    cardEl.dataset.verbPlaysLeft = String(maxPlays);
+
+    const stack = document.createElement('div');
+    stack.className = 'verb-card-stack';
+    cardEl.parentNode.insertBefore(stack, cardEl);
+    stack.appendChild(cardEl);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'verb-play-rect-btn';
+    btn.title = 'Reproduzir ação';
+    btn.innerHTML = `${VERB_PLAY_SVG}<span>Ver ação</span><span class="verb-play-count-pill">${maxPlays}</span>`;
+
+    const stopEv = (ev) => { ev.stopPropagation(); };
+    btn.addEventListener('pointerdown', stopEv);
+    btn.addEventListener('mousedown', stopEv);
+    btn.addEventListener('touchstart', stopEv, { passive: true });
+    btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        if (playVerbStripWithLimit(cardEl, maxPlays)) {
+            playSound('click');
+        }
+    });
+
+    stack.appendChild(btn);
+    return stack;
+};
+
+function attachShortTapVerbPlayForDragCard(cardEl, maxPlays = 3) {
+    if (!cardEl || cardEl.dataset.verbTapBound) return;
+    cardEl.dataset.verbTapBound = '1';
+    cardEl.dataset.verbPlaysLeft = String(maxPlays);
+    attachVerbStripAutoFreeze(cardEl);
+
+    let sx = 0, sy = 0;
+    cardEl.addEventListener('pointerdown', (e) => {
+        sx = e.clientX;
+        sy = e.clientY;
+    });
+    cardEl.addEventListener('pointerup', (e) => {
+        if (blockClicks || cardEl.classList.contains('docked-hidden') || cardEl.classList.contains('paired')) return;
+        if (Math.hypot(e.clientX - sx, e.clientY - sy) <= 8) {
+            playVerbStripWithLimit(cardEl, maxPlays);
+        }
+    });
+}
+
+renderCamilaMultiMTSBoard = function (groupWords, mode, modelArea, compArea, badge, badgeText) {
+    badge.innerText = badgeText;
+    modelArea.innerHTML = '';
+    modelArea.style.minHeight = '0px';
+    compArea.innerHTML = '';
+
+    const words = Array.isArray(groupWords) ? [...groupWords] : [];
+    const topoClass = getTopographicClasses();
+    const useDrag = !!(state.settings && state.settings.dragToModelMultiMTS);
+    const isP3 = !!(session && typeof PACKAGE_3_MODULE_IDS !== 'undefined' && PACKAGE_3_MODULE_IDS.has(session.phase));
+    const isColorDesmame = (mode === 'COLOR_BLACK');
+
+    const renderVisual = (clean, sizePx, role) => {
+        if (isP3 && typeof buildPackage3VisualHTML === 'function') {
+            return buildPackage3VisualHTML(clean, sizePx, role);
+        }
+        const verbHtml = buildVerbStripHTML(clean, sizePx, role);
+        if (verbHtml) return verbHtml;
+        return getWordVisualRepresentationHTML(clean, sizePx / 30);
+    };
+
+    const pairs = words.map(raw => {
+        const clean = String(raw).replace(/-/g, '').trim().toUpperCase();
+        let leftHTML = clean;
+        let rightHTML = clean;
+
+        if (mode === 'BB') {
+            leftHTML = renderVisual(clean, 86, 'model');
+            rightHTML = renderVisual(clean, 86, 'comparison');
+        } else if (mode === 'BCC') {
+            leftHTML = `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;">
+                ${renderVisual(clean, 78, 'model')}
+                <span style="font-size:1.35rem; font-weight:900; color:#0F172A;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>
+            </div>`;
+            rightHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+        } else if (mode === 'BC') {
+            leftHTML = renderVisual(clean, 86, 'model');
+            rightHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+        } else if (mode === 'CB') {
+            leftHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+            rightHTML = renderVisual(clean, 86, 'comparison');
+        } else if (isColorDesmame) {
+            leftHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, true, false)}</span>`;
+            rightHTML = `<span style="font-size:1.65rem; font-weight:900; color:#0F172A;">${clean}</span>`;
+        }
+
+        return { id: clean, leftHTML, rightHTML, speak: clean };
+    });
+
+    const board = renderHorizontalMultiMTSBoard(compArea, pairs, {
+        topoClass,
+        onModelTap: (p, cardM) => {
+            if (cardM.querySelector('.verb-strip-img')) {
+                playVerbStripWithLimit(cardM, 3);
+            }
+        },
+        onPairError: (cardC, boardEl) => {
+            if (session && session.isMechanicsSandbox) return;
+            if (session.camilaStage === 'PRETEST') {
+                session.preTestErrorsCount = (session.preTestErrorsCount || 0) + 1;
+                if (session.preTestErrorsCount >= 3) {
+                    blockClicks = true;
+                    setTimeout(() => abortCamilaPretestToTraining(), 380);
+                    return;
+                }
+            }
+            if (session.camilaStage === 'PROBE' || session.attemptsOnCurrent >= 3) {
+                handleAnswer(false, boardEl);
+            }
+        }
+    });
+
+    const rowModels = board.querySelector('.mm-row-models');
+    const rowComps = board.querySelector('.mm-row-comps');
+
+    // Modelos de cima: sem botão "Ver ação"; toque direto anima com trava de 3x
+    if (rowModels) {
+        rowModels.querySelectorAll('.mm-card').forEach(c => {
+            if (c.querySelector('.verb-strip-img')) {
+                c.dataset.verbPlaysLeft = '3';
+                attachVerbStripAutoFreeze(c);
+            }
+        });
+    }
+
+    // Comparações de baixo: Opção A
+    // Com arraste: sem botão, toque curto anima (trava 3x) e arraste encaixa
+    // Sem arraste: botão retangular "Ver ação" abaixo de cada comparação (trava 3x)
+    if (rowComps) {
+        rowComps.querySelectorAll('.mm-card').forEach(c => {
+            if (!c.querySelector('.verb-strip-img')) return;
+            if (useDrag) {
+                attachShortTapVerbPlayForDragCard(c, 3);
+            } else {
+                wrapCardWithRectangularVerbPlayButton(c, 3);
+            }
+        });
+    }
+
+    if (isP3) hydrateAllStudentMiniAvatars(compArea);
+
+    const abaDock = document.getElementById('aba-dock');
+    if (abaDock) abaDock.style.display = 'flex';
+};
+
+/* ----------------------------------------------------------------------------
+   25.3 MODO "TREINAR MECÂNICA" (isMechanicsSandbox = true • ZERO CONTAMINAÇÃO)
+   ---------------------------------------------------------------------------- */
+function getTaskMechanics(modId) {
+    const id = String(modId || '');
+    const desc = getModuleDescriptorById(id);
+    if (!desc) return [];
+
+    const isCaa = (state && state.expressiveProfile === 'NAO_VOCAL_CAA');
+    const dragMTS = !!(state && state.settings && state.settings.dragToModelMTS);
+    const dragMM = !!(state && state.settings && state.settings.dragToModelMultiMTS);
+    const dragCRMTS = !!(state && state.settings && state.settings.dragToModelCRMTS);
+    const tCfg = getTaskConfig(id);
+    const hasDMTS = !!(tCfg && tCfg.dmtsDelay > 0 && getTaskCapabilities(id).canUseDMTS);
+
+    // Módulos puramente passivos para o aluno (sem botão de Treinar Mecânica)
+    if (['E1_1', 'E3_6', 'PSEUDOPALAVRAS'].includes(id) || id.startsWith('FA_CHK_')) return [];
+    if (id === 'E5_1' && !isCaa) return [];
+
+    const mechs = [];
+    const addUnique = (key) => { if (key && !mechs.includes(key)) mechs.push(key); };
+
+    if (id.startsWith('FA_')) {
+        addUnique('PHON_SLIDE');
+        addUnique('MTS_AUDIO');
+        addUnique('SYL_FUSION');
+        return mechs;
+    }
+
+    if (id.startsWith('E4_V') || id === 'E4_N1') {
+        addUnique('MTS_VERB');
+        addUnique(dragMM ? 'MULTIMTS_VERB_DRAG' : 'MULTIMTS_VERB_TOUCH');
+        return mechs;
+    }
+
+    if (id === 'E4_P1') {
+        addUnique('POSSE_STAGE0');
+        addUnique(dragMM ? 'MULTIMTS_DRAG' : 'MULTIMTS_TOUCH');
+        return mechs;
+    }
+
+    if (isCamilaCycleModule(id)) {
+        addUnique('MTS_AUDIO');
+        addUnique(dragMM ? 'MULTIMTS_DRAG' : 'MULTIMTS_TOUCH');
+        return mechs;
+    }
+
+    if (isSilWordTrainModule(id)) {
+        addUnique(dragMM ? 'MULTIMTS_DRAG' : 'MULTIMTS_TOUCH');
+        addUnique(dragCRMTS ? 'CRMTS_DRAG' : 'CRMTS_TOUCH');
+        return mechs;
+    }
+
+    const eMod = getEffectiveEidosModules().find(m => m.id === id);
+    if (eMod) {
+        const st = eMod.subType;
+        if (['WORD_IDENT_MM', 'CLASS_TOTAL_MM', 'CASE_GEN_MM', 'TYPO_GEN_MM', 'SEMANTIC_CAT_MM'].includes(st)) {
+            if (st === 'WORD_IDENT_MM') addUnique(dragMTS ? 'MTS_DRAG' : 'MTS_TOUCH');
+            addUnique(dragMM ? 'MULTIMTS_DRAG' : 'MULTIMTS_TOUCH');
+        } else if (['COPY_CRMTS', 'DICT_CRMTS', 'SENTENCE_BUILD'].includes(st)) {
+            addUnique(dragCRMTS ? 'CRMTS_DRAG' : 'CRMTS_TOUCH');
+        } else if (st === 'ELKONIN_BOXES') {
+            addUnique('ELKONIN_1');
+            addUnique('ELKONIN_2');
+        } else if (st === 'WORD_FORMER') {
+            addUnique('WORD_FORMER');
+        } else if (st === 'SYL_COUNT') {
+            addUnique('SYL_COUNT');
+        } else if (st === 'WORD_SPACE') {
+            addUnique('WORD_SPACE');
+        } else if (st === 'SYNTACTIC_GROUP') {
+            addUnique('SYNTACTIC_GROUP');
+        } else if (st === 'NARRATIVE_COHERENCE') {
+            addUnique('INTRUDER_WORD');
+        } else if (['SYNTACTIC_WH', 'ORAL_VS_READING_COMP'].includes(st)) {
+            addUnique('MTS_TOUCH');
+        } else {
+            addUnique(hasDMTS ? 'DMTS' : (dragMTS ? 'MTS_DRAG' : 'MTS_TOUCH'));
+        }
+        return mechs;
+    }
+
+    if (ALL_SYLLABARY_KEYS.includes(id)) {
+        addUnique(dragMTS ? 'MTS_DRAG' : 'MTS_TOUCH');
+        if (!['VOGAIS', 'ENCONTROS'].includes(id)) {
+            addUnique(dragMM ? 'MULTIMTS_DRAG' : 'MULTIMTS_TOUCH');
+        }
+        return mechs;
+    }
+
+    addUnique(dragMTS ? 'MTS_DRAG' : 'MTS_TOUCH');
+    return mechs;
+}
+
+function pickParallelSandboxWords(excludeModId, count = 3) {
+    const rawExcluded = (getPhasePool(excludeModId) || []).map(w => getNormalizedWordKey(typeof w === 'object' ? (w.target || w.word || '') : w));
+    const excludedSet = new Set(rawExcluded.filter(Boolean));
+
+    const candidates = Object.values(WORD_BANK).filter(e =>
+        e && !e.isVerbStrip && e.familiarity <= 2 && e.count <= 2 &&
+        !excludedSet.has(e.word) && hasValidVisualRepresentation(e.word)
+    ).map(e => e.word);
+
+    const picked = shuffleArray(candidates).slice(0, count);
+    if (picked.length >= count) return picked;
+    const fallback = ['BOLA', 'GATO', 'PATO', 'DADO', 'VELA', 'COPO'].filter(w => !excludedSet.has(w) && !picked.includes(w));
+    return [...picked, ...fallback].slice(0, count);
+}
+
+function pickParallelSandboxVerbs(excludeModId, count = 3) {
+    if (typeof VERB_MODULES_MATRIX === 'undefined') return ['COMER', 'BEBER', 'PULAR'].slice(0, count);
+    const others = VERB_MODULES_MATRIX
+        .filter(v => v.moduleId !== excludeModId)
+        .map(v => v.infinitive);
+    const picked = shuffleArray(others).slice(0, count);
+    return picked.length >= count ? picked : ['COMER', 'BEBER', 'PULAR'].slice(0, count);
+}
+
+function ensureSandboxBadgePill() {
+    let pill = document.getElementById('sandbox-indicator-pill');
+    if (!pill) {
+        const subBar = document.querySelector('#screen-game .game-sub-bar');
+        if (subBar) {
+            pill = document.createElement('div');
+            pill.id = 'sandbox-indicator-pill';
+            pill.className = 'sandbox-badge-pill';
+            pill.innerText = 'TREINO DE MECÂNICA';
+            pill.style.display = 'none';
+            subBar.insertBefore(pill, subBar.firstChild);
+        }
+    }
+    return pill;
+}
+
+function ensureSandboxDoneModal() {
+    let modal = document.getElementById('modal-sandbox-done');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'modal-sandbox-done';
+    modal.className = 'modal-overlay';
+    modal.setAttribute('data-backdrop-close', 'true');
+    modal.style.zIndex = '430';
+    modal.innerHTML = `
+        <div class="modal-content" style="max-width:440px; padding:26px;">
+            <div style="display:flex; justify-content:center; margin-bottom:14px;">
+                <div style="width:64px; height:64px; border-radius:50%; background:var(--success-light); color:var(--success); display:inline-flex; align-items:center; justify-content:center;">
+                    ${UI_SVGS.checkCircle}
+                </div>
+            </div>
+            <h2 class="modal-title" style="margin-bottom:8px;">Mecânica Praticada!</h2>
+            <p class="modal-desc" style="margin-bottom:20px;">Pronto para começar a atividade real com os estímulos do módulo.</p>
+            <div style="display:flex; gap:12px;">
+                <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeSandboxDoneModal(false)">Voltar</button>
+                <button type="button" class="btn-action" style="flex:1.4;" onclick="closeSandboxDoneModal(true)">Iniciar Tarefa</button>
+            </div>
+        </div>
+    `;
+    modal.addEventListener('mousedown', (e) => { backdropMouseDownTarget = e.target; });
+    modal.addEventListener('mouseup', (e) => {
+        if (e.target === modal && backdropMouseDownTarget === modal) closeSandboxDoneModal(false);
+        backdropMouseDownTarget = null;
+    });
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function closeSandboxDoneModal(startRealTask = false) {
+    const modal = document.getElementById('modal-sandbox-done');
+    if (modal) modal.style.display = 'none';
+    const originId = session ? session.sandboxOriginModId : null;
+    const originIsEidos = !!(session && session.sandboxOriginIsEidos);
+    if (session) session.isMechanicsSandbox = false;
+    const pill = document.getElementById('sandbox-indicator-pill');
+    if (pill) pill.style.display = 'none';
+
+    if (startRealTask && originId) {
+        triggerCardPlay(originId, originIsEidos, true);
+    } else {
+        openGrid();
+    }
+}
+
+function startMechanicsSandbox(modId, isEidos = true) {
+    const mechanics = getTaskMechanics(modId);
+    if (mechanics.length === 0) return;
+
+    closeTaskActionSheet();
+    stopAllActiveAudios();
+    clearAllTrialTimers();
+
+    undoSnapshot = null;
+    session = {
+        phase: modId,
+        eidosMod: null,
+        isMechanicsSandbox: true,
+        sandboxOriginModId: modId,
+        sandboxOriginIsEidos: !!isEidos,
+        sandboxQueue: mechanics,
+        sandboxIdx: 0,
+        activeVar: 1,
+        activeGear: null,
+        isProbeMode: false,
+        oneShotProbe: false,
+        isFastTrackEntryProbe: false,
+        isPreTestChain: false,
+        preTestErrorsCount: 0,
+        probeGateFailed: false,
+        isStructuredSyllabary: false,
+        isPalavrarioDrawer: false,
+        isPhonemeCheckpoint: false,
+        inWarmup: false,
+        warmupQueue: [],
+        warmupIdx: 0,
+        activeReinforcementSchedule: 'BLOCK',
+        consecIndepForToken: 0,
+        nextVrTarget: 3,
+        scheduleTokensEarned: 0,
+        pool: pickParallelSandboxWords(modId, 6),
+        trials: mechanics,
+        activeCycles: [1],
+        currentCycleIdx: 0,
+        currentCycle: 1,
+        currentTrialIdx: 0,
+        attemptsOnCurrent: 0,
+        isRepeating: true,
+        latencies: [],
+        itemsLog: [],
+        stats: resetSessionStats([1], mechanics.length)
+    };
+
+    openGame();
+    renderSandboxMechanicTrial();
+}
+
+function advanceSandboxMechanic() {
+    if (!session || !session.isMechanicsSandbox) return;
+    clearAllTrialTimers();
+    session.sandboxIdx++;
+    session.currentTrialIdx = session.sandboxIdx;
+    if (session.sandboxIdx >= session.sandboxQueue.length) {
+        playSound('win');
+        const modal = ensureSandboxDoneModal();
+        modal.style.display = 'flex';
+        return;
+    }
+    setTimeout(() => renderSandboxMechanicTrial(), 380);
+}
+
+function renderSandboxMechanicTrial() {
+    if (!session || !session.isMechanicsSandbox) return;
+    clearAllTrialTimers();
+    blockClicks = false;
+    trialStartTime = Date.now();
+    applyGameStageBackground();
+
+    const mech = session.sandboxQueue[session.sandboxIdx];
+    const originId = session.sandboxOriginModId;
+    const modelArea = document.getElementById('model-area');
+    const compArea = document.getElementById('comparisons-area');
+    const badge = document.getElementById('cycle-indicator');
+    const counterPill = document.getElementById('trial-counter-pill');
+    const abaDock = document.getElementById('aba-dock');
+    const sPill = ensureSandboxBadgePill();
+
+    modelArea.innerHTML = '';
+    modelArea.style.minHeight = '135px';
+    compArea.innerHTML = '';
+    compArea.style.display = 'flex';
+    compArea.classList.remove('locked-pointer');
+    if (abaDock) abaDock.style.display = 'none';
+    if (sPill) sPill.style.display = 'inline-flex';
+    if (counterPill) counterPill.innerText = `${session.sandboxIdx + 1} / ${session.sandboxQueue.length}`;
+    if (typeof updateGameProgressBar === 'function') {
+        updateGameProgressBar(false, Math.round((session.sandboxIdx / session.sandboxQueue.length) * 100));
+    }
+
+    const words3 = pickParallelSandboxWords(originId, 3);
+    const verbs3 = pickParallelSandboxVerbs(originId, 3);
+    const targetW = words3[0];
+
+    if (mech === 'MTS_TOUCH' || mech === 'MTS_DRAG' || mech === 'DMTS') {
+        badge.innerText = mech === 'MTS_DRAG' ? 'Prática • Arrastar até o Modelo' : (mech === 'DMTS' ? 'Prática • Toque no Modelo e Aguarde' : 'Prática • Seleção Direta');
+        modelArea.innerHTML = `<div class="model-card">${targetW}</div>`;
+        shuffleArray(words3).forEach(opt => {
+            const btn = document.createElement('div');
+            btn.className = 'comp-card';
+            btn.dataset.correct = String(opt === targetW);
+            btn.innerHTML = opt;
+            bindMTSCardInteraction(btn, opt === targetW);
+            compArea.appendChild(btn);
+        });
+        if (mech === 'DMTS') applyDMTSWrapperIfEnabled(modelArea, compArea, true);
+        return;
+    }
+
+    if (mech === 'MTS_AUDIO' || mech === 'MTS_VERB') {
+        const isVerb = (mech === 'MTS_VERB');
+        const items = isVerb ? verbs3 : words3;
+        const tgt = items[0];
+        badge.innerText = isVerb ? 'Prática • Ver Ação e Escolher' : 'Prática • Ouvir e Tocar';
+        modelArea.innerHTML = `<button type="button" class="model-audio-btn" onclick="speakTTS('${tgt}')">${UI_SVGS.volume}</button>`;
+        setTimeout(() => speakTTS(tgt), 260);
+        shuffleArray(items).forEach(opt => {
+            const btn = document.createElement('div');
+            btn.className = 'comp-card img-only';
+            btn.dataset.correct = String(opt === tgt);
+            const vh = isVerb ? buildVerbStripHTML(opt, 108, 'comparison') : null;
+            btn.innerHTML = vh || getWordVisualRepresentationHTML(opt, 3.5);
+            bindMTSCardInteraction(btn, opt === tgt);
+            compArea.appendChild(btn);
+            if (vh) wrapCardWithRectangularVerbPlayButton(btn, 3);
+        });
+        return;
+    }
+
+    if (mech === 'MULTIMTS_TOUCH' || mech === 'MULTIMTS_DRAG' || mech === 'MULTIMTS_VERB_TOUCH' || mech === 'MULTIMTS_VERB_DRAG') {
+        const isVerb = mech.includes('VERB');
+        const list = isVerb ? verbs3 : words3;
+        const label = mech.includes('DRAG') ? 'Prática • Arrastar e Encaixar (2 Linhas)' : 'Prática • Parear 2 Linhas';
+        renderCamilaMultiMTSBoard(list, isVerb ? 'BB' : 'BC', modelArea, compArea, badge, label);
+        return;
+    }
+
+    if (mech === 'CRMTS_TOUCH' || mech === 'CRMTS_DRAG') {
+        const w = targetW.slice(0, 4);
+        renderCrmtsTransferLadderTrial(w, 1, modelArea, compArea, badge, abaDock);
+        badge.innerText = mech === 'CRMTS_DRAG' ? 'Prática • Arrastar Sílabas/Letras' : 'Prática • Montar na Ordem';
+        return;
+    }
+
+    if (mech === 'PHON_SLIDE') {
+        badge.innerText = 'Prática • Deslizar até o Final';
+        modelArea.style.minHeight = '20px';
+        compArea.innerHTML = `
+            <div style="width:100%; max-width:640px; display:flex; flex-direction:column; align-items:center;">
+                <div id="sb-drag-track" class="drag-track">
+                    <div id="sb-drag-fill" style="position:absolute; left:0; top:0; bottom:0; width:0px; background:var(--primary-light); pointer-events:none;"></div>
+                    <div style="position:absolute; right:22px; color:var(--text-light); pointer-events:none;">${UI_SVGS.checkCircle}</div>
+                    <div id="sb-drag-box" class="drag-box" style="transform:translateX(0px);">A</div>
+                </div>
+            </div>
+        `;
+        bindPhonemeSliderEvents('sb-drag-track', 'sb-drag-box', 'sb-drag-fill');
+        if (abaDock) abaDock.style.display = 'flex';
+        return;
+    }
+
+    if (mech === 'SYL_FUSION') {
+        badge.innerText = 'Prática • Juntar Letras no Trilho';
+        modelArea.style.minHeight = '20px';
+        compArea.innerHTML = `
+            <div class="syl-fusion-wrapper">
+                <div id="sb-fus-track" class="drag-track syl-fusion-track">
+                    <div id="sb-fus-fill" class="syl-fusion-fill"></div>
+                    <div id="sb-fus-cons" class="drag-box syl-fusion-cons" style="transform:translateX(0px);">M</div>
+                    <div id="sb-fus-vow" class="syl-fusion-vow">A</div>
+                    <div id="sb-fus-res" class="syl-fusion-result" style="display:none;"><span>MA</span></div>
+                </div>
+            </div>
+        `;
+        bindSyllableFusionSlider('sb-fus-track', 'sb-fus-cons', 'sb-fus-vow', 'sb-fus-fill', 'sb-fus-res', 'MA');
+        return;
+    }
+
+    if (mech === 'ELKONIN_1' || mech === 'ELKONIN_2') {
+        session.currentCycle = (mech === 'ELKONIN_2') ? 2 : 1;
+        renderElkoninTrial(targetW, modelArea, compArea, badge);
+        return;
+    }
+
+    if (mech === 'WORD_FORMER') {
+        renderWordFormerTrial({ base: 'PATO', target: 'MATO', slotIdx: 0, targetLetter: 'M', distractors: ['B', 'L', 'S'] }, modelArea, compArea, badge, abaDock);
+        return;
+    }
+
+    if (mech === 'SYL_COUNT') {
+        renderSpecializedEidosTrial('SYL_COUNT', targetW, modelArea, compArea, badge, abaDock, document.getElementById('fluency-timer-pill'));
+        return;
+    }
+
+    if (mech === 'WORD_SPACE') {
+        session.currentCycle = 1;
+        renderWordSpaceTwoCyclesTrial('A BOLA ROLOU', modelArea, compArea, badge);
+        return;
+    }
+
+    if (mech === 'SYNTACTIC_GROUP') {
+        renderSyntacticGroupingFixed('O gato bebeu o leite.', modelArea, compArea, badge, abaDock);
+        return;
+    }
+
+    if (mech === 'INTRUDER_WORD') {
+        renderSpecializedEidosTrial('INTRUDER_WORD', {
+            words: ['O', 'GATO', 'BEBEU', 'O', 'SAPATO.'],
+            intruder: 'SAPATO',
+            fix: 'LEITE',
+            distractors: ['PEDRA', 'MESA']
+        }, modelArea, compArea, badge, abaDock, document.getElementById('fluency-timer-pill'));
+        return;
+    }
+
+    if (mech === 'POSSE_STAGE0') {
+        session.posseSetup = { completed: false, gender: 'M', nouns: words3, map: {} };
+        const origRender = renderTrial;
+        renderPosseStage0Observational(modelArea, compArea, badge, abaDock);
+        const waitEnd = setInterval(() => {
+            if (!session || !session.isMechanicsSandbox) { clearInterval(waitEnd); return; }
+            if (session.posseSetup && session.posseSetup.completed) {
+                clearInterval(waitEnd);
+                advanceSandboxMechanic();
+            }
+        }, 300);
+        return;
+    }
+
+    advanceSandboxMechanic();
+}
+
+/* Hooks de blindagem do Sandbox (zero dados, zero moedas, ensino sem erro contínuo e botão no Bottom Sheet) */
+(function installV45SandboxHooks() {
+    if (typeof openTaskActionSheet === 'function' && !openTaskActionSheet._v45Patched) {
+        const origSheet = openTaskActionSheet;
+        openTaskActionSheet = function (itemData) {
+            origSheet(itemData);
+            if (!itemData || !itemData.isUnlocked) return;
+            const mechs = getTaskMechanics(itemData.id);
+            if (!mechs || mechs.length === 0) return;
+
+            const listEl = document.getElementById('task-sheet-actions-list');
+            if (!listEl) return;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'task-sheet-action-btn';
+            btn.innerHTML = `
+                <span class="tsa-left">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                    <span>Treinar Mecânica</span>
+                </span>
+                <span class="meta-chip">${mechs.length} gesto(s)</span>
+            `;
+            btn.onclick = () => startMechanicsSandbox(itemData.id, itemData.isEidos);
+
+            const firstBtn = listEl.firstElementChild;
+            if (firstBtn && firstBtn.nextSibling) {
+                listEl.insertBefore(btn, firstBtn.nextSibling);
+            } else {
+                listEl.appendChild(btn);
+            }
+        };
+        openTaskActionSheet._v45Patched = true;
+    }
+
+    if (typeof handleAnswer === 'function' && !handleAnswer._v45SandboxPatched) {
+        const origHandle = handleAnswer;
+        handleAnswer = function (isCorrect, element) {
+            if (session && session.isMechanicsSandbox) {
+                if (blockClicks) return;
+                if (isCorrect) {
+                    blockClicks = true;
+                    playSound('win');
+                    if (element) element.classList.add('feedback-success');
+                    advanceSandboxMechanic();
+                } else {
+                    playSound('click');
+                    document.querySelectorAll('#comparisons-area .comp-card').forEach(c => {
+                        if (c.dataset.correct === 'true') c.classList.add('errorless-prompt');
+                    });
+                }
+                return;
+            }
+            return origHandle(isCorrect, element);
+        };
+        handleAnswer._v45SandboxPatched = true;
+    }
+
+    if (typeof recordMediatedTrial === 'function' && !recordMediatedTrial._v45SandboxPatched) {
+        const origMed = recordMediatedTrial;
+        recordMediatedTrial = function (code, promptLevel = null) {
+            if (session && session.isMechanicsSandbox) {
+                if (blockClicks) return;
+                blockClicks = true;
+                playSound(code === 'I' ? 'win' : 'click');
+                if (!abaDockPinned) setAbaDockExpanded(false);
+                advanceSandboxMechanic();
+                return;
+            }
+            return origMed(code, promptLevel);
+        };
+        recordMediatedTrial._v45SandboxPatched = true;
+    }
+
+    if (typeof abortGame === 'function' && !abortGame._v45SandboxPatched) {
+        const origAbort = abortGame;
+        abortGame = function () {
+            const pill = document.getElementById('sandbox-indicator-pill');
+            if (pill) pill.style.display = 'none';
+            if (session) session.isMechanicsSandbox = false;
+            return origAbort();
+        };
+        abortGame._v45SandboxPatched = true;
+    }
+})();
