@@ -123,12 +123,16 @@
         return out;
     }
 
-    /* MOTOR VETORIAL VOXEL ART (<svg viewBox="0 0 128 128">) + OCLUSÃO hidesHair */
-    function buildAvatarSVG(avatarObj, viewBoxStr = '0 0 128 128', animate = false) {
+    /* MOTOR VETORIAL VOXEL ART (<svg viewBox="0 0 128 128">) + OCLUSÃO hidesHair + CELEBRATE */
+    function buildAvatarSVG(avatarObj, viewBoxStr = '0 0 128 128', animate = false, celebrate = false) {
         const parts = getParts();
         if (!parts) return '';
 
         const cfg = normalizeAvatar(avatarObj);
+        if (celebrate) {
+            cfg.eyes = 'happy';
+            cfg.mouth = 'laugh';
+        }
         const uid = `av_${++svgInstanceCounter}`;
 
         const eyesItem = findVariant(parts.EYES, cfg.eyes);
@@ -156,8 +160,10 @@
         const glassesSVG = glassesItem ? renderPaths(glassesItem.paths, cfg) : '';
         const topSVG = renderPaths(topPaths, cfg);
 
+        const svgClasses = [animate ? 'av-animated' : '', celebrate ? 'av-celebrate' : ''].filter(Boolean).join(' ');
+
         return `
-            <svg data-avatar-uid="${uid}" class="${animate ? 'av-animated' : ''}" viewBox="${viewBoxStr}" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+            <svg data-avatar-uid="${uid}" class="${svgClasses}" viewBox="${viewBoxStr}" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
                 <g class="layer-bg">
                     <rect x="-24" y="-24" width="176" height="176" fill="${cfg.bg}"/>
                 </g>
@@ -557,13 +563,14 @@
         });
     }
 
-    /* API PÚBLICA 2: RENDERIZAR MINIATURA ('badge' = ZOOM NO ROSTO | 'full' = CORPO INTEIRO) */
+    /* API PÚBLICA 2: RENDERIZAR MINIATURA ('badge' = ROSTO | 'full' = CORPO | 'celebrate' = DANCINHA) */
     function renderBadge(targetEl, avatarObj, mode = 'badge') {
         if (!targetEl) return;
-        const isFull = (mode === 'full');
+        const isCelebrate = (mode === 'celebrate');
+        const isFull = (mode === 'full' || isCelebrate);
         const vb = isFull ? '0 0 128 128' : '16 4 96 96';
-        const svgMarkup = buildAvatarSVG(avatarObj, vb, isFull);
-        targetEl.innerHTML = `<div class="alfa-avatar-badge">${svgMarkup}</div>`;
+        const svgMarkup = buildAvatarSVG(avatarObj, vb, isFull, isCelebrate);
+        targetEl.innerHTML = `<div class="alfa-avatar-badge ${isCelebrate ? 'is-celebrating' : ''}">${svgMarkup}</div>`;
     }
 
     window.AlfaAvatar = {
