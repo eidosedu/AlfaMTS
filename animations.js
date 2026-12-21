@@ -584,3 +584,69 @@
         };
     }
 })();
+
+/* ============================================================================
+   8. CONFETE DE VITÓRIA E TRANSIÇÃO DE META DO PEI (v4.4.0)
+   ============================================================================ */
+(function attachCelebrationAnimationsV44() {
+    if (!window.AlfaAnimations) window.AlfaAnimations = {};
+
+    const prefersReducedMotion = () =>
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function playConfettiBurst(durationMs = 2100, pieceCount = 54) {
+        if (prefersReducedMotion()) return;
+
+        let layer = document.getElementById('alfa-confetti-layer');
+        if (layer) layer.remove();
+
+        layer = document.createElement('div');
+        layer.id = 'alfa-confetti-layer';
+        layer.className = 'alfa-confetti-layer';
+
+        const palette = ['#1CB0F6', '#58CC02', '#FFC800', '#FF4B4B', '#A855F7', '#EC4899', '#14B8A6'];
+        const frag = document.createDocumentFragment();
+
+        for (let i = 0; i < pieceCount; i++) {
+            const p = document.createElement('span');
+            p.className = 'alfa-confetti-piece';
+            const leftPct = (Math.random() * 100).toFixed(2);
+            const delayMs = Math.round(Math.random() * 380);
+            const fallMs = Math.round(durationMs * (0.72 + Math.random() * 0.48));
+            const driftPx = Math.round((Math.random() - 0.5) * 180);
+            const rotDeg = Math.round((Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540));
+            const w = Math.round(7 + Math.random() * 7);
+            const h = Math.round(w * (0.55 + Math.random() * 0.9));
+
+            p.style.left = `${leftPct}%`;
+            p.style.width = `${w}px`;
+            p.style.height = `${h}px`;
+            p.style.backgroundColor = palette[i % palette.length];
+            p.style.setProperty('--cf-drift', `${driftPx}px`);
+            p.style.setProperty('--cf-rot', `${rotDeg}deg`);
+            p.style.animationDuration = `${fallMs}ms`;
+            p.style.animationDelay = `${delayMs}ms`;
+            frag.appendChild(p);
+        }
+
+        layer.appendChild(frag);
+        document.body.appendChild(layer);
+
+        setTimeout(() => {
+            if (layer && layer.parentNode) layer.remove();
+        }, durationMs + 750);
+    }
+
+    function animatePeiGoalSwitch(pageEl) {
+        if (!pageEl || prefersReducedMotion()) return;
+        pageEl.classList.remove('pei-goal-switch-anim');
+        void pageEl.offsetWidth;
+        pageEl.classList.add('pei-goal-switch-anim');
+        setTimeout(() => {
+            if (pageEl) pageEl.classList.remove('pei-goal-switch-anim');
+        }, 560);
+    }
+
+    window.AlfaAnimations.playConfettiBurst = playConfettiBurst;
+    window.AlfaAnimations.animatePeiGoalSwitch = animatePeiGoalSwitch;
+})();
