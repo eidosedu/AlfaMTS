@@ -17979,3 +17979,976 @@ window.addEventListener('message', async (ev) => {
         loadAllCustomImagesIntoCache._v43Patched = true;
     }
 })();
+
+/* ============================================================================
+   24. PATCH CONSOLIDADO (v4.4.0) — 12 HOTFIXES
+   LOJA • CAMILA MULTI-MTS HORIZONTAL + ARRASTE + AUTOCORREÇÃO • PLAY RETANGULAR
+   AVATAR CELEBRANDO + CONFETE + APLICADOR VOXEL • PRÉ-CACHE v22 (BGs + RETRY)
+   PEI MULTI-METAS (+5 MOEDAS + AUTO-SWITCH) • PROGRESSÃO LIVRE • REFORMA EIXO 5
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   24.1 HOTFIX 1 — BOTÃO DA LOJA (CORRIGE null.length EM getEffectiveMasterPin)
+   ---------------------------------------------------------------------------- */
+handleRocketRewardClick = function () {
+    playSound('click');
+    const masterPin = (typeof getEffectiveMasterPin === 'function') ? getEffectiveMasterPin() : null;
+    const hasPin = !!(masterPin && (
+        (window.AlfaAuth && typeof window.AlfaAuth.isPinConfigured === 'function')
+            ? window.AlfaAuth.isPinConfigured(masterPin)
+            : String(masterPin).trim().length > 0
+    ));
+    const needPin = !!(
+        state && state.tokens && state.tokens.rules &&
+        state.tokens.rules.requirePinOnRocket &&
+        hasPin &&
+        activeRole === 'APPLICATOR'
+    );
+    if (needPin) {
+        requireAuth(openRewardStoreCheckoutModal);
+    } else {
+        openRewardStoreCheckoutModal();
+    }
+};
+
+/* ----------------------------------------------------------------------------
+   24.2 HOTFIX 9 — DESBLOQUEIO MANUAL SEM DESATIVAR A PROGRESSÃO AUTOMÁTICA
+   ---------------------------------------------------------------------------- */
+confirmSaveModulesManager = function () {
+    const chks = document.querySelectorAll('#modules-list-container .mod-checkbox');
+    const unlocked = [];
+    chks.forEach(c => { if (c.checked) unlocked.push(c.value); });
+    if (unlocked.length === 0) unlocked.push('E1_1');
+
+    state.unlocked = [...new Set(unlocked)];
+    state.manualProgressionOverride = false;
+    saveState();
+    closeModals();
+    playSound('win');
+    renderGrid();
+};
+
+if (state && state.manualProgressionOverride) {
+    state.manualProgressionOverride = false;
+    saveState();
+}
+
+/* ----------------------------------------------------------------------------
+   24.3 HOTFIX 4A — AVATAR VOXEL DO APLICADOR (MESMO PADRÃO DO AlfaAvatar)
+   ---------------------------------------------------------------------------- */
+const APPLICATOR_AVATAR_PRESETS = {
+    M: {
+        skin: '#eab890',
+        hairColor: '#3b2f2f',
+        hatColor: '#4a6fa5',
+        shirtColor: '#f8f9fa',
+        jacketColor: '#3b5b8c',
+        pantsColor: '#2f4160',
+        shoesColor: '#343a40',
+        bg: '#b6e3f4',
+        eyes: 'open',
+        eyebrows: 'flat',
+        mouth: 'smile',
+        cheeks: 'none',
+        nose: 'small',
+        glasses: 'round',
+        outfit: 'suit',
+        hair: 'short',
+        headgear: 'none'
+    },
+    F: {
+        skin: '#f5d0b0',
+        hairColor: '#533629',
+        hatColor: '#4a6fa5',
+        shirtColor: '#f8f9fa',
+        jacketColor: '#5ba8a0',
+        pantsColor: '#495057',
+        shoesColor: '#343a40',
+        bg: '#ffd5dc',
+        eyes: 'open',
+        eyebrows: 'soft',
+        mouth: 'smile',
+        cheeks: 'blush',
+        nose: 'small',
+        glasses: 'none',
+        outfit: 'coat',
+        hair: 'longWavy',
+        headgear: 'none'
+    }
+};
+
+function getActiveApplicatorAvatarConfig() {
+    const g = (typeof getActiveApplicatorGender === 'function') ? getActiveApplicatorGender() : 'M';
+    return APPLICATOR_AVATAR_PRESETS[g] || APPLICATOR_AVATAR_PRESETS.M;
+}
+
+function hydrateApplicatorAvatarIntoElement(el) {
+    if (!el) return;
+    if (window.AlfaAvatar && typeof window.AlfaAvatar.renderBadge === 'function') {
+        window.AlfaAvatar.renderBadge(el, getActiveApplicatorAvatarConfig(), 'badge');
+    } else if (typeof STUDENT_FALLBACK_AVATAR_SVG !== 'undefined') {
+        el.innerHTML = STUDENT_FALLBACK_AVATAR_SVG;
+    }
+}
+
+hydrateAllStudentMiniAvatars = function (rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll('[data-student-avatar="1"]').forEach(el => hydrateStudentAvatarIntoElement(el));
+    rootEl.querySelectorAll('[data-applicator-avatar="1"]').forEach(el => hydrateApplicatorAvatarIntoElement(el));
+};
+
+buildPossessionCompositeHTML = function (pronounWord) {
+    const clean = String(pronounWord || '').replace(/-/g, '').trim().toUpperCase();
+    const map = (session && session.posseSetup && session.posseSetup.map) ? session.posseSetup.map : {};
+    const noun = map[clean] || (clean.endsWith('A') ? 'BOLA' : 'BOLO');
+    const isMe = (clean === 'MEU' || clean === 'MINHA');
+    const isYou = (clean === 'SEU' || clean === 'SUA');
+    const isUs = (clean === 'NOSSO' || clean === 'NOSSA');
+
+    let avatarsHTML = '';
+    if (isMe) {
+        avatarsHTML = `<span class="posse-mini-avatar" data-student-avatar="1"></span>`;
+    } else if (isYou) {
+        avatarsHTML = `<span class="posse-mini-avatar" data-applicator-avatar="1"></span>`;
+    } else if (isUs) {
+        avatarsHTML = `<span class="posse-mini-avatar" data-student-avatar="1"></span><span class="posse-mini-avatar" data-applicator-avatar="1"></span>`;
+    }
+
+    const objVisual = getWordVisualRepresentationHTML(noun, 2.2);
+    return `
+        <div class="posse-composite-scene" title="${clean} ${noun}">
+            <div class="posse-composite-avatars">${avatarsHTML}</div>
+            <span class="posse-plus-dot">+</span>
+            <div>${objVisual}</div>
+        </div>
+    `;
+};
+
+renderPosseStage0Observational = function (modelArea, compArea, badge, abaDock) {
+    clearPosseSequenceTimers();
+    if (abaDock) abaDock.style.display = 'none';
+    badge.innerText = 'Etapa 0 • Pareamento de Posse';
+    modelArea.innerHTML = '';
+    compArea.innerHTML = '';
+
+    const setup = session.posseSetup;
+    const isF = (setup.gender === 'F');
+    const pMe = isF ? 'MINHA' : 'MEU';
+    const pYou = isF ? 'SUA' : 'SEU';
+    const pUs = isF ? 'NOSSA' : 'NOSSO';
+    const nouns = setup.nouns || (isF ? ['BOLA', 'MEIA', 'CASA'] : ['BOLO', 'CARRO', 'DADO']);
+
+    const stageEl = document.createElement('div');
+    stageEl.className = 'posse-stage';
+    stageEl.innerHTML = `
+        <div id="posse-prompt-banner" class="posse-prompt-banner">Qual você quer para você?</div>
+        <div class="posse-zones-grid">
+            <div id="posse-zone-me" class="posse-zone">
+                <span class="posse-zone-label">${pMe}</span>
+                <div class="posse-avatars-row">
+                    <div class="posse-avatar-slot" data-student-avatar="1"></div>
+                </div>
+                <div id="posse-slot-me" class="posse-assigned-slot"></div>
+            </div>
+            <div id="posse-zone-you" class="posse-zone">
+                <span class="posse-zone-label">${pYou}</span>
+                <div class="posse-avatars-row">
+                    <div class="posse-avatar-slot" data-applicator-avatar="1"></div>
+                </div>
+                <div id="posse-slot-you" class="posse-assigned-slot"></div>
+            </div>
+            <div id="posse-zone-us" class="posse-zone">
+                <span class="posse-zone-label">${pUs}</span>
+                <div class="posse-avatars-row">
+                    <div class="posse-avatar-slot" data-student-avatar="1"></div>
+                    <div class="posse-avatar-slot" data-applicator-avatar="1"></div>
+                </div>
+                <div id="posse-slot-us" class="posse-assigned-slot"></div>
+            </div>
+        </div>
+        <div id="posse-pick-row" class="posse-pick-row"></div>
+    `;
+
+    compArea.appendChild(stageEl);
+    hydrateAllStudentMiniAvatars(stageEl);
+
+    const pickRow = stageEl.querySelector('#posse-pick-row');
+    const banner = stageEl.querySelector('#posse-prompt-banner');
+    let picked = false;
+
+    const assignToZone = (zoneKey, pronoun, noun) => {
+        const zoneEl = stageEl.querySelector(`#posse-zone-${zoneKey}`);
+        const slotEl = stageEl.querySelector(`#posse-slot-${zoneKey}`);
+        stageEl.querySelectorAll('.posse-zone').forEach(z => z.classList.remove('zone-active'));
+        if (zoneEl) zoneEl.classList.add('zone-active');
+        if (slotEl) {
+            slotEl.innerHTML = `<div class="posse-assigned-slot">${getWordVisualRepresentationHTML(noun, 2.3)}</div>`;
+        }
+        setup.map[pronoun] = noun;
+        const phrase = `${pronoun.toLowerCase()} ${noun.toLowerCase()}`;
+        if (banner) banner.innerText = `${pronoun} ${noun}`;
+        speakTTS(phrase, true);
+    };
+
+    nouns.forEach(noun => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'posse-pick-card';
+        card.dataset.noun = noun;
+        card.innerHTML = `${getWordVisualRepresentationHTML(noun, 2.8)}<span style="font-size:0.86rem; font-weight:900; color:var(--text);">${noun}</span>`;
+        card.onclick = () => {
+            if (picked) return;
+            picked = true;
+            playSound('win');
+            card.classList.add('picked');
+
+            const rest = nouns.filter(n => n !== noun);
+            const secondNoun = rest[0] || nouns[1] || noun;
+            const thirdNoun = rest[1] || nouns[2] || noun;
+
+            assignToZone('me', pMe, noun);
+
+            const t1 = setTimeout(() => {
+                const c2 = pickRow.querySelector(`[data-noun="${secondNoun}"]`);
+                if (c2) c2.classList.add('picked');
+                assignToZone('you', pYou, secondNoun);
+            }, 2000);
+
+            const t2 = setTimeout(() => {
+                const c3 = pickRow.querySelector(`[data-noun="${thirdNoun}"]`);
+                if (c3) c3.classList.add('picked');
+                assignToZone('us', pUs, thirdNoun);
+            }, 4000);
+
+            const t3 = setTimeout(() => {
+                setup.completed = true;
+                renderTrial();
+            }, 6000);
+
+            posseSequenceTimers.push(t1, t2, t3);
+        };
+        pickRow.appendChild(card);
+    });
+
+    const tIntro = setTimeout(() => speakTTS('Qual você quer para você?', true), 300);
+    posseSequenceTimers.push(tIntro);
+};
+
+/* ----------------------------------------------------------------------------
+   24.4 HOTFIX 6 — BOTÃO RETANGULAR DE ANIMAÇÃO ABAIXO DE CADA CARTÃO DE VERBO
+   ---------------------------------------------------------------------------- */
+function wrapCardWithRectangularVerbPlayButton(cardEl, maxPlays = 3) {
+    if (!cardEl || !cardEl.parentNode) return cardEl;
+    const stripImg = cardEl.querySelector('.verb-strip-img');
+    if (!stripImg) return cardEl;
+
+    attachVerbStripAutoFreeze(cardEl);
+    if (cardEl.parentNode.classList && cardEl.parentNode.classList.contains('verb-card-stack')) {
+        return cardEl.parentNode;
+    }
+
+    const stack = document.createElement('div');
+    stack.className = 'verb-card-stack';
+    cardEl.parentNode.insertBefore(stack, cardEl);
+    stack.appendChild(cardEl);
+
+    const limited = (typeof maxPlays === 'number' && maxPlays > 0);
+    let remaining = limited ? maxPlays : Infinity;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'verb-play-rect-btn';
+    btn.title = 'Reproduzir ação';
+    btn.innerHTML = limited
+        ? `${VERB_PLAY_SVG}<span>Ver ação</span><span class="verb-play-count-pill">${remaining}</span>`
+        : `${VERB_PLAY_SVG}<span>Ver ação</span>`;
+
+    const stopEv = (ev) => {
+        ev.stopPropagation();
+    };
+    btn.addEventListener('pointerdown', stopEv);
+    btn.addEventListener('mousedown', stopEv);
+    btn.addEventListener('touchstart', stopEv, { passive: true });
+    btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        if (limited && remaining <= 0) return;
+        const imgNow = cardEl.querySelector('.verb-strip-img');
+        if (!imgNow) return;
+        playSound('click');
+        triggerVerbStripPlay(imgNow);
+        if (limited) {
+            remaining--;
+            const pill = btn.querySelector('.verb-play-count-pill');
+            if (pill) pill.innerText = String(remaining);
+            if (remaining <= 0) {
+                btn.disabled = true;
+                btn.classList.add('exhausted');
+            }
+        }
+    });
+
+    stack.appendChild(btn);
+    return stack;
+}
+
+attachComparisonVerbPlayButton = function (cardEl, word, maxPlays = 3) {
+    if (!cardEl) return;
+    const cleanKey = String(word || '').replace(/-/g, '').trim().toUpperCase();
+    const meta = (typeof getVerbStripMeta === 'function') ? getVerbStripMeta(cleanKey) : null;
+    if (!meta) return;
+    // Aguarda estar inserido no DOM antes de embrulhar
+    setTimeout(() => wrapCardWithRectangularVerbPlayButton(cardEl, maxPlays), 0);
+};
+
+/* ----------------------------------------------------------------------------
+   24.5 HOTFIX 2 & 3 — CAMILA MULTI-MTS HORIZONTAL + ARRASTE + AUTOCORREÇÃO
+   ---------------------------------------------------------------------------- */
+(function fixCamilaMultiMtsStatsTotals() {
+    const origStartCamila = startCamilaCycleModule;
+    startCamilaCycleModule = function (modId, forcedStage = null) {
+        origStartCamila(modId, forcedStage);
+        if (!session || session.phase !== modId || !session.camilaGroups) return;
+        const gLen = session.camilaGroups.length;
+        const wLen = (session.camilaTrio || []).length;
+        const stg = session.camilaStage;
+
+        if (stg === 'PRETEST') {
+            if (session.stats.c1) session.stats.c1.total = session.activeCycles.includes(1) ? gLen : 0;
+            if (session.stats.c2) session.stats.c2.total = session.activeCycles.includes(2) ? gLen : 0;
+        } else if (stg === 'PRETRAIN') {
+            if (session.stats.c1) session.stats.c1.total = wLen;
+            if (session.stats.c2) session.stats.c2.total = gLen;
+        } else if (stg === 'TRAIN') {
+            if (session.stats.c1) session.stats.c1.total = gLen;
+            if (session.stats.c2) session.stats.c2.total = gLen;
+        } else if (stg === 'PROBE') {
+            if (session.stats.c1) session.stats.c1.total = gLen;
+            if (session.stats.c2) session.stats.c2.total = gLen;
+            if (session.stats.c3) session.stats.c3.total = wLen;
+            if (session.stats.c4) session.stats.c4.total = session.activeCycles.includes(4) ? gLen : 0;
+        }
+    };
+})();
+
+renderCamilaMultiMTSBoard = function (groupWords, mode, modelArea, compArea, badge, badgeText) {
+    badge.innerText = badgeText;
+    modelArea.innerHTML = '';
+    modelArea.style.minHeight = '0px';
+    compArea.innerHTML = '';
+
+    const words = Array.isArray(groupWords) ? [...groupWords] : [];
+    const topoClass = getTopographicClasses();
+    const isP3 = !!(session && typeof PACKAGE_3_MODULE_IDS !== 'undefined' && PACKAGE_3_MODULE_IDS.has(session.phase));
+    const isColorDesmame = (mode === 'COLOR_BLACK');
+
+    const renderVisual = (clean, sizePx, role) => {
+        if (isP3 && typeof buildPackage3VisualHTML === 'function') {
+            return buildPackage3VisualHTML(clean, sizePx, role);
+        }
+        const verbHtml = buildVerbStripHTML(clean, sizePx, role);
+        if (verbHtml) return verbHtml;
+        return getWordVisualRepresentationHTML(clean, sizePx / 30);
+    };
+
+    const pairs = words.map(raw => {
+        const clean = String(raw).replace(/-/g, '').trim().toUpperCase();
+        let leftHTML = clean;
+        let rightHTML = clean;
+
+        if (mode === 'BB') {
+            leftHTML = renderVisual(clean, 86, 'model');
+            rightHTML = renderVisual(clean, 86, 'comparison');
+        } else if (mode === 'BCC') {
+            leftHTML = `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;">
+                ${renderVisual(clean, 78, 'model')}
+                <span style="font-size:1.35rem; font-weight:900; color:#0F172A;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>
+            </div>`;
+            rightHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+        } else if (mode === 'BC') {
+            leftHTML = renderVisual(clean, 86, 'model');
+            rightHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+        } else if (mode === 'CB') {
+            leftHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, false, true)}</span>`;
+            rightHTML = renderVisual(clean, 86, 'comparison');
+        } else if (isColorDesmame) {
+            leftHTML = `<span style="font-size:1.65rem; font-weight:900;">${formatStimulusTextHTML(clean, session.phase, true, false)}</span>`;
+            rightHTML = `<span style="font-size:1.65rem; font-weight:900; color:#0F172A;">${clean}</span>`;
+        }
+
+        return { id: clean, leftHTML, rightHTML, speak: clean };
+    });
+
+    const board = renderHorizontalMultiMTSBoard(compArea, pairs, {
+        topoClass,
+        onModelTap: (p, cardM) => {
+            const img = cardM.querySelector('.verb-strip-img');
+            if (img) triggerVerbStripPlay(img);
+        },
+        onPairError: (cardC, boardEl) => {
+            if (session.camilaStage === 'PRETEST') {
+                session.preTestErrorsCount = (session.preTestErrorsCount || 0) + 1;
+                if (session.preTestErrorsCount >= 3) {
+                    blockClicks = true;
+                    setTimeout(() => abortCamilaPretestToTraining(), 380);
+                    return;
+                }
+            }
+            if (session.camilaStage === 'PROBE' || session.attemptsOnCurrent >= 3) {
+                handleAnswer(false, boardEl);
+            }
+        }
+    });
+
+    // Botões retangulares de animação abaixo de cada cartão que tiver tira de verbo
+    const rowModels = board.querySelector('.mm-row-models');
+    const rowComps = board.querySelector('.mm-row-comps');
+    if (rowModels) {
+        rowModels.querySelectorAll('.mm-card').forEach(c => {
+            if (c.querySelector('.verb-strip-img')) wrapCardWithRectangularVerbPlayButton(c, 0);
+        });
+    }
+    if (rowComps) {
+        rowComps.querySelectorAll('.mm-card').forEach(c => {
+            if (c.querySelector('.verb-strip-img')) wrapCardWithRectangularVerbPlayButton(c, 3);
+        });
+    }
+
+    if (isP3) hydrateAllStudentMiniAvatars(compArea);
+
+    // Mantém o Bottom Sheet ABA disponível para mediação/validação no modo Arraste com autocorreção
+    const abaDock = document.getElementById('aba-dock');
+    if (abaDock) abaDock.style.display = 'flex';
+};
+
+/* ----------------------------------------------------------------------------
+   24.6 HOTFIX 5 — PRÉ-CACHE OFFLINE v22 (BGs, RETRY E PRÉ-DECODIFICAÇÃO)
+   ---------------------------------------------------------------------------- */
+const ALFAMTS_OFFLINE_PKG_VERSION = 'alfamts-offline-v22';
+
+runFullOfflinePrecache = async function (onCompleteCallback) {
+    const hasOAuthCode = new URLSearchParams(window.location.search).has('code');
+    const alreadyDone = localStorage.getItem('alfamts_precache_done_v') === ALFAMTS_OFFLINE_PKG_VERSION;
+    const wasSkipped = sessionStorage.getItem('alfamts_precache_skipped') === '1';
+
+    if (hasOAuthCode || alreadyDone || wasSkipped || !navigator.onLine || !('caches' in window) || typeof getFullOfflineAssetsManifest !== 'function') {
+        setTimeout(() => {
+            if (typeof onCompleteCallback === 'function') onCompleteCallback();
+        }, hasOAuthCode ? 120 : 450);
+        return;
+    }
+
+    const box = document.getElementById('splash-precache-box');
+    if (box) box.style.display = 'flex';
+
+    isOfflinePrecacheRunning = true;
+    precacheAborted = false;
+    window._v40PendingBootEnter = onCompleteCallback;
+
+    const cacheUrlWithRetry = async (cache, url, attempts = 2) => {
+        const existing = await cache.match(url, { ignoreSearch: true });
+        if (existing) return true;
+        for (let a = 0; a < attempts; a++) {
+            if (precacheAborted) return false;
+            const res = await fetchWithTimeout(url, 8000);
+            if (res && res.ok) {
+                try {
+                    await cache.put(url, res.clone());
+                    return true;
+                } catch (e) {}
+            }
+        }
+        return false;
+    };
+
+    try {
+        const manifest = getFullOfflineAssetsManifest();
+        const seen = new Set();
+        const queue = [];
+        (manifest.groups || []).forEach(grp => {
+            (grp.urls || []).forEach(u => {
+                if (!seen.has(u)) {
+                    seen.add(u);
+                    queue.push({ url: u, label: grp.label });
+                }
+            });
+        });
+
+        const total = Math.max(1, queue.length);
+        const cache = await caches.open(ALFAMTS_OFFLINE_PKG_VERSION);
+        const batchSize = 6;
+        let processed = 0;
+        let coreAndBgFailed = 0;
+
+        updatePrecacheProgressUI(0, `Baixando pacote offline (0/${total})...`);
+
+        for (let i = 0; i < queue.length; i += batchSize) {
+            if (precacheAborted) return;
+            const batch = queue.slice(i, i + batchSize);
+            const curLabel = batch[0] ? batch[0].label : 'Baixando recursos offline...';
+
+            await Promise.allSettled(batch.map(async (item) => {
+                const ok = await cacheUrlWithRetry(cache, item.url, 2);
+                if (!ok && (item.url.includes('/bg/') || item.url.endsWith('.js') || item.url.endsWith('.css'))) {
+                    coreAndBgFailed++;
+                }
+            }));
+
+            if (precacheAborted) return;
+            processed = Math.min(total, i + batch.length);
+            const pct = Math.round((processed / total) * 100);
+            updatePrecacheProgressUI(pct, `${curLabel} (${processed}/${total})`);
+        }
+
+        // Pré-decodifica os BGs principais na memória para abertura instantânea
+        [
+            './assets/img/bg/bg-gatekeeper.webp',
+            './assets/img/bg/bg-lobby.webp',
+            './assets/img/bg/bg-home.webp',
+            './assets/img/bg/bg-game-default.webp'
+        ].forEach(bgUrl => {
+            const im = new Image();
+            im.src = bgUrl;
+        });
+
+        if (precacheAborted) return;
+        if (coreAndBgFailed === 0) {
+            localStorage.setItem('alfamts_precache_done_v', ALFAMTS_OFFLINE_PKG_VERSION);
+        }
+        isOfflinePrecacheRunning = false;
+        window._v40PendingBootEnter = null;
+
+        if (window.AlfaAnimations && typeof window.AlfaAnimations.completePrecacheSplash === 'function') {
+            window.AlfaAnimations.completePrecacheSplash(onCompleteCallback);
+        } else {
+            updatePrecacheProgressUI(100, 'Pacote offline pronto!');
+            setTimeout(() => {
+                if (typeof onCompleteCallback === 'function') onCompleteCallback();
+            }, 350);
+        }
+    } catch (err) {
+        isOfflinePrecacheRunning = false;
+        window._v40PendingBootEnter = null;
+        if (typeof onCompleteCallback === 'function') onCompleteCallback();
+    }
+};
+
+/* ----------------------------------------------------------------------------
+   24.7 HOTFIX 7 & 4B — PEI MULTI-METAS (+5 MOEDAS + DANCINHA + CONFETE + SWITCH)
+   ---------------------------------------------------------------------------- */
+let peiGoalsDraft = [];
+let peiActiveDraftIdx = 0;
+let pendingPeiGoalCelebration = null;
+let pendingPeiSwitchAnim = false;
+
+function ensurePeiGoalsState(st) {
+    if (!st || typeof st !== 'object') return;
+    if (!Array.isArray(st.peiGoals) || st.peiGoals.length === 0) {
+        const initialItems = Array.isArray(st.dailyQueue) ? [...st.dailyQueue].slice(0, 5) : [];
+        st.peiGoals = [{ id: 'goal_1', title: 'Meta 1', items: initialItems, completed: false }];
+        st.activePeiGoalIdx = 0;
+    }
+    if (typeof st.activePeiGoalIdx !== 'number' || st.activePeiGoalIdx < 0 || st.activePeiGoalIdx >= st.peiGoals.length) {
+        st.activePeiGoalIdx = 0;
+    }
+    const activeGoal = st.peiGoals[st.activePeiGoalIdx];
+    st.dailyQueue = Array.isArray(activeGoal.items) ? [...activeGoal.items].slice(0, 5) : [];
+}
+
+if (state) ensurePeiGoalsState(state);
+
+(function installPeiGoalsNormalizationHook() {
+    if (typeof normalizeStudentState === 'function' && !normalizeStudentState._v44PeiPatched) {
+        const origNorm = normalizeStudentState;
+        normalizeStudentState = function (st) {
+            origNorm(st);
+            ensurePeiGoalsState(st);
+        };
+        normalizeStudentState._v44PeiPatched = true;
+    }
+})();
+
+function renderPeiGoalsTabsDraft() {
+    const bar = document.getElementById('pei-goals-tabs-bar');
+    const titleInp = document.getElementById('pei-goal-title-input');
+    const delBtn = document.getElementById('btn-pei-delete-goal');
+    if (!bar) return;
+
+    bar.innerHTML = '';
+    peiGoalsDraft.forEach((g, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `pei-goal-tab-btn ${idx === peiActiveDraftIdx ? 'active' : ''} ${g.completed ? 'goal-done' : ''}`;
+        btn.innerHTML = `<span>${g.title || ('Meta ' + (idx + 1))}</span>${g.completed ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}`;
+        btn.onclick = () => {
+            playSound('click');
+            peiGoalsDraft[peiActiveDraftIdx].items = [...dailyQueueDraft];
+            peiActiveDraftIdx = idx;
+            dailyQueueDraft = [...(peiGoalsDraft[idx].items || [])];
+            renderPeiGoalsTabsDraft();
+            renderDailyQueueDraftList();
+        };
+        bar.appendChild(btn);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'pei-goal-add-btn';
+    addBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Nova Meta`;
+    addBtn.onclick = () => {
+        playSound('click');
+        peiGoalsDraft[peiActiveDraftIdx].items = [...dailyQueueDraft];
+        const nextNum = peiGoalsDraft.length + 1;
+        peiGoalsDraft.push({ id: 'goal_' + Date.now(), title: `Meta ${nextNum}`, items: [], completed: false });
+        peiActiveDraftIdx = peiGoalsDraft.length - 1;
+        dailyQueueDraft = [];
+        renderPeiGoalsTabsDraft();
+        renderDailyQueueDraftList();
+    };
+    bar.appendChild(addBtn);
+
+    if (titleInp && peiGoalsDraft[peiActiveDraftIdx]) {
+        titleInp.value = peiGoalsDraft[peiActiveDraftIdx].title || `Meta ${peiActiveDraftIdx + 1}`;
+    }
+    if (delBtn) delBtn.disabled = peiGoalsDraft.length <= 1;
+}
+
+function updateActivePeiGoalDraftTitle(val) {
+    if (!peiGoalsDraft[peiActiveDraftIdx]) return;
+    peiGoalsDraft[peiActiveDraftIdx].title = String(val || '').trim() || `Meta ${peiActiveDraftIdx + 1}`;
+    const tabs = document.querySelectorAll('#pei-goals-tabs-bar .pei-goal-tab-btn');
+    if (tabs[peiActiveDraftIdx]) {
+        const sp = tabs[peiActiveDraftIdx].querySelector('span');
+        if (sp) sp.innerText = peiGoalsDraft[peiActiveDraftIdx].title;
+    }
+}
+
+function deleteActivePeiGoalDraft() {
+    if (peiGoalsDraft.length <= 1) return;
+    playSound('click');
+    peiGoalsDraft.splice(peiActiveDraftIdx, 1);
+    peiActiveDraftIdx = Math.max(0, peiActiveDraftIdx - 1);
+    dailyQueueDraft = [...(peiGoalsDraft[peiActiveDraftIdx].items || [])];
+    renderPeiGoalsTabsDraft();
+    renderDailyQueueDraftList();
+}
+
+openDailyQueueModal = function () {
+    playSound('click');
+    ensurePeiGoalsState(state);
+    peiGoalsDraft = JSON.parse(JSON.stringify(state.peiGoals));
+    peiActiveDraftIdx = state.activePeiGoalIdx || 0;
+    dailyQueueDraft = [...(peiGoalsDraft[peiActiveDraftIdx].items || [])];
+
+    const axisSel = document.getElementById('dq-axis-select');
+    if (axisSel && !axisSel.value) axisSel.value = 'EIXO_BASE';
+    onDailyQueueAxisChange();
+    renderPeiGoalsTabsDraft();
+    renderDailyQueueDraftList();
+
+    const modal = document.getElementById('modal-daily-queue');
+    if (modal) modal.style.display = 'flex';
+};
+
+saveDailyQueueChanges = function () {
+    if (peiGoalsDraft[peiActiveDraftIdx]) {
+        peiGoalsDraft[peiActiveDraftIdx].items = [...dailyQueueDraft].slice(0, 5);
+    }
+    state.peiGoals = JSON.parse(JSON.stringify(peiGoalsDraft));
+    state.activePeiGoalIdx = peiActiveDraftIdx;
+    state.dailyQueue = [...(state.peiGoals[state.activePeiGoalIdx].items || [])];
+    saveState();
+    playSound('win');
+    closeDailyQueueModal();
+    renderGrid();
+};
+
+const _origToggleDQ_v44 = toggleModuleInDailyQueue;
+toggleModuleInDailyQueue = function (modId) {
+    ensurePeiGoalsState(state);
+    const res = _origToggleDQ_v44(modId);
+    if (state.peiGoals[state.activePeiGoalIdx]) {
+        state.peiGoals[state.activePeiGoalIdx].items = [...state.dailyQueue];
+        saveState();
+    }
+    return res;
+};
+
+function checkAndAdvancePeiGoalMastery() {
+    ensurePeiGoalsState(state);
+    const curIdx = state.activePeiGoalIdx || 0;
+    const goal = state.peiGoals[curIdx];
+    if (!goal || goal.completed || !Array.isArray(goal.items) || goal.items.length === 0) return null;
+
+    const allMastered = goal.items.every(id => isModuleMasteredStatus(getModuleProgress(id).status));
+    if (!allMastered) return null;
+
+    goal.completed = true;
+    awardTokensToActiveStudent(5, `Meta do PEI concluída: ${goal.title}`);
+
+    const nextIdx = state.peiGoals.findIndex((g, idx) => idx > curIdx && !g.completed && Array.isArray(g.items) && g.items.length > 0);
+    let nextTitle = null;
+    if (nextIdx >= 0) {
+        state.activePeiGoalIdx = nextIdx;
+        state.dailyQueue = [...state.peiGoals[nextIdx].items];
+        nextTitle = state.peiGoals[nextIdx].title;
+        pendingPeiSwitchAnim = true;
+    }
+    saveState();
+    return { completedTitle: goal.title, nextTitle };
+}
+
+/* Hook no Modal de Resultado: Avatar Celebrando + Confete + Banner da Meta PEI */
+(function installV44CelebrationAndPeiHooks() {
+    if (typeof showResultModal === 'function' && !showResultModal._v44Patched) {
+        const origShowResult = showResultModal;
+        showResultModal = function (isSuccess, accuracy, avgLatency, prog) {
+            pendingPeiGoalCelebration = isSuccess ? checkAndAdvancePeiGoalMastery() : null;
+            origShowResult(isSuccess, accuracy, avgLatency, prog);
+
+            const avatarStage = document.getElementById('result-avatar-stage');
+            const banner = document.getElementById('result-streak-banner');
+
+            if (isSuccess) {
+                if (avatarStage && window.AlfaAvatar && typeof window.AlfaAvatar.renderBadge === 'function') {
+                    window.AlfaAvatar.renderBadge(avatarStage, state.avatar, 'celebrate');
+                }
+                if (window.AlfaAnimations && typeof window.AlfaAnimations.playConfettiBurst === 'function') {
+                    window.AlfaAnimations.playConfettiBurst(pendingPeiGoalCelebration ? 2500 : 1900, pendingPeiGoalCelebration ? 72 : 48);
+                }
+            }
+
+            if (pendingPeiGoalCelebration && banner && banner.parentNode) {
+                const oldBanner = document.getElementById('pei-goal-celebration-banner');
+                if (oldBanner) oldBanner.remove();
+                const div = document.createElement('div');
+                div.id = 'pei-goal-celebration-banner';
+                div.className = 'pei-celebration-banner';
+                div.innerHTML = pendingPeiGoalCelebration.nextTitle
+                    ? `${pendingPeiGoalCelebration.completedTitle} concluída! +5 moedas • Avançando para ${pendingPeiGoalCelebration.nextTitle}`
+                    : `${pendingPeiGoalCelebration.completedTitle} concluída! +5 moedas • Todas as metas do PEI finalizadas!`;
+                banner.parentNode.insertBefore(div, banner);
+            } else {
+                const oldBanner = document.getElementById('pei-goal-celebration-banner');
+                if (oldBanner) oldBanner.remove();
+            }
+        };
+        showResultModal._v44Patched = true;
+    }
+
+    if (typeof renderGrid === 'function' && !renderGrid._v44PeiHeaderPatched) {
+        const origRenderGrid = renderGrid;
+        renderGrid = function () {
+            ensurePeiGoalsState(state);
+            origRenderGrid();
+            const peiPage = document.querySelector('#carousel-track .carousel-page[data-axis="DAILY_QUEUE"]');
+            if (peiPage) {
+                const divider = peiPage.querySelector('.axis-section-divider');
+                const activeGoal = state.peiGoals[state.activePeiGoalIdx];
+                if (divider && activeGoal) {
+                    const totalG = state.peiGoals.length;
+                    const idxLabel = totalG > 1 ? ` (${state.activePeiGoalIdx + 1}/${totalG})` : '';
+                    divider.innerText = `${activeGoal.title}${idxLabel} • ${divider.innerText}`;
+                }
+                if (pendingPeiSwitchAnim && window.AlfaAnimations && typeof window.AlfaAnimations.animatePeiGoalSwitch === 'function') {
+                    pendingPeiSwitchAnim = false;
+                    window.AlfaAnimations.animatePeiGoalSwitch(peiPage);
+                }
+            }
+        };
+        renderGrid._v44PeiHeaderPatched = true;
+    }
+})();
+
+/* ----------------------------------------------------------------------------
+   24.8 HOTFIX 10, 11 & 12 — REFORMA DO EIXO 5 (E5_3, E5_5 WH e E5_7 ORAL/LEITORA)
+   ---------------------------------------------------------------------------- */
+function splitSentenceIntoSyntacticChunks(sentenceStr) {
+    const clean = String(sentenceStr || '').trim();
+    if (!clean) return ['O gato', 'bebeu o leite.'];
+    if (clean.includes('/')) {
+        return clean.split('/').map(s => s.trim()).filter(Boolean);
+    }
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length <= 3) return [clean];
+    // Agrupa sujeito (2 palavras: artigo + substantivo), verbo + objeto e locativo
+    if (words.length === 4) {
+        return [words.slice(0, 2).join(' '), words.slice(2).join(' ')];
+    }
+    if (words.length === 5) {
+        return [words.slice(0, 2).join(' '), words.slice(2, 4).join(' '), words.slice(4).join(' ')];
+    }
+    return [words.slice(0, 2).join(' '), words.slice(2, 4).join(' '), words.slice(4).join(' ')];
+}
+
+function renderSyntacticGroupingFixed(sentenceStr, modelArea, compArea, badge, abaDock) {
+    badge.innerText = '5.3 Agrupamento Sintático';
+    modelArea.innerHTML = '';
+    compArea.innerHTML = '';
+
+    const chunks = splitSentenceIntoSyntacticChunks(sentenceStr);
+    const topoClass = getTopographicClasses();
+    let activeChunkIdx = 0;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'syntactic-phrase-wrap';
+    const chunkEls = [];
+
+    chunks.forEach((txt, idx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `syntactic-chunk-card ${topoClass} ${idx === 0 ? 'active-chunk' : ''}`;
+        card.innerHTML = formatStimulusTextHTML(txt, session.phase, false, true);
+        card.onclick = () => {
+            if (blockClicks) return;
+            playSound('click');
+            card.classList.remove('active-chunk');
+            card.classList.add('done-chunk');
+            activeChunkIdx = Math.min(chunks.length, idx + 1);
+            chunkEls.forEach((el, j) => {
+                el.classList.toggle('active-chunk', j === activeChunkIdx);
+            });
+        };
+        chunkEls.push(card);
+        wrap.appendChild(card);
+
+        if (idx < chunks.length - 1) {
+            const sep = document.createElement('span');
+            sep.className = 'syntactic-pause-bar';
+            sep.innerText = '/';
+            wrap.appendChild(sep);
+        }
+    });
+
+    modelArea.appendChild(wrap);
+    compArea.innerHTML = `<div style="font-size:0.9rem; font-weight:800; color:var(--text-light);">Leia em blocos com pausa natural • Toque cada bloco ao ler e valide abaixo</div>`;
+    if (abaDock) abaDock.style.display = 'flex';
+}
+
+function renderSyntacticWHFixed(target, modelArea, compArea, badge) {
+    const topoClass = getTopographicClasses();
+    const numOpts = getEffectiveOptsForCurrentSession();
+    badge.innerText = '5.5 Compreensão (WH)';
+
+    modelArea.innerHTML = `
+        <div class="model-card sentence-mode ${topoClass}" style="margin-bottom:8px;">
+            <div>${formatStimulusTextHTML(target.sentence, session.phase, false, true)}</div>
+            <div style="font-size:1.35rem; color:var(--primary-dark); margin-top:10px;">${target.question}</div>
+        </div>
+    `;
+
+    const opts = shuffleArray([target.correct, ...(target.distractors || []).slice(0, numOpts - 1)]);
+    opts.forEach(opt => {
+        const btn = document.createElement('div');
+        btn.className = `comp-card ${topoClass}`;
+        btn.style.fontSize = '1.45rem';
+        btn.innerHTML = formatStimulusTextHTML(opt, session.phase, false, true);
+        const isCorrect = (opt === target.correct);
+        btn.dataset.correct = String(isCorrect);
+        // Toque direto (respeita holdToSelectMs, nunca exige drag sobre o texto)
+        attachHoldToSelectBehavior(btn, () => handleAnswer(isCorrect, btn));
+        compArea.appendChild(btn);
+    });
+}
+
+renderOralVsReadingCompTrial = function (trialObj, modelArea, compArea, badge) {
+    const isOral = (trialObj.mode === 'ORAL');
+    const topoClass = getTopographicClasses();
+    const qTypeMap = { LITERAL: 'Literal', INFERENTIAL: 'Inferencial', SEQUENCE: 'Sequência' };
+    const qLabel = qTypeMap[trialObj.qType] || 'Pergunta';
+
+    badge.innerText = isOral
+        ? `5.7 Modo A • Compreensão Oral (${qLabel})`
+        : `5.7 Modo B • Compreensão Leitora (${qLabel})`;
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex; flex-direction:column; align-items:center; width:100%; max-width:840px; gap:10px;';
+
+    if (isOral) {
+        const playRow = document.createElement('div');
+        playRow.style.cssText = 'display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:center;';
+        const playPassageBtn = document.createElement('button');
+        playPassageBtn.type = 'button';
+        playPassageBtn.className = 'model-audio-btn';
+        playPassageBtn.style.cssText = 'width:auto; padding:12px 22px; border-radius:18px; gap:10px;';
+        playPassageBtn.innerHTML = `${UI_SVGS.volumeSm} <span style="font-size:0.98rem; font-weight:900;">Ouvir História</span>`;
+        playPassageBtn.onclick = () => speakTTS(trialObj.passageText, true);
+
+        const playQBtn = document.createElement('button');
+        playQBtn.type = 'button';
+        playQBtn.className = 'btn-action btn-cancel';
+        playQBtn.style.padding = '12px 18px';
+        playQBtn.innerHTML = `${UI_SVGS.volumeSm} Ouvir Pergunta`;
+        playQBtn.onclick = () => speakTTS(trialObj.question, true);
+
+        playRow.appendChild(playPassageBtn);
+        playRow.appendChild(playQBtn);
+        wrap.appendChild(playRow);
+
+        const qCard = document.createElement('div');
+        qCard.className = `model-card sentence-mode ${topoClass}`;
+        qCard.style.cssText = 'font-size:1.35rem; padding:14px 20px; width:100%;';
+        qCard.innerText = trialObj.question;
+        wrap.appendChild(qCard);
+
+        setTimeout(() => {
+            speakTTS(session.currentTrialIdx === 0 ? trialObj.passageText : trialObj.question, true);
+        }, 250);
+    } else {
+        stopAllActiveAudios();
+        const banner = document.createElement('div');
+        banner.className = 'comp-silent-protocol-banner';
+        banner.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg> Modo Leitura Silenciosa — Não ler o texto em voz alta`;
+        wrap.appendChild(banner);
+
+        const pCard = document.createElement('div');
+        pCard.className = 'comp-passage-card';
+        pCard.innerHTML = `
+            <strong style="display:block; font-size:0.82rem; color:var(--primary-dark); text-transform:uppercase; margin-bottom:6px;">${trialObj.passageTitle || ''}</strong>
+            <p class="comp-passage-text ${topoClass}">${trialObj.passageText}</p>
+            <div style="margin-top:12px; padding-top:10px; border-top:1.5px dashed var(--border); font-size:1.15rem; font-weight:900; color:var(--primary-dark);">${trialObj.question}</div>
+        `;
+        wrap.appendChild(pCard);
+    }
+
+    modelArea.appendChild(wrap);
+
+    const opts = shuffleArray([trialObj.correct, ...(trialObj.distractors || []).slice(0, 3)]);
+    opts.forEach(opt => {
+        const btn = document.createElement('div');
+        btn.className = `comp-card ${topoClass}`;
+        btn.style.cssText = 'font-size:1.05rem; padding:12px 16px; min-height:66px; max-width:340px;';
+        const isCorrect = (opt === trialObj.correct);
+        btn.dataset.correct = String(isCorrect);
+        btn.innerHTML = formatStimulusTextHTML(opt, session.phase, false, true);
+        // Toque direto (nunca bloqueado por dragToModelMTS)
+        attachHoldToSelectBehavior(btn, () => handleAnswer(isCorrect, btn));
+        compArea.appendChild(btn);
+    });
+};
+
+(function installAxis5FixedDispatchHook() {
+    if (typeof dispatchPacote4Renderer === 'function' && !dispatchPacote4Renderer._v44Axis5Patched) {
+        const origDisp = dispatchPacote4Renderer;
+        dispatchPacote4Renderer = function (modelArea, compArea, badge, abaDock) {
+            const curTrial = session.trials[session.currentTrialIdx];
+            const counterPill = document.getElementById('trial-counter-pill');
+            const done = () => {
+                if (counterPill) counterPill.innerText = `${session.currentTrialIdx + 1} / ${session.trials.length}`;
+                setTimeout(() => { blockClicks = false; }, state.settings.latency || 400);
+                return true;
+            };
+
+            if (session && session.eidosMod && session.eidosMod.subType === 'SYNTACTIC_GROUP') {
+                renderSyntacticGroupingFixed(curTrial, modelArea, compArea, badge, abaDock);
+                return done();
+            }
+            if (session && session.eidosMod && session.eidosMod.subType === 'SYNTACTIC_WH') {
+                renderSyntacticWHFixed(curTrial, modelArea, compArea, badge);
+                return done();
+            }
+            return origDisp(modelArea, compArea, badge, abaDock);
+        };
+        dispatchPacote4Renderer._v44Axis5Patched = true;
+    }
+})();
