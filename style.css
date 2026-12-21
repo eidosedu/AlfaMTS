@@ -5880,3 +5880,46 @@ body.high-contrast-mode .model-card.feedback-error {
         padding: 12px 16px;
     }
 }
+
+/* ============================================================================
+   18. PATCH v4.5.0 — FIX SPRITE ENCAIXADO, TRAVA 3x E TREINO DE MECÂNICA
+   ============================================================================ */
+.mm-docked-content .verb-strip-wrap {
+    flex-shrink: 0;
+}
+
+.mm-docked-content .verb-strip-viewport {
+    --verb-strip-size: 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+    border-radius: 8px;
+}
+
+.mm-docked-content .verb-strip-img {
+    width: 400% !important;
+    height: 100% !important;
+    max-width: none !important;
+    object-fit: fill !important;
+}
+
+.mm-docked-content .verb-strip-img.frames-2 { width: 200% !important; }
+.mm-docked-content .verb-strip-img.frames-3 { width: 300% !important; }
+.mm-docked-content .verb-strip-img.frames-4 { width: 400% !important; }
+
+.verb-plays-exhausted .verb-strip-viewport {
+    cursor: default !important;
+}
+
+.sandbox-badge-pill {
+    background: #EDE9FE;
+    border: 1.5px solid #8B5CF6;
+    color: #5B21B6;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-weight: 900;
+    font-size: 0.78rem;
+    letter-spacing: 0.3px;
+    box-shadow: var(--shadow-card);
+}
