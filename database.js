@@ -2364,99 +2364,127 @@ const DEFAULT_ARCADE_MANIFEST = [
     { id: 'engenhoca', title: 'Engenhoca', desc: 'Monte máquinas de reação em cadeia e crie projetos na oficina.', entry: 'arcade/engenhoca/index.html', cost: 3, durationSec: 60 }
 ];
 
-/* MANIFESTO COMPLETO PARA PRÉ-CARREGAMENTO OFFLINE NA SPLASH SCREEN */
+
+/* MANIFESTO COMPLETO PARA PRÉ-CARREGAMENTO OFFLINE NA SPLASH SCREEN (v4.4.0) */
 function getFullOfflineAssetsManifest() {
-    const core = [
-        './',
-        './index.html',
-        './style.css',
-        './animations.css',
-        './avatar/avatar-studio.css',
-        './database.js',
-        './animations.js',
-        './avatar/avatar-parts.js',
-        './avatar/avatar-studio.js',
-        './auth.js',
-        './sync.js',
-        './app.js',
-        './manifest.json',
-        './tools/fatiador-4x4.html',
-        './assets/fontes/MamaeQueNosFaz.ttf'
-    ];
-
-    const silabas = SYLLABLES_AUDIO_LIST.map(name => `./assets/audio/silabas/${name}.ogg`);
-
-    const fonemasSet = new Set();
-    Object.values(FONEMAS_AUDIO_MAP).forEach(entry => {
-        if (typeof entry === 'string') fonemasSet.add(`./assets/audio/fonemas/${entry}`);
-        else if (entry && typeof entry === 'object') {
-            Object.values(entry).forEach(f => fonemasSet.add(`./assets/audio/fonemas/${f}`));
-        }
-    });
-    const fonemas = Array.from(fonemasSet);
-
-    const bocasSet = new Set();
-    PHONOLOGICAL_ALPHABET_MODULES.forEach(pm => {
-        if (!pm || pm.isCheckpoint || !pm.letter) return;
-        const k = String(pm.letter).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        const v = String(pm.varIdx || '1').trim().toLowerCase();
-        bocasSet.add(`./assets/img/bocas/b-${k}-${v}.webp`);
-    });
-    const bocas = Array.from(bocasSet);
-
-    const uiAssets = [
-        './assets/icons/coin.webp',
-        './assets/icons/role-analista.webp',
-        './assets/icons/role-aplicador.webp',
-        './assets/icons/home-iniciar.webp',
-        './assets/icons/home-telemetria.webp',
-        './assets/icons/home-complementos.webp',
-        './assets/icons/home-configuracoes.webp',
-        './assets/icons/comp-oficina.webp',
-        './assets/icons/comp-fichas.webp',
-        './assets/icons/comp-arcade.webp',
-        './assets/icons/comp-impressao.webp',
-        './assets/icons/comp-manuais.webp',
-        './assets/img/bg/bg-game-default.webp',
-        './assets/img/bg/bg-game-n1.webp',
-        './assets/img/bg/bg-game-fonologico.webp',
-        './assets/img/bg/bg-game-silabario.webp',
-        './assets/img/bg/bg-game-palavrario.webp',
-        './assets/img/bg/bg-game-n5.webp',
-        './assets/img/bg/bg-game-personalizados.webp',
-        './assets/img/cards/pivo-revisao.webp'
-    ];
-
-    const palavrasSet = new Set();
-    Object.values(WORD_BANK).forEach(e => {
-        if (e && e.img && !e.isVerbStrip) {
-            palavrasSet.add(e.img.startsWith('./') ? e.img : `./${e.img}`);
-        }
-    });
-    if (typeof DEFAULT_REPO_WORDS_CATALOG !== 'undefined' && Array.isArray(DEFAULT_REPO_WORDS_CATALOG)) {
-        DEFAULT_REPO_WORDS_CATALOG.forEach(slug => palavrasSet.add(`./assets/img/palavras/${slug}.webp`));
+  const core = [
+    './',
+    './index.html',
+    './style.css',
+    './animations.css',
+    './avatar/avatar-studio.css',
+    './database.js',
+    './animations.js',
+    './avatar/avatar-parts.js',
+    './avatar/avatar-studio.js',
+    './auth.js',
+    './sync.js',
+    './app.js',
+    './manifest.json',
+    './tools/fatiador-4x4.html',
+    './assets/fontes/MamaeQueNosFaz.ttf'
+  ];
+  const backgrounds = [
+    './assets/img/bg/bg-gatekeeper.webp',
+    './assets/img/bg/bg-lobby.webp',
+    './assets/img/bg/bg-home.webp',
+    './assets/img/bg/bg-dashboard.webp',
+    './assets/img/bg/bg-complements.webp',
+    './assets/img/bg/bg-settings.webp',
+    './assets/img/bg/bg-game-default.webp',
+    './assets/img/bg/bg-game-n1.webp',
+    './assets/img/bg/bg-game-fonologico.webp',
+    './assets/img/bg/bg-game-silabario.webp',
+    './assets/img/bg/bg-game-palavrario.webp',
+    './assets/img/bg/bg-game-n5.webp',
+    './assets/img/bg/bg-game-personalizados.webp'
+  ];
+  const uiAssets = [
+    './assets/icons/coin.webp',
+    './assets/icons/role-analista.webp',
+    './assets/icons/role-aplicador.webp',
+    './assets/icons/home-iniciar.webp',
+    './assets/icons/home-telemetria.webp',
+    './assets/icons/home-complementos.webp',
+    './assets/icons/home-configuracoes.webp',
+    './assets/icons/comp-oficina.webp',
+    './assets/icons/comp-fichas.webp',
+    './assets/icons/comp-arcade.webp',
+    './assets/icons/comp-impressao.webp',
+    './assets/icons/comp-manuais.webp',
+    './assets/icons/nav-pei.webp',
+    './assets/icons/nav-base.webp',
+    './assets/icons/nav-sons.webp',
+    './assets/icons/nav-silabas.webp',
+    './assets/icons/nav-palavras.webp',
+    './assets/icons/nav-frases.webp',
+    './assets/icons/nav-oficina.webp',
+    './assets/img/cards/pivo-revisao.webp'
+  ];
+  const silabas = SYLLABLES_AUDIO_LIST.map(name => `./assets/audio/silabas/${name}.ogg`);
+  const fonemasSet = new Set();
+  Object.values(FONEMAS_AUDIO_MAP).forEach(entry => {
+    if (typeof entry === 'string') fonemasSet.add(`./assets/audio/fonemas/${entry}`);
+    else if (entry && typeof entry === 'object') {
+      Object.values(entry).forEach(f => fonemasSet.add(`./assets/audio/fonemas/${f}`));
     }
-    const palavras = Array.from(palavrasSet);
-
-    const verbos = (typeof VERB_MODULES_MATRIX !== 'undefined')
-        ? [
-            ...VERB_MODULES_MATRIX.map(v => `./assets/img/verbos/${v.slug}-strip.webp`),
-            './assets/img/verbos/nao-comer-strip.webp',
-            './assets/img/verbos/nao-beber-strip.webp',
-            './assets/img/verbos/nao-abrir-strip.webp'
-        ]
-        : [];
-
-    return {
-        groups: [
-            { label: 'Preparando base do aplicativo...', urls: core },
-            { label: 'Preparando áudios dos fonemas...', urls: fonemas },
-            { label: 'Preparando áudios das sílabas...', urls: silabas },
-            { label: 'Salvando bocas articulatórias...', urls: bocas },
-            { label: 'Salvando ícones e cenários...', urls: uiAssets },
-            { label: 'Guardando figuras offline...', urls: palavras },
-            { label: 'Guardando ações de verbos...', urls: verbos }
-        ],
-        all: [...new Set([...core, ...fonemas, ...silabas, ...bocas, ...uiAssets, ...palavras, ...verbos])]
-    };
+  });
+  const fonemas = Array.from(fonemasSet);
+  const bocasSet = new Set();
+  PHONOLOGICAL_ALPHABET_MODULES.forEach(pm => {
+    if (!pm || pm.isCheckpoint || !pm.letter) return;
+    const k = String(pm.letter).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const v = String(pm.varIdx || '1').trim().toLowerCase();
+    bocasSet.add(`./assets/img/bocas/b-${k}-${v}.webp`);
+  });
+  const bocas = Array.from(bocasSet);
+  const palavrasSet = new Set();
+  Object.values(WORD_BANK).forEach(e => {
+    if (e && e.img && !e.isVerbStrip) {
+      palavrasSet.add(e.img.startsWith('./') ? e.img : `./${e.img}`);
+    }
+  });
+  if (typeof DEFAULT_REPO_WORDS_CATALOG !== 'undefined' && Array.isArray(DEFAULT_REPO_WORDS_CATALOG)) {
+    DEFAULT_REPO_WORDS_CATALOG.forEach(slug => palavrasSet.add(`./assets/img/palavras/${slug}.webp`));
+  }
+  const palavras = Array.from(palavrasSet);
+  const verbos = (typeof VERB_MODULES_MATRIX !== 'undefined')
+    ? [
+        ...VERB_MODULES_MATRIX.map(v => `./assets/img/verbos/${v.slug}-strip.webp`),
+        './assets/img/verbos/nao-comer-strip.webp',
+        './assets/img/verbos/nao-beber-strip.webp',
+        './assets/img/verbos/nao-abrir-strip.webp'
+      ]
+    : [];
+  const atributosSet = new Set();
+  if (typeof ATTRIBUTE_ANCHORS !== 'undefined') {
+    Object.values(ATTRIBUTE_ANCHORS).forEach(vObj => {
+      Object.values(vObj.items || {}).forEach(it => {
+        if (it && it.slug) atributosSet.add(`./assets/img/atributos/${it.slug}.webp`);
+      });
+    });
+  }
+  const espacoSet = new Set();
+  if (typeof SPACE_ANCHORS !== 'undefined') {
+    Object.values(SPACE_ANCHORS).forEach(vObj => {
+      Object.values(vObj.items || {}).forEach(it => {
+        if (it && it.slug) espacoSet.add(`./assets/img/espaco/${it.slug}.webp`);
+      });
+    });
+  }
+  const funcionais = [...atributosSet, ...espacoSet];
+  return {
+    groups: [
+      { label: 'Preparando base do aplicativo...', urls: core },
+      { label: 'Baixando cenários e fundos (BG)...', urls: backgrounds },
+      { label: 'Salvando ícones e navegação...', urls: uiAssets },
+      { label: 'Preparando áudios dos fonemas...', urls: fonemas },
+      { label: 'Preparando áudios das sílabas...', urls: silabas },
+      { label: 'Salvando bocas articulatórias...', urls: bocas },
+      { label: 'Guardando figuras offline...', urls: palavras },
+      { label: 'Guardando ações de verbos...', urls: verbos },
+      { label: 'Guardando atributos e espaço...', urls: funcionais }
+    ],
+    all: [...new Set([...core, ...backgrounds, ...uiAssets, ...fonemas, ...silabas, ...bocas, ...palavras, ...verbos, ...funcionais])]
+  };
 }
