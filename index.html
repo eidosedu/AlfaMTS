@@ -313,36 +313,49 @@
         </button>
     </div>
 
-    <!-- BARRA INFERIOR FIXA (FILA DO DIA PEI + 6 EIXOS FUNCIONAIS • ÍCONES .WEBP) -->
-    <nav class="home-bottom-nav" aria-label="Navegação por eixos funcionais">
-      <button type="button" class="home-bottom-btn is-pei" onclick="requireAuth(openDailyQueueModal)" title="Fila do Dia (PEI Multi-Metas)">
-        <img src="./assets/icons/nav-pei.webp" alt="" class="ui-icon-img" draggable="false" onerror="this.style.display='none';">
-        <span>PEI</span>
-      </button>
-      <button type="button" class="home-bottom-btn" onclick="openDailyQueueLevel('BASE')" title="Base e Repertório">
-        <img src="./assets/icons/nav-base.webp" alt="" class="ui-icon-img" draggable="false" onerror="this.style.display='none';">
-        <span>Base</span>
-      </button>
-      <button type="button" class="home-bottom-btn" onclick="openDailyQueueLevel('FONOLOGICO')" title="Sons e Fonemas">
-        <img src="./assets/icons/nav-sons.webp" alt="" class="ui-icon-img" draggable="false" onerror="this.style.display='none';">
-        <span>Sons</span>
-      </button>
-      <button type="button" class="home-bottom-btn" onclick="openDailyQueueLevel('SILABARIO')" title="Silabário e Onsets">
-        <img src="./assets/icons/nav-silabas.webp" alt="" class="ui-icon-img" draggable="false" onerror="this.style.display='none';">
-        <span>Sílabas</span>
-      </button>
-      <button type="button" class="home-bottom-btn" onclick="openDailyQueueLevel('PALAVRARIO')" title="Palavras e Leitura">
-        <img src="./assets/icons/nav-palavras.webp" alt="" class="ui-icon-img" draggable="false" onerror="this.style.display='none';">
-        <span>Palavras</span>
-      </button>
-      <button type="button" class="home-bottom-btn" onclick="openDailyQueueLevel('FRASES')" title="Frases e Comandos">
-        <img src="./assets/icons/nav-frases.webp" alt="" class="ui-icon-img" draggable="false" onerror="this.style.display='none';">
-        <span>Frases</span>
-      </button>
-      <button type="button" class="home-bottom-btn" onclick="openDailyQueueLevel('OFICINA')" title="Oficina Personalizada">
-        <img src="./assets/icons/nav-oficina.webp" alt="" class="ui-icon-img" draggable="false" onerror="this.style.display='none';">
-        <span>Oficina</span>
-      </button>
+<!-- BARRA INFERIOR FIXA (FILA DO DIA PEI + 6 EIXOS FUNCIONAIS • .WEBP COM FALLBACK SVG) -->
+    <nav class="home-bottom-nav axes-bottom-nav" aria-label="Navegação por Eixos Funcionais">
+        <button type="button" class="bottom-nav-btn active" id="nav-btn-pei" data-nav-tab="DAILY_QUEUE" onclick="selectLevelTab('DAILY_QUEUE')" title="Fila do Dia (PEI)">
+            <img src="./assets/icons/nav-pei.webp" alt="" class="bottom-nav-icon-img" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span class="ui-icon-fallback" style="display:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span>
+            <span>PEI</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-base" data-nav-tab="EIXO_BASE" onclick="selectLevelTab('EIXO_BASE')" title="Eixo 1: Base & Requisitos">
+            <img src="./assets/icons/nav-base.webp" alt="" class="bottom-nav-icon-img" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span class="ui-icon-fallback" style="display:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+            <span>Base</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-fonemas" data-nav-tab="EIXO_FONEMAS" onclick="selectLevelTab('EIXO_FONEMAS')" title="Eixo 2: Sons & Fonemas">
+            <img src="./assets/icons/nav-sons.webp" alt="" class="bottom-nav-icon-img" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span class="ui-icon-fallback" style="display:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
+            <span>Sons</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-silabas" data-nav-tab="EIXO_SILABAS" onclick="selectLevelTab('EIXO_SILABAS')" title="Eixo 3: Sílabas (4 Gears)">
+            <img src="./assets/icons/nav-silabas.webp" alt="" class="bottom-nav-icon-img" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span class="ui-icon-fallback" style="display:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
+            <span>Sílabas</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-palavras" data-nav-tab="EIXO_PALAVRAS" onclick="selectLevelTab('EIXO_PALAVRAS')" title="Eixo 4: Palavras & Equivalência">
+            <img src="./assets/icons/nav-palavras.webp" alt="" class="bottom-nav-icon-img" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span class="ui-icon-fallback" style="display:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+            <span>Palavras</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-frases" data-nav-tab="EIXO_FRASES" onclick="selectLevelTab('EIXO_FRASES')" title="Eixo 5: Frases, Fluência & Sentido">
+            <img src="./assets/icons/nav-frases.webp" alt="" class="bottom-nav-icon-img" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span class="ui-icon-fallback" style="display:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg></span>
+            <span>Frases</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" id="nav-btn-oficina" data-nav-tab="EIXO_OFICINA" onclick="selectLevelTab('EIXO_OFICINA')" title="Eixo 6: Oficina & Livres">
+            <img src="./assets/icons/nav-oficina.webp" alt="" class="bottom-nav-icon-img" draggable="false" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';">
+            <span class="ui-icon-fallback" style="display:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+            <span>Oficina</span>
+        </button>
     </nav>
 </div>
 
@@ -1379,12 +1392,12 @@
     </div>
 </div>
 
-<!-- MODAL: GERENCIADOR DA FILA DO DIA (PEI ATIVO • 3 A 5 ALVOS) -->
+<!-- MODAL: GERENCIADOR DA FILA DO DIA (PEI MULTI-METAS • ATÉ 5 ALVOS POR META) -->
 <div id="modal-daily-queue" class="modal-overlay" style="z-index: 375;">
-    <div class="modal-content" style="max-width: 560px; text-align: left; padding: 24px;">
+    <div class="modal-content" style="max-width: 580px; text-align: left; padding: 24px;">
         <div class="modal-clean-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <h2 class="modal-title" style="margin:0; font-size:1.28rem;">Fila do Dia (PEI)</h2>
+                <h2 class="modal-title" style="margin:0; font-size:1.28rem;">Metas do PEI</h2>
                 <span id="dq-count-badge" class="meta-chip" style="background:var(--primary-light); color:var(--primary-dark);">0 / 5</span>
             </div>
             <button type="button" class="icon-circle-btn" onclick="closeDailyQueueModal()" title="Fechar">
@@ -1392,11 +1405,20 @@
             </button>
         </div>
 
+        <div id="pei-goals-tabs-bar" class="pei-goals-tabs-bar"></div>
+
+        <div class="pei-goal-meta-bar">
+            <input type="text" id="pei-goal-title-input" class="pei-goal-title-input" maxlength="32" placeholder="Nome da Meta (ex.: Meta 1)" oninput="updateActivePeiGoalDraftTitle(this.value)">
+            <button type="button" id="btn-pei-delete-goal" class="dq-mini-btn danger" onclick="deleteActivePeiGoalDraft()" title="Excluir esta Meta">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+        </div>
+
         <div id="dq-current-list" class="dq-current-list"></div>
 
         <div class="dq-add-panel">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="font-size:0.82rem; color:var(--text-light); text-transform:uppercase;">Adicionar Alvo (máx. 5)</strong>
+                <strong style="font-size:0.82rem; color:var(--text-light); text-transform:uppercase;">Adicionar Alvo na Meta (máx. 5)</strong>
                 <button type="button" class="var-tab-btn" style="font-size:0.75rem; padding:4px 10px;" onclick="suggestDailyQueueByRoute()">Sugerir pela Rota</button>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1.3fr auto; gap:8px; align-items:center;">
@@ -1419,7 +1441,7 @@
             <button type="button" class="btn-action btn-cancel" style="flex:1;" onclick="closeDailyQueueModal()">Cancelar</button>
             <button type="button" class="btn-action" style="flex:1.6;" onclick="saveDailyQueueChanges()">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
-                Salvar Fila
+                Salvar Metas do PEI
             </button>
         </div>
     </div>
